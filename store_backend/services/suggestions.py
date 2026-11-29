@@ -1,6 +1,6 @@
 """Search suggestions: what the Storefront offers under its search box while a Shopper
-types, served by Elasticsearch (ADR 0002 in store-infra). The results page stays on
-Postgres (`services.search`).
+types, served by Elasticsearch (ADR 0002 in store-infra). The results page takes its
+Product matches from here too, with Postgres beside it (`services.search`).
 
 The index is derived data. A background job re-reads everything that can be suggested
 rather than reacting to changes, because several writes emit no signal.
@@ -54,6 +54,8 @@ MAX_QUERY = 100
 # With `MAX_EXPANSIONS`, keeps the longest query under Elasticsearch's clause limit.
 MAX_WORDS = 10
 MAX_EXPANSIONS = 20
+# The most Products the results page takes from one query.
+MAX_MATCHES = 1000
 # A Shopper is typing: give up rather than keep them (and a web worker) waiting.
 QUERY_TIMEOUT = 1
 INDEXING_TIMEOUT = 30
@@ -458,11 +460,15 @@ def _every_word_query(
     }
 
 
+def is_word(text: str) -> bool:
+    return any(c.isalnum() for c in text)
+
+
 def _words(typed: str) -> list[tuple[str, str]]:
     """Each word as typed and folded. A mark on its own ("-", "&") is not a word: it
     would match nothing."""
     pairs = ((raw, search.fold(raw)) for raw in typed.split())
-    return [p for p in pairs if any(c.isalnum() for c in p[1])][:MAX_WORDS]
+    return [p for p in pairs if is_word(p[1])]
 
 
 def _search_for(kind: str, words: list[tuple[str, str]]) -> dict:
@@ -499,11 +505,30 @@ def _search_for(kind: str, words: list[tuple[str, str]]) -> dict:
     }
 
 
+def matching_product_ids(q: str) -> list[int]:
+    """The Products `q` would suggest, all of them and not only one group's worth, in
+    the same order. None of them when Elasticsearch cannot answer, or when it would
+    have to leave part of the query unread."""
+    typed = q.strip()
+    words = _words(typed)
+    if not MIN_QUERY <= len(typed) <= MAX_QUERY or not 0 < len(words) <= MAX_WORDS:
+        return []
+    search_body = _search_for("product", words)
+    search_body.update(size=MAX_MATCHES, _source=["item_id"])
+    try:
+        es = _connect(QUERY_TIMEOUT)
+        with _reaching_elasticsearch():
+            response = es.search(index=_alias(), **search_body)
+    except ServiceUnavailableError:
+        return []
+    return [hit["_source"]["item_id"] for hit in response["hits"]["hits"]]
+
+
 def suggest(q: str) -> list[dict]:
     """The groups of suggestions for what a Shopper has typed so far."""
     es = _connect(QUERY_TIMEOUT)
     typed = q[:MAX_QUERY].strip()
-    words = _words(typed)
+    words = _words(typed)[:MAX_WORDS]
     if len(typed) < MIN_QUERY or not words:
         return []
     header = {"index": _alias()}
