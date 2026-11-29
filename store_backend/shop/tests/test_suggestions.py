@@ -38,6 +38,7 @@ from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.tests.conftest import add_ready_photo
 from store_backend.services import attributes
 from store_backend.services import catalog
+from store_backend.services import categories
 from store_backend.services import stock
 from store_backend.services import suggestions
 from store_backend.services.catalog import slugify_tr
@@ -128,6 +129,7 @@ def test_a_published_product_is_suggested_by_its_name(client):
                     "name": "Keten Elbise",
                     "path": f"/urun/{product.profile.slug}",
                     "image_url": None,
+                    "parent_name": None,
                 },
             ],
         },
@@ -705,10 +707,74 @@ def test_a_category_is_suggested_even_with_no_products(client):
                     "name": "Abiye",
                     "path": f"/kategori/{category.slug}",
                     "image_url": None,
+                    "parent_name": "Kadın",
                 },
             ],
         },
     ]
+
+
+def test_a_sub_category_names_its_immediate_parent(client):
+    top = catalog.create_category("Kadın")
+    parent = catalog.create_category("Elbise", parent=top)
+    catalog.create_category("Abiye", parent=parent)
+    tasks.refresh_suggestions()
+
+    assert [i["parent_name"] for i in items(client, "abiye", "category")] == [
+        "Elbise",
+    ]
+    assert parents(client, "kadın")[0] == (None, "Kadın")
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "kadın üst",
+        "KADIN ÜST",
+        "kadin ust",
+        "üst kadın",
+        "kadın üs",  # still being typed
+        "kadim üst",  # a letter away
+    ],
+)
+def test_a_sub_category_is_found_by_its_parent_and_name(client, q):
+    for parent in ("Kadın", "Erkek"):
+        catalog.create_category("Üst", parent=catalog.create_category(parent))
+    tasks.refresh_suggestions()
+
+    assert parents(client, q) == [("Kadın", "Üst")]
+
+
+def parents(client, q):
+    """The suggested Categories as (parent, name)."""
+    return [(i["parent_name"], i["name"]) for i in items(client, q, "category")]
+
+
+def test_a_renamed_parent_shows_after_the_next_refresh(client):
+    parent = catalog.create_category("Kadın")
+    catalog.create_category("Üst", parent=parent)
+    tasks.refresh_suggestions()
+
+    catalog.update_category(parent, name="Bayan")
+    tasks.refresh_suggestions()
+
+    assert parents(client, "bayan üst") == [("Bayan", "Üst")]
+    assert parents(client, "kadın üst") == []
+
+
+@pytest.mark.parametrize("target", ["Erkek", None])
+def test_a_moved_category_shows_its_new_parent_after_the_next_refresh(client, target):
+    category = catalog.create_category("Üst", parent=catalog.create_category("Kadın"))
+    new_parent = catalog.create_category(target) if target else None
+    tasks.refresh_suggestions()
+
+    categories.move(staff_member("Owner"), category, new_parent)
+    tasks.refresh_suggestions()
+
+    assert parents(client, "üst") == [(target, "Üst")]
+    assert parents(client, "kadın üst") == []
+    if target:
+        assert parents(client, "erkek üst") == [("Erkek", "Üst")]
 
 
 @pytest.mark.parametrize("hidden", ["itself", "parent"])
@@ -724,12 +790,13 @@ def test_a_hidden_category_or_one_under_a_hidden_one_is_left_out(client, hidden)
     assert names(client, "abiye", "category") == []
 
 
-def test_the_other_types_match_by_name_only(client):
-    parent = catalog.create_category("Kadın")
-    catalog.create_category("Abiye", parent=parent)
+def test_a_category_matching_by_its_own_name_comes_before_one_by_its_parent(client):
+    # The child of "Kot" comes first alphabetically, so only ranking can put it last.
+    catalog.create_category("Askı", parent=catalog.create_category("Kot"))
+    catalog.create_category("Bot Bakımı")  # its own name, a letter away
     tasks.refresh_suggestions()
 
-    assert names(client, "kadın", "category") == ["Kadın"]
+    assert names(client, "kot", "category") == ["Kot", "Bot Bakımı", "Askı"]
 
 
 @pytest.mark.parametrize(
@@ -755,7 +822,12 @@ def test_a_brand_with_a_published_product_leads_to_its_search_results(client):
     tasks.refresh_suggestions()
 
     assert items(client, "zeytin", "brand") == [
-        {"name": "Zeytindalı", "path": f"/ara?brand={brand.pk}", "image_url": None},
+        {
+            "name": "Zeytindalı",
+            "path": f"/ara?brand={brand.pk}",
+            "image_url": None,
+            "parent_name": None,
+        },
     ]
 
 
@@ -818,6 +890,7 @@ def test_a_published_collection_with_a_visible_product_is_suggested(client):
             "name": "Yazlık Seçki",
             "path": f"/collections/{collection.slug}",
             "image_url": None,
+            "parent_name": None,
         },
     ]
 
@@ -882,6 +955,7 @@ def test_a_published_started_campaign_page_is_suggested(client, starts, ends):
             "name": "Bahar İndirimi",
             "path": f"/kampanyalar/{page.slug}",
             "image_url": None,
+            "parent_name": None,
         },
     ]
 
