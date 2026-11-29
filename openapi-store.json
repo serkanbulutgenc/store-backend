@@ -3474,6 +3474,17 @@
             "title": "Name",
             "type": "string"
           },
+          "parent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Name"
+          },
           "path": {
             "title": "Path",
             "type": "string"

@@ -98,6 +98,8 @@ _MAPPINGS: dict[str, Any] = {
         "sort_name": {"type": "keyword"},
         "in_stock": {"type": "boolean"},
         "name": {"type": "keyword", "index": False},
+        # A sub-Category's, to tell same-named ones apart.
+        "parent_name": {"type": "keyword", "index": False},
         "name_folded": _SEARCHABLE,
         # Everything the entry can be found by, its name included.
         "text": _SEARCHABLE,
@@ -221,6 +223,7 @@ def _entry(  # noqa: PLR0913
     path: str,
     image_url: str | None,
     text: str | None = None,
+    parent_name: str | None = None,
     in_stock: bool = True,
 ) -> dict:
     """One index document. Without `text` it is found by its name alone."""
@@ -231,6 +234,7 @@ def _entry(  # noqa: PLR0913
         "item_id": item_id,
         "in_stock": in_stock,
         "name": name,
+        "parent_name": parent_name,
         "name_folded": folded,
         "sort_name": _turkish_order(name),
         "text": folded if text is None else text,
@@ -247,11 +251,17 @@ def _picture(image: dict | None) -> str | None:
 
 
 def _categories() -> Iterator[dict]:
-    for category in categories.visible():
+    visible = list(categories.visible())
+    # A visible Category's parent is visible too, so it is always among them.
+    names = {category.path: category.name for category in visible}
+    for category in visible:
+        parent = names.get(category.path[: -category.steplen])
         yield _entry(
             "category",
             category.pk,
             category.name,
+            parent_name=parent,
+            text=search.fold(f"{parent} {category.name}") if parent else None,
             path=categories.path(category),
             image_url=_picture(categories.cover_image(category)),
         )
@@ -485,7 +495,7 @@ def _search_for(kind: str, words: list[tuple[str, str]]) -> dict:
         },
         "sort": [{"in_stock": "desc"}, "_score", *ties],
         "size": GROUP_LIMITS[kind],
-        "_source": ["name", "path", "image_url"],
+        "_source": ["name", "parent_name", "path", "image_url"],
     }
 
 
