@@ -94,12 +94,16 @@ class Filters:
     # Count only Orders placed since then when sorting by `popular` (the homepage
     # Best-selling window); None counts them all.
     sold_since: datetime | None = None
+    # The Products Elasticsearch matches for `q`, asked once per request by `resolve`.
+    matches: list[int] | None = None
 
 
 def resolve(f: Filters) -> Filters:
     """Group the chosen option ids by attribute: any of one attribute's options, and
     every attribute that has a choice. Unknown option ids are ignored. Also resolves
-    the Campaigns in force, once."""
+    the Campaigns in force and the Elasticsearch matches, once."""
+    if f.matches is None and f.q.strip():
+        f = replace(f, matches=search.engine_matches(f.q))
     if f.campaign_pct is None:
         f = replace(f, campaign_pct=campaign_pricing.percentage_sql())
     if not f.options or f.groups:
@@ -194,7 +198,7 @@ def _pool(  # noqa: C901
         )
         qs = qs.filter(Exists(in_category))
     if f.q.strip():
-        qs = search.search(qs, f.q)
+        qs = search.search(qs, f.q, f.matches)
     if f.on_sale:
         qs = qs.filter(old_price__isnull=False)
     if f.brands and skip != "brand":
@@ -487,7 +491,12 @@ def has_stock() -> Exists:
 def _order(qs: QuerySet[ProductProfile], sort: str, f: Filters) -> QuerySet:  # noqa: PLR0911
     qs = qs.annotate(has_stock=has_stock())
     if sort == "relevance" and f.q.strip():
-        return qs.order_by("-has_stock", "-relevance", "-product_id")
+        return qs.order_by(
+            "-has_stock",
+            F("engine_position").asc(nulls_last=True),
+            "-relevance",
+            "-product_id",
+        )
     if sort == "price_asc":
         return qs.order_by("-has_stock", "price_from", "-product_id")
     if sort == "price_desc":
