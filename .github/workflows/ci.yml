@@ -1,9 +1,10 @@
 name: CI
 
 on:
+  # No paths-ignore here: `linter` and `pytest` are required checks, so a pull request
+  # that never runs them (a docs-only one) could not be merged.
   pull_request:
     branches: ['main', 'dev']
-    paths-ignore: ['docs/**']
 
   push:
     branches: ['main', 'dev']
