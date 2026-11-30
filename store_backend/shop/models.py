@@ -50,11 +50,6 @@ class StoreSettings(models.Model):
 
     # Charges. Amounts are KDV-inclusive TRY.
     shipping_fee = _money(default=0)
-    free_shipping_threshold = _money(
-        null=True,
-        blank=True,
-        help_text="Baskets at or above this get free shipping. Empty: never free.",
-    )
     cod_fee = _money(default=0)
     fee_kdv_rate = models.DecimalField(
         max_digits=5,
@@ -70,16 +65,7 @@ class StoreSettings(models.Model):
         "Owner has confirmed the İYS registration.",
     )
 
-    # Bank transfer details shown to Shoppers who pick transfer.
-    bank_name = models.CharField(max_length=100, blank=True)
-    bank_account_holder = models.CharField(max_length=150, blank=True)
-    bank_iban = models.CharField(max_length=34, blank=True)
-
     notification_emails = models.JSONField(default=list, blank=True)
-
-    banner_image_url = models.CharField(max_length=500, blank=True)
-    banner_link = models.CharField(max_length=500, blank=True)
-    banner_alt = models.CharField(max_length=200, blank=True)
 
     # Seller identity (distance-sales law).
     seller_name = models.CharField(max_length=200, blank=True)
@@ -101,6 +87,23 @@ class StoreSettings(models.Model):
 
     def __str__(self) -> str:
         return "Store settings"
+
+
+class BankAccount(models.Model):
+    """One account a Shopper may pay a bank transfer into, shown in the order's
+    confirmation and the payment emails. The Owner keeps the list in Settings; its order
+    is the order the Shopper sees."""
+
+    name = models.CharField(max_length=100)
+    account_holder = models.CharField(max_length=150)
+    iban = models.CharField(max_length=34)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.name} {self.iban}"
 
 
 USER_AGENT_MAX = 500
@@ -333,6 +336,39 @@ class _KdvSnapshot(models.Model):
 
     class Meta:
         abstract = True
+
+
+class OrderBasketCampaign(models.Model):
+    """The Basket Campaign an Order was placed under, frozen with the Order (ADR 0011).
+
+    The link is for the Owner's reporting; the label, rule and what it took off are as
+    they were then. PROTECT: a Basket Campaign an Order used is never deleted
+    (ADR 0005).
+    """
+
+    # Up to two per Order: the discount and the free shipping that applied together.
+    order = models.ForeignKey(
+        "order.Order",
+        on_delete=models.CASCADE,
+        related_name="basket_campaigns",
+    )
+    campaign = models.ForeignKey(
+        "store_catalog.BasketCampaign",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    name = models.CharField(max_length=200)
+    label = models.CharField(max_length=200)
+    benefit = models.CharField(max_length=20)
+    value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    # What it took off the items (0 for free shipping).
+    discount = models.DecimalField(max_digits=12, decimal_places=2)
+    free_shipping = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return f"{self.label} on order {self.order_id}"
 
 
 class OrderLineSnapshot(_KdvSnapshot):
@@ -817,6 +853,8 @@ MENU_BUILTIN_PAGES: dict[str, tuple[str, str]] = {
     "favorites": ("Favorilerim", "/hesap/favoriler"),
     "basket": ("Sepet", "/sepet"),
     "legal_search": ("Yasal sayfalarda ara", "/yasal"),
+    "campaigns": ("Kampanyalar", "/kampanyalar"),
+    "contact": ("İletişim", "/iletisim"),
 }
 
 
@@ -844,6 +882,7 @@ class MenuItem(models.Model):
         PRODUCT = "product", "Ürün"
         BRAND = "brand", "Marka"
         COLLECTION = "collection", "Koleksiyon"
+        CAMPAIGN_PAGE = "campaign_page", "Kampanya sayfası"
         BUILTIN = "builtin", "Hazır sayfa"
         URL = "url", "Özel bağlantı"
         GROUP = "group", "Grup başlığı"
@@ -882,6 +921,13 @@ class MenuItem(models.Model):
     )
     collection = models.ForeignKey(
         "store_catalog.Collection",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    campaign_page = models.ForeignKey(
+        "store_catalog.CampaignPage",
         null=True,
         blank=True,
         on_delete=models.PROTECT,
@@ -987,6 +1033,16 @@ class ContactThread(models.Model):
 
 class ContactMessageKind(models.TextChoices):
     SHOPPER = "shopper", "Müşteri"
+    REPLY = "reply", "Yanıt"
+
+
+class ContactReplyState(models.TextChoices):
+    """Where a reply is on its way to the Shopper. Shopper messages have no state."""
+
+    DRAFT = "draft", "Taslak"
+    PENDING = "pending", "Onay bekliyor"
+    REJECTED = "rejected", "Reddedildi"
+    SENT = "sent", "Gönderildi"
 
 
 class ContactMessage(models.Model):
@@ -998,6 +1054,32 @@ class ContactMessage(models.Model):
     kind = models.CharField(max_length=20, choices=ContactMessageKind)
     body = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Replies only: the author, the Owner's decision and the text before an edit.
+    state = models.CharField(
+        max_length=20,
+        choices=ContactReplyState,
+        blank=True,
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    rejection_note = models.TextField(blank=True)
+    drafted_body = models.TextField(
+        blank=True,
+        help_text="The Staff text, kept when the Owner edits it before sending.",
+    )
+    sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "pk"]

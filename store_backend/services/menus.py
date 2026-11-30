@@ -13,6 +13,8 @@ from django.core.exceptions import ObjectDoesNotExist
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import browse
+from store_backend.services import campaign_pages
+from store_backend.services import catalog
 from store_backend.services import categories
 from store_backend.services import collections
 from store_backend.services import legal_pages
@@ -31,10 +33,7 @@ DEPTH_LIMIT = {Menu.Key.HEADER: 3, Menu.Key.FOOTER: 2}
 
 def brand_is_public(brand_id: int) -> bool:
     """A Brand is public while at least one published Product carries it."""
-    return ProductProfile.objects.filter(
-        brand_id=brand_id,
-        status=ProductStatus.PUBLISHED,
-    ).exists()
+    return browse.public_brands().filter(pk=brand_id).exists()
 
 
 def product_page(product: Product) -> ProductProfile | None:
@@ -49,7 +48,7 @@ def product_page(product: Product) -> ProductProfile | None:
 def _category_node(category: Category, label: str = "") -> dict:
     return {
         "label": label or category.name,
-        "url": f"/kategori/{category.slug}",
+        "url": categories.path(category),
         "external": False,
         "image_url": browse._thumbnail_url(category.profile),  # noqa: SLF001
         "children": [],
@@ -71,7 +70,7 @@ def _subcategories(parent: Category, levels: int) -> list[dict]:
     ]
 
 
-def _leaf(item: MenuItem) -> dict | None:  # noqa: C901
+def _leaf(item: MenuItem) -> dict | None:  # noqa: C901, PLR0912
     """The item itself, without children, or None when its target is not public."""
     if item.target_type == MenuItem.Target.CATEGORY:
         category = categories.visible().filter(pk=item.category_id).first()
@@ -80,15 +79,19 @@ def _leaf(item: MenuItem) -> dict | None:  # noqa: C901
         profile = product_page(item.product)
         if profile is None or profile.status != ProductStatus.PUBLISHED:
             return None
-        label, url = item.product.title, f"/urun/{profile.slug}"
+        label, url = item.product.title, catalog.product_path(profile.slug)
     elif item.target_type == MenuItem.Target.BRAND:
         if not brand_is_public(item.brand_id):
             return None
-        label, url = item.brand.name, f"/ara?brand={item.brand_id}"
+        label, url = item.brand.name, browse.brand_path(item.brand_id)
     elif item.target_type == MenuItem.Target.COLLECTION:
         if not collections.is_public(item.collection):
             return None
         label, url = item.collection.name, collections.path(item.collection)
+    elif item.target_type == MenuItem.Target.CAMPAIGN_PAGE:
+        if not campaign_pages.is_public(item.campaign_page):
+            return None
+        label, url = item.campaign_page.title, campaign_pages.path(item.campaign_page)
     elif item.target_type == MenuItem.Target.LEGAL_PAGE:
         label = legal_pages.current(item.legal_page).title
         url: str | None = f"/yasal/{legal_pages.slug_of(item.legal_page)}"
@@ -140,6 +143,7 @@ def public() -> dict[str, list[dict]]:
             "product__profile",
             "brand",
             "collection",
+            "campaign_page",
         ):
             by_parent.setdefault(item.parent_id, []).append(item)
         for item in by_parent.get(None, []):

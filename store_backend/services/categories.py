@@ -42,9 +42,20 @@ MAX_SEO_TITLE = 70
 MAX_SEO_DESCRIPTION = 160
 MAX_DESCRIPTION = 5000
 MAX_ALT = 255
+MAX_HOME_ORDER = 9999
+# A Category's page on the Storefront is this followed by its slug.
+PATH_PREFIX = "/kategori/"
 
 EDITABLE = frozenset(
-    {"description", "seo_title", "seo_description", "is_hidden", "image_alt"},
+    {
+        "description",
+        "seo_title",
+        "seo_description",
+        "is_hidden",
+        "image_alt",
+        "show_on_home",
+        "home_order",
+    },
 )
 
 
@@ -98,6 +109,22 @@ def visible() -> QuerySet[Category]:
     return qs.select_related("profile")
 
 
+def path(category: Category) -> str:
+    """The Category's page on the Storefront."""
+    return f"{PATH_PREFIX}{category.slug}"
+
+
+def cover_image(category: Category) -> dict | None:
+    """The Category's image once its derivatives are ready, else None."""
+    profile = category.profile
+    if profile.image_status != CategoryProfile.ImageStatus.READY:
+        return None
+    return {
+        "alt": profile.image_alt or category.name,
+        "sizes": profile.image_derivative_urls(),
+    }
+
+
 def sibling_key(category: Category) -> tuple[int, str]:
     return (category.profile.sort_order, category.name.casefold())
 
@@ -139,6 +166,12 @@ def update(category: Category, changes: dict[str, object]) -> Category:
         "seo_description": MAX_SEO_DESCRIPTION,
         "image_alt": MAX_ALT,
     }
+    if "home_order" in changes and not (
+        0 <= int(changes["home_order"]) <= MAX_HOME_ORDER
+    ):
+        field = "home_order"
+        msg = f"Sıra 0 ile {MAX_HOME_ORDER} arasında olmalı."
+        raise _invalid(field, msg)
     for field, value in changes.items():
         if field in limits:
             text = str(value or "").strip()

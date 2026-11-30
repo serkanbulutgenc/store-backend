@@ -17,9 +17,16 @@ from store_backend.api.permissions import RequiresPermission
 from store_backend.staff.permissions import OWNER_ONLY
 from store_backend.staff.permissions import Perm
 
-# The one operation open to any Dashboard user: it reports their own permissions, and
-# an Owner who has not yet enrolled TOTP needs it to learn that they must.
-NO_PERMISSION = {"staff_get_me"}
+# Operations open to any Dashboard user. `staff_get_me` reports their own permissions,
+# and an Owner who has not yet enrolled TOTP needs it to learn that they must. The Ana
+# sayfa ones serve each person their own layout and filter every Widget by its
+# permission inside the service (ADR 0010).
+NO_PERMISSION = {
+    "staff_get_me",
+    "home_get",
+    "home_layout_save",
+    "home_layout_reset",
+}
 UNENROLLED_OWNER_MAY_CALL = {"staff_get_me"}
 
 # Every operation that needs an Owner-only permission. Changing this set changes who
@@ -61,6 +68,13 @@ OWNER_ONLY_OPERATIONS: dict[str, Perm] = {
     "collections_publish": Perm.MANAGE_COLLECTIONS,
     "collections_unpublish": Perm.MANAGE_COLLECTIONS,
     "collections_delete": Perm.DELETE_CATALOGUE,
+    "contact_replies_approve": Perm.MANAGE_CONTACT,
+    "contact_replies_reject": Perm.MANAGE_CONTACT,
+    "banners_publish": Perm.MANAGE_BANNERS,
+    "banners_unpublish": Perm.MANAGE_BANNERS,
+    "campaign_pages_publish": Perm.MANAGE_CAMPAIGN_PAGES,
+    "campaign_pages_unpublish": Perm.MANAGE_CAMPAIGN_PAGES,
+    "campaign_pages_link_campaign": Perm.MANAGE_CAMPAIGN_PAGES,
     "campaigns_list": Perm.MANAGE_CAMPAIGNS,
     "campaigns_get": Perm.MANAGE_CAMPAIGNS,
     "campaigns_create": Perm.MANAGE_CAMPAIGNS,
@@ -68,6 +82,13 @@ OWNER_ONLY_OPERATIONS: dict[str, Perm] = {
     "campaigns_activate": Perm.MANAGE_CAMPAIGNS,
     "campaigns_deactivate": Perm.MANAGE_CAMPAIGNS,
     "campaigns_delete": Perm.MANAGE_CAMPAIGNS,
+    "basket_campaigns_list": Perm.MANAGE_CAMPAIGNS,
+    "basket_campaigns_get": Perm.MANAGE_CAMPAIGNS,
+    "basket_campaigns_create": Perm.MANAGE_CAMPAIGNS,
+    "basket_campaigns_edit": Perm.MANAGE_CAMPAIGNS,
+    "basket_campaigns_activate": Perm.MANAGE_CAMPAIGNS,
+    "basket_campaigns_deactivate": Perm.MANAGE_CAMPAIGNS,
+    "basket_campaigns_delete": Perm.MANAGE_CAMPAIGNS,
     "catalog_create_colour": Perm.MANAGE_COLOURS,
     "catalog_update_colour": Perm.MANAGE_COLOURS,
     "catalog_list_suppliers": Perm.MANAGE_SUPPLIERS,
@@ -121,6 +142,7 @@ OWNER_GROUP_OPERATIONS = {
 CHECKED_IN_SERVICES = {
     Perm.ARCHIVE_PRODUCTS,
     Perm.CANCEL_PAID_ORDERS,
+    Perm.MANAGE_HOMEPAGE,
     Perm.VIEW_COST_PRICES,
 }
 

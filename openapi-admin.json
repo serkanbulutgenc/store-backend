@@ -197,6 +197,27 @@
         "title": "AdminReviewOut",
         "type": "object"
       },
+      "ApprovalsWaiting": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItemOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "rows"
+        ],
+        "title": "ApprovalsWaiting",
+        "type": "object"
+      },
       "AttributeIn": {
         "properties": {
           "is_filterable": {
@@ -628,6 +649,909 @@
         "title": "AuditLogQuery",
         "type": "object"
       },
+      "BankAccountIn": {
+        "properties": {
+          "account_holder": {
+            "title": "Account Holder",
+            "type": "string"
+          },
+          "iban": {
+            "title": "Iban",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "account_holder",
+          "iban"
+        ],
+        "title": "BankAccountIn",
+        "type": "object"
+      },
+      "BankAccountOut": {
+        "properties": {
+          "account_holder": {
+            "title": "Account Holder",
+            "type": "string"
+          },
+          "iban": {
+            "title": "Iban",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "account_holder",
+          "iban"
+        ],
+        "title": "BankAccountOut",
+        "type": "object"
+      },
+      "BannerCategoryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BannerCategoryOut",
+        "type": "object"
+      },
+      "BannerChangeOut": {
+        "properties": {
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payload",
+          "submitted_by",
+          "updated_at"
+        ],
+        "title": "BannerChangeOut",
+        "type": "object"
+      },
+      "BannerImageUploadIn": {
+        "properties": {
+          "alt_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Text"
+          }
+        },
+        "title": "BannerImageUploadIn",
+        "type": "object"
+      },
+      "BannerIn": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "link": {
+            "default": "",
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "position": {
+            "default": 0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "title": "BannerIn",
+        "type": "object"
+      },
+      "BannerOut": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerCategoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "mobile_image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "rejection_reason": {
+            "title": "Rejection Reason",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slot",
+          "message",
+          "link",
+          "position",
+          "starts_at",
+          "ends_at",
+          "category",
+          "status",
+          "published_at",
+          "submitted_by",
+          "submitted_at",
+          "rejection_reason",
+          "created_at",
+          "updated_at",
+          "image",
+          "mobile_image",
+          "pending_change"
+        ],
+        "title": "BannerOut",
+        "type": "object"
+      },
+      "BannerPatch": {
+        "description": "What changes; anything left out stays. Staff's edit of a published Banner is\nheld for the Owner. The images are separate.",
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "title": "BannerPatch",
+        "type": "object"
+      },
+      "BannerRowOut": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BannerCategoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "has_pending_change": {
+            "title": "Has Pending Change",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "rejection_reason": {
+            "title": "Rejection Reason",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slot",
+          "message",
+          "link",
+          "position",
+          "starts_at",
+          "ends_at",
+          "category",
+          "status",
+          "published_at",
+          "submitted_by",
+          "submitted_at",
+          "rejection_reason",
+          "created_at",
+          "updated_at",
+          "has_pending_change"
+        ],
+        "title": "BannerRowOut",
+        "type": "object"
+      },
+      "BannerSection": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "default": "carousel",
+            "enum": [
+              "grid",
+              "carousel",
+              "list"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Link",
+            "type": "string"
+          },
+          "settings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BannerSettings"
+              }
+            ],
+            "default": {
+              "banner_id": null
+            }
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "banner",
+            "title": "Type",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "BannerSection",
+        "type": "object"
+      },
+      "BannerSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "banner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner Id"
+          }
+        },
+        "title": "BannerSettings",
+        "type": "object"
+      },
+      "BasketCampaignIn": {
+        "properties": {
+          "benefit": {
+            "enum": [
+              "fixed",
+              "percentage",
+              "free_shipping"
+            ],
+            "title": "Benefit",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "minimum_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Minimum Amount"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "minimum_amount",
+          "benefit"
+        ],
+        "title": "BasketCampaignIn",
+        "type": "object"
+      },
+      "BasketCampaignOut": {
+        "properties": {
+          "benefit": {
+            "enum": [
+              "fixed",
+              "percentage",
+              "free_shipping"
+            ],
+            "title": "Benefit",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "minimum_amount": {
+            "examples": [
+              "349.90"
+            ],
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Minimum Amount",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive",
+              "scheduled",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "examples": [
+                  "349.90"
+                ],
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "label",
+          "minimum_amount",
+          "benefit",
+          "value",
+          "starts_at",
+          "ends_at",
+          "is_active",
+          "status",
+          "orders"
+        ],
+        "title": "BasketCampaignOut",
+        "type": "object"
+      },
+      "BasketCampaignPatch": {
+        "description": "What the Owner changes; anything left out stays as it is.",
+        "properties": {
+          "benefit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fixed",
+                  "percentage",
+                  "free_shipping"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "minimum_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Amount"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "BasketCampaignPatch",
+        "type": "object"
+      },
       "BelowCostOut": {
         "properties": {
           "campaign_price": {
@@ -783,6 +1707,11 @@
               }
             ],
             "title": "Starts At"
+          },
+          "whole_store": {
+            "default": false,
+            "title": "Whole Store",
+            "type": "boolean"
           }
         },
         "required": [
@@ -790,6 +1719,23 @@
           "percentage"
         ],
         "title": "CampaignIn",
+        "type": "object"
+      },
+      "CampaignLinkIn": {
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          }
+        },
+        "title": "CampaignLinkIn",
         "type": "object"
       },
       "CampaignOut": {
@@ -883,6 +1829,10 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "whole_store": {
+            "title": "Whole Store",
+            "type": "boolean"
           }
         },
         "required": [
@@ -892,6 +1842,7 @@
           "starts_at",
           "ends_at",
           "is_active",
+          "whole_store",
           "status",
           "include_subcategories",
           "products",
@@ -901,6 +1852,452 @@
           "below_cost"
         ],
         "title": "CampaignOut",
+        "type": "object"
+      },
+      "CampaignPageChangeOut": {
+        "properties": {
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payload",
+          "submitted_by",
+          "updated_at"
+        ],
+        "title": "CampaignPageChangeOut",
+        "type": "object"
+      },
+      "CampaignPageIn": {
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "CampaignPageIn",
+        "type": "object"
+      },
+      "CampaignPageLinkOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "title": "CampaignPageLinkOut",
+        "type": "object"
+      },
+      "CampaignPageOut": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignPageLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignPageChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "rejection_reason": {
+            "title": "Rejection Reason",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "slug",
+          "description",
+          "starts_at",
+          "ends_at",
+          "status",
+          "published_at",
+          "submitted_by",
+          "submitted_at",
+          "rejection_reason",
+          "campaign",
+          "created_at",
+          "updated_at",
+          "image",
+          "pending_change"
+        ],
+        "title": "CampaignPageOut",
+        "type": "object"
+      },
+      "CampaignPagePatch": {
+        "description": "What changes; anything left out stays. Staff's edit of a published page is held\nfor the Owner. The discount Campaign link and the cover image are separate.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "CampaignPagePatch",
+        "type": "object"
+      },
+      "CampaignPageRowOut": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignPageLinkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "has_pending_change": {
+            "title": "Has Pending Change",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "rejection_reason": {
+            "title": "Rejection Reason",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "slug",
+          "description",
+          "starts_at",
+          "ends_at",
+          "status",
+          "published_at",
+          "submitted_by",
+          "submitted_at",
+          "rejection_reason",
+          "campaign",
+          "created_at",
+          "updated_at",
+          "has_pending_change"
+        ],
+        "title": "CampaignPageRowOut",
         "type": "object"
       },
       "CampaignPatch": {
@@ -1007,6 +2404,17 @@
               }
             ],
             "title": "Starts At"
+          },
+          "whole_store": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whole Store"
           }
         },
         "title": "CampaignPatch",
@@ -1108,6 +2516,10 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "whole_store": {
+            "title": "Whole Store",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1117,6 +2529,7 @@
           "starts_at",
           "ends_at",
           "is_active",
+          "whole_store",
           "status"
         ],
         "title": "CampaignRowOut",
@@ -1158,6 +2571,27 @@
         "title": "CampaignsVouchersReportOut",
         "type": "object"
       },
+      "CardImageOut": {
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/ImageSizeOut"
+            },
+            "title": "Sizes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "alt",
+          "sizes"
+        ],
+        "title": "CardImageOut",
+        "type": "object"
+      },
       "CarrierOut": {
         "properties": {
           "id": {
@@ -1174,6 +2608,98 @@
           "name"
         ],
         "title": "CarrierOut",
+        "type": "object"
+      },
+      "CategoriesSection": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "default": "carousel",
+            "enum": [
+              "grid",
+              "carousel",
+              "list"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Link",
+            "type": "string"
+          },
+          "settings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CategoriesSettings"
+              }
+            ],
+            "default": {
+              "category_ids": [],
+              "count": 12,
+              "source": "home"
+            }
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "categories",
+            "title": "Type",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "CategoriesSection",
+        "type": "object"
+      },
+      "CategoriesSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "category_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 24,
+            "title": "Category Ids",
+            "type": "array"
+          },
+          "count": {
+            "default": 12,
+            "maximum": 24,
+            "minimum": 4,
+            "title": "Count",
+            "type": "integer"
+          },
+          "source": {
+            "default": "home",
+            "enum": [
+              "home",
+              "picked"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "title": "CategoriesSettings",
         "type": "object"
       },
       "CategoryImageOut": {
@@ -1277,6 +2803,10 @@
             "title": "Description",
             "type": "string"
           },
+          "home_order": {
+            "title": "Home Order",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1326,6 +2856,10 @@
             "title": "Seo Title",
             "type": "string"
           },
+          "show_on_home": {
+            "title": "Show On Home",
+            "type": "boolean"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -1346,6 +2880,8 @@
           "menu_item_count",
           "sort_order",
           "is_hidden",
+          "show_on_home",
+          "home_order",
           "description",
           "seo_title",
           "seo_description",
@@ -1366,6 +2902,17 @@
               }
             ],
             "title": "Description"
+          },
+          "home_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Order"
           },
           "image_alt": {
             "anyOf": [
@@ -1421,6 +2968,17 @@
               }
             ],
             "title": "Seo Title"
+          },
+          "show_on_home": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show On Home"
           }
         },
         "title": "CategoryPatch",
@@ -1971,6 +3529,77 @@
         "title": "ContactCategoryRow",
         "type": "object"
       },
+      "ContactRepliesWaiting": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ContactReplyRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "rows"
+        ],
+        "title": "ContactRepliesWaiting",
+        "type": "object"
+      },
+      "ContactReplyRow": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "reply_id": {
+            "title": "Reply Id",
+            "type": "integer"
+          },
+          "shopper": {
+            "title": "Shopper",
+            "type": "string"
+          },
+          "thread_id": {
+            "title": "Thread Id",
+            "type": "integer"
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply_id",
+          "thread_id",
+          "shopper",
+          "category",
+          "author",
+          "excerpt",
+          "written_at"
+        ],
+        "title": "ContactReplyRow",
+        "type": "object"
+      },
       "CoverImageOut": {
         "description": "The cover image: `processing` until its derivatives exist.",
         "properties": {
@@ -2312,6 +3941,71 @@
         "title": "Group",
         "type": "string"
       },
+      "HomeCategoryOut": {
+        "properties": {
+          "image_alt": {
+            "title": "Image Alt",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "image_url",
+          "image_alt"
+        ],
+        "title": "HomeCategoryOut",
+        "type": "object"
+      },
+      "HomeLayoutIn": {
+        "properties": {
+          "collapsed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collapsed"
+          },
+          "widgets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "HomeLayoutIn",
+        "type": "object"
+      },
       "HomeOrderRow": {
         "properties": {
           "customer": {
@@ -2346,37 +4040,139 @@
         "type": "object"
       },
       "HomeOut": {
+        "description": "`layout` is the Widgets turned on, in order and `collapsed` the ones folded to\ntheir header; `available` is what the user may add. Each Widget's list is present\nonly while it is turned on.",
         "properties": {
+          "approvals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalsWaiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "available": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available",
+            "type": "array"
+          },
+          "collapsed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Collapsed",
+            "type": "array"
+          },
+          "contact_replies": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContactRepliesWaiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "invoice_attention": {
-            "$ref": "#/components/schemas/InvoiceFlags"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceFlags"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "layout": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layout",
+            "type": "array"
           },
           "low_stock": {
-            "$ref": "#/components/schemas/LowStock"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LowStock"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "new_orders": {
-            "$ref": "#/components/schemas/NewOrders"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewOrders"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "open_returns": {
-            "$ref": "#/components/schemas/OpenReturns"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenReturns"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "products_without_photos": {
-            "$ref": "#/components/schemas/ProductsWithoutPhotos"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductsWithoutPhotos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shipped_without_invoice": {
-            "$ref": "#/components/schemas/NewOrders"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewOrders"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "unpaid_transfers_near_expiry": {
-            "$ref": "#/components/schemas/ExpiringTransfers"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpiringTransfers"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "new_orders",
-          "unpaid_transfers_near_expiry",
-          "low_stock",
-          "shipped_without_invoice",
-          "invoice_attention",
-          "products_without_photos",
-          "open_returns"
+          "layout",
+          "collapsed",
+          "available",
+          "is_default"
         ],
         "title": "HomeOut",
         "type": "object"
@@ -2418,6 +4214,247 @@
           "item_count"
         ],
         "title": "HomeReturnRow",
+        "type": "object"
+      },
+      "HomepageLayoutIn": {
+        "description": "The sections in page order. Hidden ones are kept, with their settings.",
+        "properties": {
+          "sections": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "banner": "#/components/schemas/BannerSection",
+                  "categories": "#/components/schemas/CategoriesSection",
+                  "products": "#/components/schemas/ProductsSection",
+                  "rich_text": "#/components/schemas/RichTextSection",
+                  "slider": "#/components/schemas/SliderSection"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SliderSection"
+                },
+                {
+                  "$ref": "#/components/schemas/ProductsSection"
+                },
+                {
+                  "$ref": "#/components/schemas/CategoriesSection"
+                },
+                {
+                  "$ref": "#/components/schemas/BannerSection"
+                },
+                {
+                  "$ref": "#/components/schemas/RichTextSection"
+                }
+              ]
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "HomepageLayoutIn",
+        "type": "object"
+      },
+      "HomepageLayoutOut": {
+        "description": "`sections` is the live layout. `pending` is the Staff change waiting for the\nOwner; `rejection_reason` says why the last one was turned down.",
+        "properties": {
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingLayoutOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejection_reason": {
+            "default": "",
+            "title": "Rejection Reason",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "banner": "#/components/schemas/BannerSection",
+                  "categories": "#/components/schemas/CategoriesSection",
+                  "products": "#/components/schemas/ProductsSection",
+                  "rich_text": "#/components/schemas/RichTextSection",
+                  "slider": "#/components/schemas/SliderSection"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SliderSection"
+                },
+                {
+                  "$ref": "#/components/schemas/ProductsSection"
+                },
+                {
+                  "$ref": "#/components/schemas/CategoriesSection"
+                },
+                {
+                  "$ref": "#/components/schemas/BannerSection"
+                },
+                {
+                  "$ref": "#/components/schemas/RichTextSection"
+                }
+              ]
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "warnings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Warnings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "HomepageLayoutOut",
+        "type": "object"
+      },
+      "HomepageOut": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/HomepageSectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "HomepageOut",
+        "type": "object"
+      },
+      "HomepageSectionOut": {
+        "properties": {
+          "banners": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PictureBannerOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banners"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HomeCategoryOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories"
+          },
+          "client_resolved": {
+            "default": false,
+            "description": "Recently viewed: the Shopper's browser fills it in.",
+            "title": "Client Resolved",
+            "type": "boolean"
+          },
+          "display": {
+            "enum": [
+              "grid",
+              "carousel",
+              "list"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "products": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProductCardOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Products"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a section takes its items from (Products: latest, best_selling, on_sale, recently_viewed).",
+            "title": "Source"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "slider",
+              "products",
+              "categories",
+              "banner",
+              "rich_text"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "link",
+          "display"
+        ],
+        "title": "HomepageSectionOut",
         "type": "object"
       },
       "ImageAltIn": {
@@ -2465,6 +4502,24 @@
           "ids"
         ],
         "title": "ImageOrderIn",
+        "type": "object"
+      },
+      "ImageSizeOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "url"
+        ],
+        "title": "ImageSizeOut",
         "type": "object"
       },
       "ImageUploadIn": {
@@ -3002,6 +5057,116 @@
         "title": "KdvRangeParams",
         "type": "object"
       },
+      "LayoutImageIn": {
+        "properties": {
+          "alt_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Text"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          }
+        },
+        "title": "LayoutImageIn",
+        "type": "object"
+      },
+      "LayoutImageOut": {
+        "description": "One image of a section: `processing` until its pictures exist.",
+        "properties": {
+          "alt_text": {
+            "title": "Alt Text",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "mobile_image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "link",
+          "alt_text",
+          "image",
+          "mobile_image"
+        ],
+        "title": "LayoutImageOut",
+        "type": "object"
+      },
+      "LayoutVersionOut": {
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "section_count": {
+            "title": "Section Count",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "approved_at",
+          "approved_by",
+          "section_count"
+        ],
+        "title": "LayoutVersionOut",
+        "type": "object"
+      },
       "LowStock": {
         "properties": {
           "count": {
@@ -3212,6 +5377,17 @@
             ],
             "title": "Builtin"
           },
+          "campaign_page_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Page Id"
+          },
           "category_id": {
             "anyOf": [
               {
@@ -3285,6 +5461,7 @@
               "product",
               "brand",
               "collection",
+              "campaign_page",
               "legal_page",
               "builtin",
               "url",
@@ -3334,6 +5511,17 @@
               }
             ],
             "title": "Builtin"
+          },
+          "campaign_page_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Page Id"
           },
           "category_id": {
             "anyOf": [
@@ -3436,6 +5624,7 @@
               "product",
               "brand",
               "collection",
+              "campaign_page",
               "legal_page",
               "builtin",
               "url",
@@ -3462,6 +5651,7 @@
           "product_id",
           "brand_id",
           "collection_id",
+          "campaign_page_id",
           "include_subcategories",
           "legal_page",
           "builtin",
@@ -3515,6 +5705,17 @@
               }
             ],
             "title": "Brand Id"
+          },
+          "campaign_page_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Page Id"
           },
           "category_id": {
             "anyOf": [
@@ -3570,6 +5771,7 @@
               "product",
               "brand",
               "collection",
+              "campaign_page",
               "legal_page"
             ],
             "title": "Target Type",
@@ -3583,6 +5785,7 @@
           "product_id",
           "brand_id",
           "collection_id",
+          "campaign_page_id",
           "legal_page"
         ],
         "title": "MenuTargetOut",
@@ -3707,6 +5910,51 @@
         "title": "OrderAuditOut",
         "type": "object"
       },
+      "OrderBasketCampaignOut": {
+        "description": "The Basket Campaign the Order was placed under, as it was then.",
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "discount": {
+            "examples": [
+              "349.90"
+            ],
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "free_shipping": {
+            "title": "Free Shipping",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "name",
+          "label",
+          "discount",
+          "free_shipping"
+        ],
+        "title": "OrderBasketCampaignOut",
+        "type": "object"
+      },
       "OrderCancelIn": {
         "properties": {
           "reason": {
@@ -3735,6 +5983,13 @@
               "$ref": "#/components/schemas/OrderAuditOut"
             },
             "title": "Audit",
+            "type": "array"
+          },
+          "basket_campaigns": {
+            "items": {
+              "$ref": "#/components/schemas/OrderBasketCampaignOut"
+            },
+            "title": "Basket Campaigns",
             "type": "array"
           },
           "buyer_tax_number": {
@@ -3979,6 +6234,7 @@
           "shipping_address",
           "lines",
           "items_total",
+          "basket_campaigns",
           "voucher",
           "shipping_fee",
           "cod_fee",
@@ -4578,6 +6834,37 @@
         "title": "PagedAuditEntryOut",
         "type": "object"
       },
+      "PagedBasketCampaignOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BasketCampaignOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PagedBasketCampaignOut",
+        "type": "object"
+      },
       "PagedCampaignRowOut": {
         "properties": {
           "items": {
@@ -4826,6 +7113,37 @@
         "title": "PagedStaffUserOut",
         "type": "object"
       },
+      "PagedThreadSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PagedThreadSummary",
+        "type": "object"
+      },
       "PagedVoucherAdminOut": {
         "properties": {
           "items": {
@@ -4920,6 +7238,74 @@
         "title": "PendingChangeOut",
         "type": "object"
       },
+      "PendingLayoutOut": {
+        "properties": {
+          "sections": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "banner": "#/components/schemas/BannerSection",
+                  "categories": "#/components/schemas/CategoriesSection",
+                  "products": "#/components/schemas/ProductsSection",
+                  "rich_text": "#/components/schemas/RichTextSection",
+                  "slider": "#/components/schemas/SliderSection"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SliderSection"
+                },
+                {
+                  "$ref": "#/components/schemas/ProductsSection"
+                },
+                {
+                  "$ref": "#/components/schemas/CategoriesSection"
+                },
+                {
+                  "$ref": "#/components/schemas/BannerSection"
+                },
+                {
+                  "$ref": "#/components/schemas/RichTextSection"
+                }
+              ]
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By"
+          },
+          "warnings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Warnings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "sections",
+          "submitted_by",
+          "submitted_at"
+        ],
+        "title": "PendingLayoutOut",
+        "type": "object"
+      },
       "PendingOut": {
         "properties": {
           "orders": {
@@ -4960,6 +7346,52 @@
         "title": "PersonOut",
         "type": "object"
       },
+      "PictureBannerOut": {
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image": {
+            "items": {
+              "$ref": "#/components/schemas/ImageSizeOut"
+            },
+            "title": "Image",
+            "type": "array"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "mobile_image": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ImageSizeOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile Image"
+          }
+        },
+        "required": [
+          "id",
+          "alt",
+          "link",
+          "image",
+          "mobile_image"
+        ],
+        "title": "PictureBannerOut",
+        "type": "object"
+      },
       "Preset": {
         "enum": [
           "today",
@@ -4970,6 +7402,123 @@
         ],
         "title": "Preset",
         "type": "string"
+      },
+      "ProductCardOut": {
+        "properties": {
+          "campaign_percentage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Percentage"
+          },
+          "colours": {
+            "items": {
+              "$ref": "#/components/schemas/SwatchOut"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "old_price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "349.90"
+                ],
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Price"
+          },
+          "price": {
+            "examples": [
+              "349.90"
+            ],
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Price",
+            "type": "string"
+          },
+          "rating_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Average"
+          },
+          "rating_count": {
+            "title": "Rating Count",
+            "type": "integer"
+          },
+          "shelf_price": {
+            "anyOf": [
+              {
+                "examples": [
+                  "349.90"
+                ],
+                "pattern": "^-?\\d+\\.\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Price"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "sold_out": {
+            "title": "Sold Out",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "price",
+          "old_price",
+          "shelf_price",
+          "campaign_percentage",
+          "sold_out",
+          "image",
+          "colours",
+          "rating_average",
+          "rating_count"
+        ],
+        "title": "ProductCardOut",
+        "type": "object"
       },
       "ProductClassIn": {
         "properties": {
@@ -6012,6 +8561,125 @@
         "title": "ProductsReportOut",
         "type": "object"
       },
+      "ProductsSection": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "default": "carousel",
+            "enum": [
+              "grid",
+              "carousel",
+              "list"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Link",
+            "type": "string"
+          },
+          "settings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductsSettings"
+              }
+            ],
+            "default": {
+              "category_id": null,
+              "count": 12,
+              "product_ids": [],
+              "source": "latest",
+              "window": 30
+            }
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "products",
+            "title": "Type",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "ProductsSection",
+        "type": "object"
+      },
+      "ProductsSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "count": {
+            "default": 12,
+            "maximum": 24,
+            "minimum": 4,
+            "title": "Count",
+            "type": "integer"
+          },
+          "product_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 24,
+            "title": "Product Ids",
+            "type": "array"
+          },
+          "source": {
+            "default": "latest",
+            "enum": [
+              "latest",
+              "best_selling",
+              "on_sale",
+              "category",
+              "hand_picked",
+              "recently_viewed"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "window": {
+            "default": 30,
+            "enum": [
+              7,
+              30,
+              90
+            ],
+            "title": "Window",
+            "type": "integer"
+          }
+        },
+        "title": "ProductsSettings",
+        "type": "object"
+      },
       "ProductsWithoutPhotos": {
         "properties": {
           "count": {
@@ -6438,6 +9106,177 @@
         "title": "RejectIn",
         "type": "object"
       },
+      "ReplyApproveIn": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          }
+        },
+        "title": "ReplyApproveIn",
+        "type": "object"
+      },
+      "ReplyIn": {
+        "properties": {
+          "body": {
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "ReplyIn",
+        "type": "object"
+      },
+      "ReplyOut": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drafted_body": {
+            "title": "Drafted Body",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "rejection_note": {
+            "title": "Rejection Note",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "body",
+          "state",
+          "author",
+          "decided_by",
+          "rejection_note",
+          "drafted_body",
+          "sent_at",
+          "created_at"
+        ],
+        "title": "ReplyOut",
+        "type": "object"
+      },
+      "ReplyRejectIn": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "ReplyRejectIn",
+        "type": "object"
+      },
+      "ReportPeriodRow": {
+        "properties": {
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "preset": {
+            "enum": [
+              "today",
+              "7d",
+              "30d"
+            ],
+            "title": "Preset",
+            "type": "string"
+          },
+          "revenue": {
+            "examples": [
+              "349.90"
+            ],
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Revenue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset",
+          "orders",
+          "revenue"
+        ],
+        "title": "ReportPeriodRow",
+        "type": "object"
+      },
+      "ReportSummary": {
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ReportPeriodRow"
+            },
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods"
+        ],
+        "title": "ReportSummary",
+        "type": "object"
+      },
       "ReturnAdminOut": {
         "properties": {
           "decided_at": {
@@ -6823,6 +9662,78 @@
         "title": "ReturnsReportOut",
         "type": "object"
       },
+      "RichTextSection": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "default": "carousel",
+            "enum": [
+              "grid",
+              "carousel",
+              "list"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Link",
+            "type": "string"
+          },
+          "settings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RichTextSettings"
+              }
+            ],
+            "default": {
+              "body": ""
+            }
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "rich_text",
+            "title": "Type",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "RichTextSection",
+        "type": "object"
+      },
+      "RichTextSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "title": "RichTextSettings",
+        "type": "object"
+      },
       "SalesParams": {
         "properties": {
           "date_from": {
@@ -6984,29 +9895,12 @@
       },
       "SettingsOut": {
         "properties": {
-          "bank_account_holder": {
-            "title": "Bank Account Holder",
-            "type": "string"
-          },
-          "bank_iban": {
-            "title": "Bank Iban",
-            "type": "string"
-          },
-          "bank_name": {
-            "title": "Bank Name",
-            "type": "string"
-          },
-          "banner_alt": {
-            "title": "Banner Alt",
-            "type": "string"
-          },
-          "banner_image_url": {
-            "title": "Banner Image Url",
-            "type": "string"
-          },
-          "banner_link": {
-            "title": "Banner Link",
-            "type": "string"
+          "bank_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountOut"
+            },
+            "title": "Bank Accounts",
+            "type": "array"
           },
           "cod_fee": {
             "examples": [
@@ -7023,21 +9917,6 @@
           "fee_kdv_rate": {
             "title": "Fee Kdv Rate",
             "type": "string"
-          },
-          "free_shipping_threshold": {
-            "anyOf": [
-              {
-                "examples": [
-                  "349.90"
-                ],
-                "pattern": "^-?\\d+\\.\\d{2}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Free Shipping Threshold"
           },
           "legal_versions": {
             "additionalProperties": {
@@ -7096,18 +9975,12 @@
         },
         "required": [
           "shipping_fee",
-          "free_shipping_threshold",
           "cod_fee",
           "fee_kdv_rate",
           "low_stock_default",
           "stock_alerts_enabled",
-          "bank_name",
-          "bank_account_holder",
-          "bank_iban",
+          "bank_accounts",
           "notification_emails",
-          "banner_image_url",
-          "banner_link",
-          "banner_alt",
           "seller_name",
           "seller_tax_number",
           "seller_address",
@@ -7123,71 +9996,19 @@
       "SettingsPatch": {
         "description": "Every field optional; only the ones sent change. Money arrives as strings.",
         "properties": {
-          "bank_account_holder": {
+          "bank_accounts": {
             "anyOf": [
               {
-                "type": "string"
+                "items": {
+                  "$ref": "#/components/schemas/BankAccountIn"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Bank Account Holder"
-          },
-          "bank_iban": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bank Iban"
-          },
-          "bank_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bank Name"
-          },
-          "banner_alt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Banner Alt"
-          },
-          "banner_image_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Banner Image Url"
-          },
-          "banner_link": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Banner Link"
+            "title": "Bank Accounts"
           },
           "cod_fee": {
             "anyOf": [
@@ -7221,17 +10042,6 @@
               }
             ],
             "title": "Fee Kdv Rate"
-          },
-          "free_shipping_threshold": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Free Shipping Threshold"
           },
           "low_stock_default": {
             "anyOf": [
@@ -7541,6 +10351,111 @@
         "title": "SkippedCombinationOut",
         "type": "object"
       },
+      "SliderSection": {
+        "additionalProperties": false,
+        "properties": {
+          "display": {
+            "default": "carousel",
+            "enum": [
+              "grid",
+              "carousel",
+              "list"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Link",
+            "type": "string"
+          },
+          "settings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SliderSettings"
+              }
+            ],
+            "default": {
+              "banner_ids": [],
+              "collection_id": null,
+              "count": 5,
+              "source": "home"
+            }
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "slider",
+            "title": "Type",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "SliderSection",
+        "type": "object"
+      },
+      "SliderSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "banner_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 24,
+            "title": "Banner Ids",
+            "type": "array"
+          },
+          "collection_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Id"
+          },
+          "count": {
+            "default": 5,
+            "maximum": 24,
+            "minimum": 1,
+            "title": "Count",
+            "type": "integer"
+          },
+          "source": {
+            "default": "home",
+            "enum": [
+              "home",
+              "collection",
+              "own"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "title": "SliderSettings",
+        "type": "object"
+      },
       "SlugIn": {
         "properties": {
           "slug": {
@@ -7807,6 +10722,29 @@
         "title": "SupplierPatch",
         "type": "object"
       },
+      "SwatchOut": {
+        "properties": {
+          "hex_code": {
+            "title": "Hex Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hex_code"
+        ],
+        "title": "SwatchOut",
+        "type": "object"
+      },
       "TargetOut": {
         "properties": {
           "id": {
@@ -7823,6 +10761,189 @@
           "name"
         ],
         "title": "TargetOut",
+        "type": "object"
+      },
+      "ThreadOut": {
+        "properties": {
+          "anonymised": {
+            "title": "Anonymised",
+            "type": "boolean"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_activity_at": {
+            "format": "date-time",
+            "title": "Last Activity At",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "order_linked": {
+            "title": "Order Linked",
+            "type": "boolean"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "name",
+          "email",
+          "order_number",
+          "status",
+          "assignee",
+          "created_at",
+          "last_activity_at",
+          "anonymised",
+          "order_linked",
+          "messages"
+        ],
+        "title": "ThreadOut",
+        "type": "object"
+      },
+      "ThreadPatch": {
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "ThreadPatch",
+        "type": "object"
+      },
+      "ThreadSummary": {
+        "properties": {
+          "anonymised": {
+            "title": "Anonymised",
+            "type": "boolean"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_activity_at": {
+            "format": "date-time",
+            "title": "Last Activity At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "pending_reply_count": {
+            "title": "Pending Reply Count",
+            "type": "integer"
+          },
+          "snippet": {
+            "title": "Snippet",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "name",
+          "email",
+          "order_number",
+          "status",
+          "assignee",
+          "created_at",
+          "last_activity_at",
+          "anonymised",
+          "snippet",
+          "pending_reply_count"
+        ],
+        "title": "ThreadSummary",
         "type": "object"
       },
       "TotalsOut": {
@@ -9251,6 +12372,901 @@
         ]
       }
     },
+    "/api/admin/banners": {
+      "get": {
+        "description": "Every Banner by slot and order; `status` and `slot` narrow it.",
+        "operationId": "banners_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slot",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slot"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BannerRowOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Banners",
+        "tags": [
+          "banners"
+        ]
+      },
+      "post": {
+        "description": "A new draft.",
+        "operationId": "banners_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Banner",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/{banner_id}": {
+      "delete": {
+        "description": "The Owner deletes any Banner; Staff only a draft.",
+        "operationId": "banners_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Banner",
+        "tags": [
+          "banners"
+        ]
+      },
+      "get": {
+        "operationId": "banners_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Banner",
+        "tags": [
+          "banners"
+        ]
+      },
+      "patch": {
+        "description": "Edit a draft; the Owner edits any Banner. A Staff edit of a published Banner is\nsaved as a pending change and the live Banner stays as it is.",
+        "operationId": "banners_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Edit Banner",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/{banner_id}/image": {
+      "delete": {
+        "operationId": "banners_delete_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Image",
+        "tags": [
+          "banners"
+        ]
+      },
+      "patch": {
+        "description": "Change the alt text, which covers both images.",
+        "operationId": "banners_edit_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageAltIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Edit Image",
+        "tags": [
+          "banners"
+        ]
+      },
+      "post": {
+        "description": "The main image (JPEG, PNG or WebP), replacing any existing one; derivatives are\nmade in the background. `alt_text`, when sent, is the Banner's alt text. Staff on a\ndraft; otherwise the Owner. Not for the announcement bar.",
+        "operationId": "banners_upload_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "alt_text": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Alt Text"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Upload Image",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/{banner_id}/mobile-image": {
+      "delete": {
+        "operationId": "banners_delete_mobile_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Mobile Image",
+        "tags": [
+          "banners"
+        ]
+      },
+      "post": {
+        "description": "The optional image for narrow screens; same formats and limits.",
+        "operationId": "banners_upload_mobile_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Upload Mobile Image",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/{banner_id}/publish": {
+      "post": {
+        "description": "Owner only: a draft or unpublished Banner goes live.",
+        "operationId": "banners_publish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Publish Banner",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/{banner_id}/submit": {
+      "post": {
+        "description": "Draft to pending approval.",
+        "operationId": "banners_submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Submit Banner",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/{banner_id}/unpublish": {
+      "post": {
+        "operationId": "banners_unpublish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Unpublish Banner",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/{banner_id}/withdraw": {
+      "post": {
+        "description": "Back to draft; only the user who submitted it.",
+        "operationId": "banners_withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "banner_id",
+            "required": true,
+            "schema": {
+              "title": "Banner Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Withdraw Banner",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/basket-campaigns": {
+      "get": {
+        "operationId": "basket_campaigns_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedBasketCampaignOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Basket Campaigns",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "post": {
+        "operationId": "basket_campaigns_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasketCampaignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasketCampaignOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Basket Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/api/admin/basket-campaigns/{campaign_id}": {
+      "delete": {
+        "operationId": "basket_campaigns_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Basket Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "get": {
+        "operationId": "basket_campaigns_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasketCampaignOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Basket Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "patch": {
+        "operationId": "basket_campaigns_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasketCampaignPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasketCampaignOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Edit Basket Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/api/admin/basket-campaigns/{campaign_id}/activate": {
+      "post": {
+        "operationId": "basket_campaigns_activate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasketCampaignOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Activate Basket Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/api/admin/basket-campaigns/{campaign_id}/deactivate": {
+      "post": {
+        "operationId": "basket_campaigns_deactivate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasketCampaignOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Deactivate Basket Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
     "/api/admin/brands": {
       "get": {
         "operationId": "catalog_list_brands",
@@ -9484,6 +13500,518 @@
         "summary": "Upload Brand Logo",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages": {
+      "get": {
+        "description": "Every page, newest first; `status` narrows to one state.",
+        "operationId": "campaign_pages_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CampaignPageRowOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Pages",
+        "tags": [
+          "campaign-pages"
+        ]
+      },
+      "post": {
+        "description": "A new draft. Without `slug` it is made from the title.",
+        "operationId": "campaign_pages_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignPageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Page",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/{page_id}": {
+      "get": {
+        "operationId": "campaign_pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Page",
+        "tags": [
+          "campaign-pages"
+        ]
+      },
+      "patch": {
+        "description": "Edit a draft; the Owner edits any page. A Staff edit of a published page is\nsaved as a pending change and the live page stays as it is.",
+        "operationId": "campaign_pages_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignPagePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Edit Page",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/{page_id}/campaign": {
+      "put": {
+        "description": "Owner only: link the page to a discount Campaign, or unlink with null. The\nCampaign itself is not changed.",
+        "operationId": "campaign_pages_link_campaign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Link Campaign",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/{page_id}/image": {
+      "delete": {
+        "operationId": "campaign_pages_delete_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Image",
+        "tags": [
+          "campaign-pages"
+        ]
+      },
+      "patch": {
+        "description": "Change the cover image's alt text.",
+        "operationId": "campaign_pages_edit_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageAltIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Edit Image",
+        "tags": [
+          "campaign-pages"
+        ]
+      },
+      "post": {
+        "description": "One cover image (JPEG, PNG or WebP), replacing any existing one; derivatives\nare made in the background. Staff on a draft; otherwise the Owner.",
+        "operationId": "campaign_pages_upload_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "alt_text": {
+                    "default": "",
+                    "title": "Alt Text",
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Upload Image",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/{page_id}/publish": {
+      "post": {
+        "description": "Owner only: a draft or unpublished page goes live.",
+        "operationId": "campaign_pages_publish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Publish Page",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/{page_id}/submit": {
+      "post": {
+        "description": "Draft to pending approval.",
+        "operationId": "campaign_pages_submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Submit Page",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/{page_id}/unpublish": {
+      "post": {
+        "operationId": "campaign_pages_unpublish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Unpublish Page",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/{page_id}/withdraw": {
+      "post": {
+        "description": "Back to draft; only the user who submitted it.",
+        "operationId": "campaign_pages_withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Withdraw Page",
+        "tags": [
+          "campaign-pages"
         ]
       }
     },
@@ -11143,6 +15671,484 @@
         ]
       }
     },
+    "/api/admin/contact-replies/{reply_id}": {
+      "patch": {
+        "description": "Change a draft or a rejected reply (its author, or the Owner).",
+        "operationId": "contact_replies_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reply_id",
+            "required": true,
+            "schema": {
+              "title": "Reply Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Edit Reply",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/api/admin/contact-replies/{reply_id}/approve": {
+      "post": {
+        "description": "Owner: send the waiting reply as written, or with `body` as the edited text.",
+        "operationId": "contact_replies_approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reply_id",
+            "required": true,
+            "schema": {
+              "title": "Reply Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Approve Reply",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/api/admin/contact-replies/{reply_id}/reject": {
+      "post": {
+        "description": "Owner: send the waiting reply back to Staff with a note they can read.",
+        "operationId": "contact_replies_reject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reply_id",
+            "required": true,
+            "schema": {
+              "title": "Reply Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRejectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Reject Reply",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/api/admin/contact-replies/{reply_id}/submit": {
+      "post": {
+        "description": "Send the author's draft to the Owner for approval.",
+        "operationId": "contact_replies_submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reply_id",
+            "required": true,
+            "schema": {
+              "title": "Reply Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Submit Reply",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/api/admin/contact-threads": {
+      "get": {
+        "description": "Threads, latest activity first, as a page. Filters combine.\n\n`q` searches name, email, order number, category and message text (anonymised\nthreads never match it). `date_from`/`date_to` (YYYY-MM-DD) bound the last activity,\nboth days included. `has_pending_reply` finds threads with a reply waiting for the\nOwner.",
+        "operationId": "contact_threads_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assignee_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_pending_reply",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Pending Reply"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedThreadSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Threads",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/api/admin/contact-threads/{thread_id}": {
+      "get": {
+        "description": "The Shopper's message, then drafts, decisions and sent replies in order.",
+        "operationId": "contact_threads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "title": "Thread Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Thread",
+        "tags": [
+          "contact"
+        ]
+      },
+      "patch": {
+        "description": "Set the status and/or the assignee. `assignee_id: null` clears the assignee.",
+        "operationId": "contact_threads_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "title": "Thread Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Update Thread",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/api/admin/contact-threads/{thread_id}/replies": {
+      "post": {
+        "description": "Staff: a draft (state `draft`). The Owner: sent at once (state `sent`).",
+        "operationId": "contact_replies_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "title": "Thread Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplyOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Write Reply",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
     "/api/admin/customers": {
       "get": {
         "description": "Newest first. `q` matches name and email. Anonymised accounts have no email\nor name and `anonymised` set.",
@@ -11375,6 +16381,569 @@
         ]
       }
     },
+    "/api/admin/home/layout": {
+      "delete": {
+        "description": "Go back to the default for the user's role.",
+        "operationId": "home_layout_reset",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Reset Layout",
+        "tags": [
+          "home"
+        ]
+      },
+      "put": {
+        "description": "Choose which Widgets are on, their order and which are folded. Unavailable\nones are refused.",
+        "operationId": "home_layout_save",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomeLayoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Save Layout",
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/api/admin/homepage": {
+      "get": {
+        "description": "Every section of the layout, hidden ones included, with its settings.",
+        "operationId": "homepage_get_for_editing",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageLayoutOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Homepage",
+        "tags": [
+          "homepage"
+        ]
+      },
+      "put": {
+        "description": "Replace the whole layout atomically. The Owner's save is live at once; a Staff\nsave is held as a pending change. Every step is written to the Audit log. Section\nids must be unique and there are at most 20 sections.",
+        "operationId": "homepage_save",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HomepageLayoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageLayoutOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Save Homepage",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
+    "/api/admin/homepage/images": {
+      "get": {
+        "description": "The section images among `ids` (at most 50), in the order given.",
+        "operationId": "homepage_images",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "integer"
+              },
+              "title": "Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LayoutImageOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Images",
+        "tags": [
+          "homepage"
+        ]
+      },
+      "post": {
+        "description": "A new section image (JPEG, PNG, WebP or GIF). It shows on the Storefront only\nonce an approved layout uses it; Staff can upload too.",
+        "operationId": "homepage_upload_image",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "alt_text": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Alt Text"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "link": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Link"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutImageOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Upload Image",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
+    "/api/admin/homepage/images/{image_id}": {
+      "patch": {
+        "description": "Change the alt text (it covers both pictures) or the link.",
+        "operationId": "homepage_edit_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "title": "Image Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutImageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutImageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Edit Image",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
+    "/api/admin/homepage/images/{image_id}/image": {
+      "post": {
+        "description": "Replace the main picture of a section image.",
+        "operationId": "homepage_replace_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "title": "Image Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "alt_text": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Alt Text"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "link": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Link"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutImageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Replace Image",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
+    "/api/admin/homepage/images/{image_id}/mobile-image": {
+      "delete": {
+        "operationId": "homepage_delete_mobile_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "title": "Image Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutImageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Mobile Image",
+        "tags": [
+          "homepage"
+        ]
+      },
+      "post": {
+        "description": "The picture phones get instead of the main one.",
+        "operationId": "homepage_upload_mobile_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "title": "Image Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutImageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Upload Mobile Image",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
+    "/api/admin/homepage/preview": {
+      "get": {
+        "description": "The layout resolved the way the Storefront draws it, for the Dashboard's\npreview mode: the pending change if one waits for the Owner, else the live\nlayout. Signed-in Dashboard users only; the public endpoint has no preview.",
+        "operationId": "homepage_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Preview Homepage",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
+    "/api/admin/homepage/versions": {
+      "get": {
+        "description": "Every approved version of the layout, newest first. Staff can read it.",
+        "operationId": "homepage_versions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LayoutVersionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Homepage Versions",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
+    "/api/admin/homepage/versions/{version}/restore": {
+      "post": {
+        "description": "Owner only: put an earlier version back live. It becomes a new version and the\nhistory stays as it was. Refused while a Staff change is waiting.",
+        "operationId": "homepage_restore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageLayoutOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Restore Homepage",
+        "tags": [
+          "homepage"
+        ]
+      }
+    },
     "/api/admin/images/{image_id}": {
       "delete": {
         "operationId": "catalog_delete_product_image",
@@ -11532,7 +17101,7 @@
     },
     "/api/admin/legal-pages/{page}/versions": {
       "get": {
-        "description": "Every saved version of one page, newest first.",
+        "description": "Every saved version of one page, newest first, with its earlier addresses.",
         "operationId": "legal_pages_versions",
         "parameters": [
           {
@@ -11694,7 +17263,7 @@
     },
     "/api/admin/menu-targets": {
       "get": {
-        "description": "Categories, Legal pages, Products, Brands, Collections matching `q` by name.",
+        "description": "Categories, Legal pages, Products, Brands, Collections and Campaign pages\nmatching `q` by name.",
         "operationId": "menus_search_targets",
         "parameters": [
           {

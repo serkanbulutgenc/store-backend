@@ -1,4 +1,6 @@
-"""Storefront text search: the single swap point if Meilisearch replaces Postgres.
+"""Storefront text search on the results page: Postgres, preceded by the Products
+Elasticsearch matches when it can answer (`services.suggestions`, ADR 0002 in
+store-infra).
 
 Each ProductProfile carries a folded `search_text` (name, brand, category names,
 colours, SKUs and attribute values) and a Turkish `search_vector` built from it.
@@ -12,11 +14,14 @@ from __future__ import annotations
 import unicodedata
 from typing import TYPE_CHECKING
 
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.search import SearchQuery
 from django.contrib.postgres.search import SearchRank
 from django.contrib.postgres.search import SearchVector
 from django.contrib.postgres.search import TrigramWordSimilarity
 from django.db.models import F
+from django.db.models import Func
+from django.db.models import IntegerField
 from django.db.models import Q
 from django.db.models import Value
 from django.db.models.functions import Greatest
@@ -99,10 +104,27 @@ def reindex_category(category) -> None:
     reindex_where(product_id__in=ids)
 
 
-def search(queryset: QuerySet[ProductProfile], q: str) -> QuerySet[ProductProfile]:
-    """Products matching `q` by Turkish full-text or trigram typo tolerance.
+def engine_matches(q: str) -> list[int]:
+    """The Product ids Elasticsearch matches, best first. None for a query with a quote
+    or a `-word`: only Postgres reads that syntax."""
+    # Imported here: `suggestions` builds on this module.
+    from store_backend.services import suggestions  # noqa: PLC0415
 
-    Annotates `relevance` for ordering. A blank query returns the queryset unchanged.
+    if '"' in q or any(w.startswith("-") and suggestions.is_word(w) for w in q.split()):
+        return []
+    return suggestions.matching_product_ids(q)
+
+
+def search(
+    queryset: QuerySet[ProductProfile],
+    q: str,
+    matches: list[int] | None = None,
+) -> QuerySet[ProductProfile]:
+    """Products matching `q` by Turkish full-text or trigram typo tolerance, and those
+    in `matches` (from `engine_matches`).
+
+    Annotates `engine_position` (the place in `matches`, null for the others) and
+    `relevance` for ordering. A blank query returns the queryset unchanged.
     """
     folded = fold(q)
     if not folded:
@@ -113,6 +135,18 @@ def search(queryset: QuerySet[ProductProfile], q: str) -> QuerySet[ProductProfil
             _rank=SearchRank(F("search_vector"), query),
             _similarity=TrigramWordSimilarity(folded, "search_text"),
         )
-        .filter(Q(search_vector=query) | Q(_similarity__gte=TYPO_THRESHOLD))
-        .annotate(relevance=Greatest(F("_rank"), F("_similarity")))
+        .filter(
+            Q(search_vector=query)
+            | Q(_similarity__gte=TYPO_THRESHOLD)
+            | Q(product_id__in=matches or []),
+        )
+        .annotate(
+            relevance=Greatest(F("_rank"), F("_similarity")),
+            engine_position=Func(
+                Value(matches or [], output_field=ArrayField(IntegerField())),
+                F("product_id"),
+                function="array_position",
+                output_field=IntegerField(),
+            ),
+        )
     )

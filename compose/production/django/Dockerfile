@@ -76,7 +76,7 @@ RUN chmod +x /start-flower
 
 # Copy the application from the builder
 COPY --from=python-build-stage --chown=django:django ${APP_HOME} ${APP_HOME}
-# explicitly create the media folder and make django its owner (nginx serves it, django writes uploads)
+# explicitly create the media folder and make django its owner (the proxy serves it, django writes uploads)
 RUN mkdir -p ${APP_HOME}/store_backend/media \
   && chown django:django ${APP_HOME}/store_backend/media
 

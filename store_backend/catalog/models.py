@@ -22,6 +22,8 @@ from oscar.apps.catalogue.models import Category
 from oscar.apps.catalogue.models import Product
 
 from store_backend.catalog.sizes import SizeScheme
+from store_backend.staff.models import ApprovalFields
+from store_backend.staff.models import ApprovalStatus
 
 DEFAULT_LOW_STOCK_THRESHOLD = 2
 
@@ -372,6 +374,14 @@ class CategoryProfile(models.Model):
         default=False,
         help_text="Hides the Category and its subtree from the Storefront.",
     )
+    show_on_home = models.BooleanField(
+        default=False,
+        help_text="The Owner's pick for the homepage's Categories row.",
+    )
+    home_order = models.PositiveIntegerField(
+        default=0,
+        help_text="Position in the homepage row; ties fall back to the name.",
+    )
     image_original = models.CharField(max_length=255, blank=True)
     image_width = models.PositiveIntegerField(default=0)
     image_height = models.PositiveIntegerField(default=0)
@@ -672,6 +682,9 @@ class Campaign(models.Model):
     ends_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     include_subcategories = models.BooleanField(default=False)
+    # Reaches every Product, including ones added later. The listed targets below are
+    # then ignored (but kept, so switching this off restores them).
+    whole_store = models.BooleanField(default=False)
     products = models.ManyToManyField(Product, related_name="+", blank=True)
     categories = models.ManyToManyField(Category, related_name="+", blank=True)
     collections = models.ManyToManyField(Collection, related_name="+", blank=True)
@@ -695,3 +708,236 @@ class Campaign(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class BasketCampaign(models.Model):
+    """An automatic, code-free offer on the whole basket (GLOSSARY.md, ADR 0011).
+
+    Once the items reach `minimum_amount` it takes a fixed TL amount or a percentage
+    off, or waives the shipping fee. A separate kind from `Campaign`, which prices
+    items. Only the rule is stored; the quote decides per basket, and the Order
+    freezes what was applied."""
+
+    class Benefit(models.TextChoices):
+        FIXED = "fixed", "TL off"
+        PERCENTAGE = "percentage", "Percentage off"
+        FREE_SHIPPING = "free_shipping", "Free shipping"
+
+    name = models.CharField(
+        max_length=200,
+        help_text="Internal; Shoppers see a label built from the rule.",
+    )
+    minimum_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    benefit = models.CharField(max_length=20, choices=Benefit.choices)
+    # TL for `fixed`, percent for `percentage`, empty for `free_shipping`.
+    value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(minimum_amount__gt=0),
+                name="catalog_basketcampaign_minimum_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(benefit="free_shipping", value__isnull=True)
+                    | Q(benefit="fixed", value__gt=0)
+                    | Q(benefit="percentage", value__gte=1, value__lte=99)
+                ),
+                name="catalog_basketcampaign_benefit_value",
+            ),
+            models.CheckConstraint(
+                condition=Q(starts_at__isnull=True)
+                | Q(ends_at__isnull=True)
+                | Q(ends_at__gt=models.F("starts_at")),
+                name="catalog_basketcampaign_ends_after_start",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class CampaignPage(ApprovalFields):
+    """The editorial side of a Campaign: a page with a cover and a markdown text that
+    Staff draft and the Owner publishes (phase 4, section 3). It may link to one
+    discount `Campaign`, which stays an Owner-only price rule and is not changed by
+    this. The content fields are staged by the approval rule; the cover image and the
+    link are not part of a pending change."""
+
+    title = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=200, unique=True)
+    description = models.TextField(
+        blank=True,
+        help_text="Markdown, kept as written; the Storefront renderer sanitises it.",
+    )
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    campaign = models.ForeignKey(
+        Campaign,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    image_original = models.CharField(max_length=255, blank=True)
+    image_width = models.PositiveIntegerField(default=0)
+    image_height = models.PositiveIntegerField(default=0)
+    image_status = models.CharField(
+        max_length=16,
+        choices=CategoryProfile.ImageStatus.choices,
+        blank=True,
+        default="",
+    )
+    image_derivatives = models.JSONField(default=list, blank=True)
+    image_alt = models.CharField(max_length=255, blank=True)
+    image_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(starts_at__isnull=True)
+                | Q(ends_at__isnull=True)
+                | Q(ends_at__gt=models.F("starts_at")),
+                name="catalog_campaignpage_ends_after_start",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.title
+
+    def image_file_names(self) -> list[str]:
+        if not self.image_original:
+            return []
+        return [self.image_original, *(d["name"] for d in self.image_derivatives)]
+
+    def image_derivative_urls(self) -> list[dict]:
+        from store_backend.services.media import media_url  # noqa: PLC0415
+
+        return [
+            {"width": d["width"], "url": media_url(d["name"])}
+            for d in self.image_derivatives
+        ]
+
+
+class Banner(ApprovalFields):
+    """A promotion in one fixed Storefront slot (phase 4, section 4): an image (plus an
+    optional mobile image) with alt text, or a message for the announcement bar. Staff
+    draft and the Owner approves the slot and content. The images are not staged by
+    the approval rule: Staff change them on a draft only, the Owner any time."""
+
+    class Slot(models.TextChoices):
+        ANNOUNCEMENT = "announcement", "Announcement bar"
+        CATEGORY_TOP = "category_top", "Category page top"
+        # Images that belong to one Homepage section, uploaded in the Vitrin editor
+        # (store-infra#168). Never listed with the Slots and never public by itself.
+        LAYOUT = "layout", "Homepage section image"
+
+    slot = models.CharField(max_length=16, choices=Slot.choices)
+    message = models.CharField(max_length=200, blank=True)
+    link = models.CharField(max_length=500, blank=True)
+    position = models.PositiveIntegerField(default=0)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    # Only for the category slot: the banner shows on that Category's page. Empty
+    # means every Category page. Deleting the Category deletes its banners.
+    category = models.ForeignKey(
+        Category,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    image_alt = models.CharField(max_length=255, blank=True)
+    image_original = models.CharField(max_length=255, blank=True)
+    image_width = models.PositiveIntegerField(default=0)
+    image_height = models.PositiveIntegerField(default=0)
+    image_status = models.CharField(
+        max_length=16,
+        choices=CategoryProfile.ImageStatus.choices,
+        blank=True,
+        default="",
+    )
+    image_derivatives = models.JSONField(default=list, blank=True)
+    image_error = models.TextField(blank=True)
+    mobile_original = models.CharField(max_length=255, blank=True)
+    mobile_width = models.PositiveIntegerField(default=0)
+    mobile_height = models.PositiveIntegerField(default=0)
+    mobile_status = models.CharField(
+        max_length=16,
+        choices=CategoryProfile.ImageStatus.choices,
+        blank=True,
+        default="",
+    )
+    mobile_derivatives = models.JSONField(default=list, blank=True)
+    mobile_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["slot", "position", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(starts_at__isnull=True)
+                | Q(ends_at__isnull=True)
+                | Q(ends_at__gt=models.F("starts_at")),
+                name="catalog_banner_ends_after_start",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.message or f"{self.slot} #{self.pk}"
+
+    def image_file_names(self, which: str = "image") -> list[str]:
+        """Files of one image: `image` or `mobile`."""
+        prefix = "image_" if which == "image" else "mobile_"
+        original = getattr(self, f"{prefix}original")
+        if not original:
+            return []
+        derivatives = getattr(self, f"{prefix}derivatives")
+        # A GIF is its own derivative; list each file once.
+        return list(dict.fromkeys([original, *(d["name"] for d in derivatives)]))
+
+    def image_derivative_urls(self, which: str = "image") -> list[dict]:
+        from store_backend.services.media import media_url  # noqa: PLC0415
+
+        prefix = "image_" if which == "image" else "mobile_"
+        return [
+            {"width": d["width"], "url": media_url(d["name"])}
+            for d in getattr(self, f"{prefix}derivatives")
+        ]
+
+
+class HomepageLayout(ApprovalFields):
+    """The Storefront home page: one document for the whole shop, always row 1 (see
+    `store_backend.services.homepage`; ADR 0012). `sections` is the ordered list of
+    Homepage sections as JSON; their shape is checked in code, never trusted here."""
+
+    # The layout is always live: a Staff edit is a pending change, never a draft row.
+    status = models.CharField(
+        max_length=16,
+        choices=ApprovalStatus,
+        default=ApprovalStatus.PUBLISHED,
+    )
+    sections = models.JSONField(default=list)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(pk=1),
+                name="catalog_homepage_layout_singleton",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Homepage layout"

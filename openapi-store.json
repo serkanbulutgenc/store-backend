@@ -3,6 +3,14 @@
     "schemas": {
       "AccountOrderOut": {
         "properties": {
+          "campaigns": {
+            "description": "The Basket Campaigns this Order was placed under, discount first.",
+            "items": {
+              "$ref": "#/components/schemas/AppliedCampaignOut"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
           "can_cancel": {
             "description": "The Shopper may still cancel the Order.",
             "title": "Can Cancel",
@@ -37,7 +45,7 @@
             "type": "string"
           },
           "items_total": {
-            "description": "What the items cost before any Voucher.",
+            "description": "What the items cost before any discount.",
             "examples": [
               "349.90"
             ],
@@ -150,6 +158,7 @@
           "payment_method",
           "lines",
           "items_total",
+          "campaigns",
           "discount",
           "shipping_fee",
           "cod_fee",
@@ -344,6 +353,59 @@
         "title": "AddressIn",
         "type": "object"
       },
+      "AnnouncementOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message",
+          "link"
+        ],
+        "title": "AnnouncementOut",
+        "type": "object"
+      },
+      "AppliedCampaignOut": {
+        "properties": {
+          "discount": {
+            "description": "What it took off the items; 0 when it waives the shipping fee.",
+            "examples": [
+              "349.90"
+            ],
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Discount",
+            "type": "string"
+          },
+          "free_shipping": {
+            "description": "True when it waives the shipping fee.",
+            "title": "Free Shipping",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "Built from the rule: \"500 \u20ba \u00fczeri 50 \u20ba indirim\".",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "discount",
+          "free_shipping"
+        ],
+        "title": "AppliedCampaignOut",
+        "type": "object"
+      },
       "AttributeBlockOut": {
         "properties": {
           "name": {
@@ -396,7 +458,7 @@
         "title": "AttributeFacet",
         "type": "object"
       },
-      "BankOut": {
+      "BankAccountOut": {
         "properties": {
           "account_holder": {
             "title": "Account Holder",
@@ -409,6 +471,25 @@
           "name": {
             "title": "Name",
             "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "account_holder",
+          "iban"
+        ],
+        "title": "BankAccountOut",
+        "type": "object"
+      },
+      "BankOut": {
+        "properties": {
+          "accounts": {
+            "description": "Any one of these will do, in the order the Owner set.",
+            "items": {
+              "$ref": "#/components/schemas/BankAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
           },
           "reference": {
             "description": "Write this Order number in the transfer.",
@@ -417,35 +498,34 @@
           }
         },
         "required": [
-          "name",
-          "account_holder",
-          "iban",
+          "accounts",
           "reference"
         ],
         "title": "BankOut",
         "type": "object"
       },
-      "BannerOut": {
+      "BannersOut": {
         "properties": {
-          "alt": {
-            "title": "Alt",
-            "type": "string"
+          "announcement": {
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementOut"
+            },
+            "title": "Announcement",
+            "type": "array"
           },
-          "image_url": {
-            "title": "Image Url",
-            "type": "string"
-          },
-          "link": {
-            "title": "Link",
-            "type": "string"
+          "category_top": {
+            "items": {
+              "$ref": "#/components/schemas/PictureBannerOut"
+            },
+            "title": "Category Top",
+            "type": "array"
           }
         },
         "required": [
-          "image_url",
-          "link",
-          "alt"
+          "announcement",
+          "category_top"
         ],
-        "title": "BannerOut",
+        "title": "BannersOut",
         "type": "object"
       },
       "BasketLineOut": {
@@ -570,6 +650,14 @@
       },
       "BasketOut": {
         "properties": {
+          "campaigns": {
+            "description": "The Basket Campaigns this basket gets, discount first (shipping unknown here: free shipping is judged on the flat fee).",
+            "items": {
+              "$ref": "#/components/schemas/AppliedCampaignOut"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
           "has_problems": {
             "title": "Has Problems",
             "type": "boolean"
@@ -609,7 +697,8 @@
           "lines",
           "item_count",
           "subtotal",
-          "has_problems"
+          "has_problems",
+          "campaigns"
         ],
         "title": "BasketOut",
         "type": "object"
@@ -677,6 +766,145 @@
           "logo_url"
         ],
         "title": "BrandOut",
+        "type": "object"
+      },
+      "CampaignPageOut": {
+        "properties": {
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkedCampaignOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "slug",
+          "description",
+          "image",
+          "starts_at",
+          "ends_at",
+          "ended",
+          "campaign",
+          "items"
+        ],
+        "title": "CampaignPageOut",
+        "type": "object"
+      },
+      "CampaignPageRowOut": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "slug",
+          "image",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "CampaignPageRowOut",
         "type": "object"
       },
       "CardImageOut": {
@@ -1130,6 +1358,173 @@
         "title": "FacetsOut",
         "type": "object"
       },
+      "HomeCategoryOut": {
+        "properties": {
+          "image_alt": {
+            "title": "Image Alt",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "image_url",
+          "image_alt"
+        ],
+        "title": "HomeCategoryOut",
+        "type": "object"
+      },
+      "HomepageOut": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/HomepageSectionOut"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "HomepageOut",
+        "type": "object"
+      },
+      "HomepageSectionOut": {
+        "properties": {
+          "banners": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PictureBannerOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banners"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HomeCategoryOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories"
+          },
+          "client_resolved": {
+            "default": false,
+            "description": "Recently viewed: the Shopper's browser fills it in.",
+            "title": "Client Resolved",
+            "type": "boolean"
+          },
+          "display": {
+            "enum": [
+              "grid",
+              "carousel",
+              "list"
+            ],
+            "title": "Display",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "products": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProductCardOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Products"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a section takes its items from (Products: latest, best_selling, on_sale, recently_viewed).",
+            "title": "Source"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "slider",
+              "products",
+              "categories",
+              "banner",
+              "rich_text"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "link",
+          "display"
+        ],
+        "title": "HomepageSectionOut",
+        "type": "object"
+      },
       "ImageSizeOut": {
         "properties": {
           "url": {
@@ -1265,6 +1660,45 @@
           "excerpt"
         ],
         "title": "LegalSearchHit",
+        "type": "object"
+      },
+      "LinkedCampaignOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "active"
+        ],
+        "title": "LinkedCampaignOut",
         "type": "object"
       },
       "MenuNode": {
@@ -1495,6 +1929,14 @@
               }
             ]
           },
+          "campaigns": {
+            "description": "The Basket Campaigns this Order was placed under, discount first.",
+            "items": {
+              "$ref": "#/components/schemas/AppliedCampaignOut"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
           "cod_fee": {
             "examples": [
               "349.90"
@@ -1517,7 +1959,7 @@
             "type": "string"
           },
           "items_total": {
-            "description": "What the items cost before any Voucher.",
+            "description": "What the items cost before any discount.",
             "examples": [
               "349.90"
             ],
@@ -1597,6 +2039,7 @@
           "email",
           "lines",
           "items_total",
+          "campaigns",
           "discount",
           "shipping_fee",
           "cod_fee",
@@ -1775,6 +2218,52 @@
         ],
         "title": "PaymentMethod",
         "type": "string"
+      },
+      "PictureBannerOut": {
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image": {
+            "items": {
+              "$ref": "#/components/schemas/ImageSizeOut"
+            },
+            "title": "Image",
+            "type": "array"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "mobile_image": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ImageSizeOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile Image"
+          }
+        },
+        "required": [
+          "id",
+          "alt",
+          "link",
+          "image",
+          "mobile_image"
+        ],
+        "title": "PictureBannerOut",
+        "type": "object"
       },
       "PlacedLineOut": {
         "properties": {
@@ -2315,16 +2804,6 @@
       },
       "PublicSettingsOut": {
         "properties": {
-          "banner": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BannerOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "cod_fee": {
             "examples": [
               "349.90"
@@ -2332,21 +2811,6 @@
             "pattern": "^-?\\d+\\.\\d{2}$",
             "title": "Cod Fee",
             "type": "string"
-          },
-          "free_shipping_threshold": {
-            "anyOf": [
-              {
-                "examples": [
-                  "349.90"
-                ],
-                "pattern": "^-?\\d+\\.\\d{2}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Free Shipping Threshold"
           },
           "legal_versions": {
             "additionalProperties": {
@@ -2373,9 +2837,7 @@
         },
         "required": [
           "shipping_fee",
-          "free_shipping_threshold",
           "cod_fee",
-          "banner",
           "seller",
           "legal_versions",
           "stock_alerts_enabled"
@@ -2419,6 +2881,14 @@
       },
       "QuoteOut": {
         "properties": {
+          "campaigns": {
+            "description": "The Basket Campaigns this basket gets: a discount and/or free shipping, discount first.",
+            "items": {
+              "$ref": "#/components/schemas/AppliedCampaignOut"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
           "cod_fee": {
             "examples": [
               "349.90"
@@ -2436,13 +2906,8 @@
             "title": "Discount",
             "type": "string"
           },
-          "free_shipping": {
-            "description": "True when the items total reached the free-shipping threshold.",
-            "title": "Free Shipping",
-            "type": "boolean"
-          },
           "items_total": {
-            "description": "What the items cost before any Voucher.",
+            "description": "What the items cost before any discount.",
             "examples": [
               "349.90"
             ],
@@ -2493,11 +2958,11 @@
         },
         "required": [
           "items_total",
+          "campaigns",
           "discount",
           "shipping_fee",
           "cod_fee",
-          "total",
-          "free_shipping"
+          "total"
         ],
         "title": "QuoteOut",
         "type": "object"
@@ -2964,6 +3429,91 @@
         "title": "SubscribeOut",
         "type": "object"
       },
+      "SuggestionGroupOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "category",
+              "brand",
+              "collection",
+              "campaign_page",
+              "product"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "items"
+        ],
+        "title": "SuggestionGroupOut",
+        "type": "object"
+      },
+      "SuggestionOut": {
+        "properties": {
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Name"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "image_url"
+        ],
+        "title": "SuggestionOut",
+        "type": "object"
+      },
+      "SuggestionsOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "SuggestionsOut",
+        "type": "object"
+      },
       "SwatchOut": {
         "properties": {
           "hex_code": {
@@ -3088,6 +3638,14 @@
       "TrackingOut": {
         "description": "What a Shopper may see: no phone, address or email.",
         "properties": {
+          "campaigns": {
+            "description": "The Basket Campaigns this Order was placed under, discount first.",
+            "items": {
+              "$ref": "#/components/schemas/AppliedCampaignOut"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
           "can_cancel": {
             "description": "The Shopper may still cancel the Order.",
             "title": "Can Cancel",
@@ -3122,7 +3680,7 @@
             "type": "string"
           },
           "items_total": {
-            "description": "What the items cost before any Voucher.",
+            "description": "What the items cost before any discount.",
             "examples": [
               "349.90"
             ],
@@ -3225,6 +3783,7 @@
           "payment_method",
           "lines",
           "items_total",
+          "campaigns",
           "discount",
           "shipping_fee",
           "cod_fee",
@@ -3898,6 +4457,46 @@
         ]
       }
     },
+    "/api/store/banners": {
+      "get": {
+        "description": "The active Banners per slot, in order: published and inside their dates. The\n`category_top` slot is filled only when a Category slug is given, with the Banners\ntied to that Category and those tied to none; a hidden Category is 404.",
+        "operationId": "catalog_list_banners",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannersOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List Banners",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/store/basket": {
       "get": {
         "operationId": "basket_get",
@@ -4105,6 +4704,66 @@
         "summary": "Apply Voucher",
         "tags": [
           "basket"
+        ]
+      }
+    },
+    "/api/store/campaign-pages": {
+      "get": {
+        "description": "Published Campaign pages that have started and not ended, newest first.",
+        "operationId": "catalog_list_campaign_pages",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CampaignPageRowOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List Campaign Pages",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/store/campaign-pages/{slug}": {
+      "get": {
+        "description": "A published page. `ended` is true past its end date; a linked page lists its\ndiscounted Products while the Campaign is in force. 404 for draft, pending,\nunpublished and not-yet-started pages.",
+        "operationId": "catalog_get_campaign_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Campaign Page",
+        "tags": [
+          "catalog"
         ]
       }
     },
@@ -4371,6 +5030,56 @@
           }
         },
         "summary": "Get Csrf"
+      }
+    },
+    "/api/store/home-categories": {
+      "get": {
+        "description": "The Categories the Owner picked for the homepage row, in the Owner's order.",
+        "operationId": "catalog_list_home_categories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HomeCategoryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List Home Categories",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/store/homepage": {
+      "get": {
+        "description": "The home page: the Owner's visible sections in order, each already resolved.\nA section with nothing to show is left out.",
+        "operationId": "catalog_get_homepage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomepageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Homepage",
+        "tags": [
+          "catalog"
+        ]
       }
     },
     "/api/store/legal-pages": {
@@ -4953,7 +5662,7 @@
     },
     "/api/store/settings": {
       "get": {
-        "description": "What the storefront needs: fees, banner, seller identity, Legal versions and\nwhether Stock alerts are on.\nBank details, KDV rate, recipients and the stock default stay private.",
+        "description": "What the storefront needs: fees, seller identity, Legal versions and\nwhether Stock alerts are on.\nBank details, KDV rate, recipients and the stock default stay private.",
         "operationId": "settings_get_public",
         "parameters": [],
         "responses": {
@@ -5071,6 +5780,40 @@
         "summary": "Reject",
         "tags": [
           "stock-alerts"
+        ]
+      }
+    },
+    "/api/store/suggestions": {
+      "get": {
+        "description": "What to offer under the search box for what has been typed so far.\n\nUnder 2 characters gives no groups and only the first 100 count. 503\n`suggestions_unavailable` when search is switched off, unreachable or not yet\nindexed: show nothing.",
+        "operationId": "search_list_suggestions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List Suggestions",
+        "tags": [
+          "search"
         ]
       }
     },

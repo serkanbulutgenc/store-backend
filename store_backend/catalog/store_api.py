@@ -4,6 +4,7 @@ product page. Public; draft and archived Products are not found."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -13,8 +14,11 @@ from ninja import Router
 from ninja import Schema
 
 from store_backend.api.money import Money
+from store_backend.services import banners
 from store_backend.services import browse
+from store_backend.services import campaign_pages
 from store_backend.services import collections
+from store_backend.services import homepage
 
 router = Router(tags=["catalog"], auth=None)
 
@@ -176,6 +180,23 @@ def list_categories(request, depth: int = Query(2, ge=1, le=5)):
     return browse.category_tree(depth)
 
 
+class HomeCategoryOut(Schema):
+    name: str
+    slug: str
+    image_url: str | None
+    image_alt: str
+
+
+@router.get(
+    "/home-categories",
+    operation_id="catalog_list_home_categories",
+    response=list[HomeCategoryOut],
+)
+def list_home_categories(request):
+    """The Categories the Owner picked for the homepage row, in the Owner's order."""
+    return browse.home_categories()
+
+
 class CategoryPageOut(Schema):
     name: str
     slug: str
@@ -309,3 +330,118 @@ def get_recently_viewed(request, slugs: str = ""):
     separated and in that order. Products that are gone or sold out are left out."""
     wanted = (part.strip() for part in slugs.split(","))
     return browse.recently_viewed([slug for slug in wanted if slug])
+
+
+class AnnouncementOut(Schema):
+    id: int
+    message: str
+    link: str
+
+
+class PictureBannerOut(Schema):
+    id: int
+    alt: str
+    link: str
+    image: list[ImageSizeOut]
+    mobile_image: list[ImageSizeOut] | None
+
+
+class BannersOut(Schema):
+    announcement: list[AnnouncementOut]
+    category_top: list[PictureBannerOut]
+
+
+@router.get(
+    "/banners",
+    operation_id="catalog_list_banners",
+    response=BannersOut,
+)
+def list_banners(request, category: str | None = None):
+    """The active Banners per slot, in order: published and inside their dates. The
+    `category_top` slot is filled only when a Category slug is given, with the Banners
+    tied to that Category and those tied to none; a hidden Category is 404."""
+    return banners.public(category)
+
+
+class HomepageSectionOut(Schema):
+    id: str
+    type: Literal["slider", "products", "categories", "banner", "rich_text"]
+    title: str
+    link: str
+    display: Literal["grid", "carousel", "list"]
+    source: str | None = Field(
+        default=None,
+        description="Where a section takes its items from (Products: latest, "
+        "best_selling, on_sale, recently_viewed).",
+    )
+    products: list[ProductCardOut] | None = None
+    banners: list[PictureBannerOut] | None = None
+    categories: list[HomeCategoryOut] | None = None
+    body: str | None = None
+    client_resolved: bool = Field(
+        default=False,
+        description="Recently viewed: the Shopper's browser fills it in.",
+    )
+
+
+class HomepageOut(Schema):
+    sections: list[HomepageSectionOut]
+
+
+@router.get(
+    "/homepage",
+    operation_id="catalog_get_homepage",
+    response=HomepageOut,
+)
+def get_homepage(request):
+    """The home page: the Owner's visible sections in order, each already resolved.
+    A section with nothing to show is left out."""
+    return homepage.public()
+
+
+class CampaignPageRowOut(Schema):
+    title: str
+    slug: str
+    image: CardImageOut | None
+    starts_at: datetime | None
+    ends_at: datetime | None
+
+
+class LinkedCampaignOut(Schema):
+    starts_at: datetime | None
+    ends_at: datetime | None
+    active: bool
+
+
+class CampaignPageOut(Schema):
+    title: str
+    slug: str
+    description: str
+    image: CardImageOut | None
+    starts_at: datetime | None
+    ends_at: datetime | None
+    ended: bool
+    campaign: LinkedCampaignOut | None
+    items: list[ProductCardOut]
+
+
+@router.get(
+    "/campaign-pages",
+    operation_id="catalog_list_campaign_pages",
+    response=list[CampaignPageRowOut],
+)
+def list_campaign_pages(request):
+    """Published Campaign pages that have started and not ended, newest first."""
+    return campaign_pages.public_list()
+
+
+@router.get(
+    "/campaign-pages/{slug}",
+    operation_id="catalog_get_campaign_page",
+    response=CampaignPageOut,
+)
+def get_campaign_page(request, slug: str):
+    """A published page. `ended` is true past its end date; a linked page lists its
+    discounted Products while the Campaign is in force. 404 for draft, pending,
+    unpublished and not-yet-started pages."""
+    return campaign_pages.public_page(slug)
