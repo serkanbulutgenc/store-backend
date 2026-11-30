@@ -327,10 +327,11 @@ REDIS_SSL = REDIS_URL.startswith("rediss://")
 
 # Search suggestions
 # ------------------------------------------------------------------------------
-# Elasticsearch serves the Storefront's Search suggestions only (ADR 0002 in
-# store-infra). Empty switches them off; everything else works without it.
+# Elasticsearch serves the Storefront's Search suggestions and adds Product matches to
+# the results page (ADR 0002 in store-infra). Empty switches both off; the results page
+# then matches on Postgres alone and everything else works.
 ELASTICSEARCH_URL = env("ELASTICSEARCH_URL", default="")
-# Alias the suggestions are read from; the indices behind it are named after it.
+# Prefix of the index names and of the alias the suggestions are read from.
 SUGGESTIONS_INDEX = "suggestions"
 
 # Celery

@@ -16,6 +16,8 @@ class SuggestionOut(Schema):
     name: str
     path: str
     image_url: str | None
+    # Only a sub-Category has one.
+    parent_name: str | None = None
 
 
 class SuggestionGroupOut(Schema):
