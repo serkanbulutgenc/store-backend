@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from ninja import Router
 from ninja import Schema
@@ -30,6 +31,36 @@ class AdminStaticPageVersion(AdminStaticPageRow):
     body: str
 
 
+class AdminStaticPageSummary(Schema):
+    page: str
+    slug: str
+    title: str
+    status: Literal["draft", "pending_approval", "published", "unpublished"]
+    is_required: bool
+    # The newest text that went live; null for a page that never did.
+    version: int | None
+    has_pending_change: bool
+    published_at: datetime | None
+    updated_at: datetime
+
+
+class AdminStaticPage(AdminStaticPageSummary):
+    body: str
+    # Earlier addresses of the page; each redirects to `slug`.
+    redirects: list[str]
+
+
+class StaticPageIn(Schema):
+    title: str
+    body: str = ""
+    slug: str = ""  # empty: made from the title
+
+
+class StaticPagePatch(Schema):
+    title: str | None = None  # null means "leave it"
+    body: str | None = None
+
+
 class SlugIn(Schema):
     slug: str
 
@@ -39,7 +70,7 @@ class PublishIn(Schema):
     body: str
 
 
-def _row(v) -> dict:
+def version_row(v) -> dict:
     return {
         "page": v.page,
         "slug": static_pages.slug_of(v.page),
@@ -54,12 +85,84 @@ def _row(v) -> dict:
     "/static-pages",
     auth=requires(Perm.MANAGE_STATIC_PAGES),
     operation_id="static_pages_list",
-    response=list[AdminStaticPageRow],
+    response=list[AdminStaticPageSummary],
 )
 def list_pages(request):
-    """The current version of every page, with the earlier addresses that redirect."""
-    old = static_pages.redirects_by_page()
-    return [{**_row(v), "redirects": old[v.page]} for v in static_pages.current_all()]
+    """Every page: the Required ones in their fixed order, then the others by title."""
+    return static_pages.listing()
+
+
+@router.post(
+    "/static-pages",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_create",
+    response={201: AdminStaticPage},
+)
+def create_page(request, data: StaticPageIn):
+    """A new draft. Without `slug` its address is made from the title."""
+    page = static_pages.create(request.auth, **data.model_dump())
+    return 201, static_pages.view(page.key)
+
+
+@router.get(
+    "/static-pages/{page}",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_get",
+    response=AdminStaticPage,
+)
+def get_page(request, page: str):
+    return static_pages.view(page)
+
+
+@router.patch(
+    "/static-pages/{page}",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_save",
+    response=AdminStaticPage,
+)
+def save_page(request, page: str, data: StaticPagePatch):
+    """Change the title or text. A published page's change is live at once, as its
+    next version; 422 when it changes nothing."""
+    changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    static_pages.save(request.auth, page, **changes)
+    return static_pages.view(page)
+
+
+@router.delete(
+    "/static-pages/{page}",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_delete",
+    response={204: None},
+)
+def delete_page(request, page: str):
+    """Remove a page with its versions and addresses. 409 for a Required page and one
+    a Menu item points at."""
+    static_pages.delete(request.auth, page)
+    return 204, None
+
+
+@router.post(
+    "/static-pages/{page}/publish",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_publish",
+    response=AdminStaticPage,
+)
+def publish_page(request, page: str):
+    """A draft or unpublished page goes live. 422 when it has no text."""
+    static_pages.publish_page(request.auth, page)
+    return static_pages.view(page)
+
+
+@router.post(
+    "/static-pages/{page}/unpublish",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_unpublish",
+    response=AdminStaticPage,
+)
+def unpublish_page(request, page: str):
+    """Take a page off the Storefront; Required pages cannot be."""
+    static_pages.unpublish(request.auth, page)
+    return static_pages.view(page)
 
 
 @router.get(
@@ -71,7 +174,7 @@ def list_pages(request):
 def list_versions(request, page: str):
     """Every saved version of one page, newest first, with its earlier addresses."""
     old = static_pages.redirects(page)
-    return [{**_row(v), "redirects": old} for v in static_pages.versions(page)]
+    return [{**version_row(v), "redirects": old} for v in static_pages.versions(page)]
 
 
 @router.get(
@@ -82,30 +185,17 @@ def list_versions(request, page: str):
 )
 def get_version(request, page: str, version: int):
     v = static_pages.get_version(page, version)
-    return {**_row(v), "body": v.body}
-
-
-@router.post(
-    "/static-pages/{page}/versions",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
-    operation_id="static_pages_publish",
-    response={201: AdminStaticPageVersion},
-)
-def publish_version(request, page: str, data: PublishIn):
-    """Save the next version. It is live on the Storefront at once; 422 if unchanged."""
-    v = static_pages.publish(request.auth, page, title=data.title, body=data.body)
-    return 201, {**_row(v), "body": v.body}
+    return {**version_row(v), "body": v.body}
 
 
 @router.put(
     "/static-pages/{page}/slug",
     auth=requires(Perm.MANAGE_STATIC_PAGES),
     operation_id="static_pages_change_slug",
-    response=AdminStaticPageRow,
+    response=AdminStaticPage,
 )
 def change_slug(request, page: str, payload: SlugIn):
-    """Give a page a new address. The old one keeps redirecting to it; the page's
-    versions and the Consent records that point at them do not move."""
+    """Give a page a new address, or with an empty one a new one made from its title.
+    Addresses that were public keep redirecting to it."""
     static_pages.change_slug(request.user, page, payload.slug)
-    current = static_pages.current(page)
-    return {**_row(current), "redirects": static_pages.redirects(page)}
+    return static_pages.view(page)

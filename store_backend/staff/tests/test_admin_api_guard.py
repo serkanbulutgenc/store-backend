@@ -116,7 +116,12 @@ OWNER_ONLY_OPERATIONS: dict[str, Perm] = {
     "static_pages_list": Perm.MANAGE_STATIC_PAGES,
     "static_pages_versions": Perm.MANAGE_STATIC_PAGES,
     "static_pages_get_version": Perm.MANAGE_STATIC_PAGES,
+    "static_pages_create": Perm.MANAGE_STATIC_PAGES,
+    "static_pages_get": Perm.MANAGE_STATIC_PAGES,
+    "static_pages_save": Perm.MANAGE_STATIC_PAGES,
+    "static_pages_delete": Perm.MANAGE_STATIC_PAGES,
     "static_pages_publish": Perm.MANAGE_STATIC_PAGES,
+    "static_pages_unpublish": Perm.MANAGE_STATIC_PAGES,
     "static_pages_change_slug": Perm.MANAGE_STATIC_PAGES,
 }
 

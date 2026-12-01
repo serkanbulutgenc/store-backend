@@ -197,6 +197,94 @@
         "title": "AdminReviewOut",
         "type": "object"
       },
+      "AdminStaticPage": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "has_pending_change": {
+            "title": "Has Pending Change",
+            "type": "boolean"
+          },
+          "is_required": {
+            "title": "Is Required",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "redirects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Redirects",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "published",
+              "unpublished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "status",
+          "is_required",
+          "version",
+          "has_pending_change",
+          "published_at",
+          "updated_at",
+          "body",
+          "redirects"
+        ],
+        "title": "AdminStaticPage",
+        "type": "object"
+      },
       "AdminStaticPageRow": {
         "properties": {
           "created_at": {
@@ -248,6 +336,81 @@
           "created_at"
         ],
         "title": "AdminStaticPageRow",
+        "type": "object"
+      },
+      "AdminStaticPageSummary": {
+        "properties": {
+          "has_pending_change": {
+            "title": "Has Pending Change",
+            "type": "boolean"
+          },
+          "is_required": {
+            "title": "Is Required",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "published",
+              "unpublished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "status",
+          "is_required",
+          "version",
+          "has_pending_change",
+          "published_at",
+          "updated_at"
+        ],
+        "title": "AdminStaticPageSummary",
         "type": "object"
       },
       "AdminStaticPageVersion": {
@@ -10710,6 +10873,57 @@
         "title": "StaffUserOut",
         "type": "object"
       },
+      "StaticPageIn": {
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "StaticPageIn",
+        "type": "object"
+      },
+      "StaticPagePatch": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "StaticPagePatch",
+        "type": "object"
+      },
       "StatusIn": {
         "properties": {
           "status": {
@@ -17179,7 +17393,7 @@
     "/api/admin/legal-pages": {
       "get": {
         "deprecated": true,
-        "description": "The current version of every page, with the earlier addresses that redirect.",
+        "description": "The current version of every Required page, with the earlier addresses that\nredirect.",
         "operationId": "legal_pages_list",
         "parameters": [],
         "responses": {
@@ -20893,7 +21107,7 @@
     },
     "/api/admin/static-pages": {
       "get": {
-        "description": "The current version of every page, with the earlier addresses that redirect.",
+        "description": "Every page: the Required ones in their fixed order, then the others by title.",
         "operationId": "static_pages_list",
         "parameters": [],
         "responses": {
@@ -20902,7 +21116,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/AdminStaticPageRow"
+                    "$ref": "#/components/schemas/AdminStaticPageSummary"
                   },
                   "title": "Response",
                   "type": "array"
@@ -20921,11 +21135,197 @@
         "tags": [
           "static pages"
         ]
+      },
+      "post": {
+        "description": "A new draft. Without `slug` its address is made from the title.",
+        "operationId": "static_pages_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaticPageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}": {
+      "delete": {
+        "description": "Remove a page with its versions and addresses. 409 for a Required page and one\na Menu item points at.",
+        "operationId": "static_pages_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Page",
+        "tags": [
+          "static pages"
+        ]
+      },
+      "get": {
+        "operationId": "static_pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Page",
+        "tags": [
+          "static pages"
+        ]
+      },
+      "patch": {
+        "description": "Change the title or text. A published page's change is live at once, as its\nnext version; 422 when it changes nothing.",
+        "operationId": "static_pages_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaticPagePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Save Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/publish": {
+      "post": {
+        "description": "A draft or unpublished page goes live. 422 when it has no text.",
+        "operationId": "static_pages_publish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Publish Page",
+        "tags": [
+          "static pages"
+        ]
       }
     },
     "/api/admin/static-pages/{page}/slug": {
       "put": {
-        "description": "Give a page a new address. The old one keeps redirecting to it; the page's\nversions and the Consent records that point at them do not move.",
+        "description": "Give a page a new address, or with an empty one a new one made from its title.\nAddresses that were public keep redirecting to it.",
         "operationId": "static_pages_change_slug",
         "parameters": [
           {
@@ -20953,7 +21353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminStaticPageRow"
+                  "$ref": "#/components/schemas/AdminStaticPage"
                 }
               }
             },
@@ -20966,6 +21366,44 @@
           }
         ],
         "summary": "Change Slug",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/unpublish": {
+      "post": {
+        "description": "Take a page off the Storefront; Required pages cannot be.",
+        "operationId": "static_pages_unpublish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Unpublish Page",
         "tags": [
           "static pages"
         ]
@@ -21008,52 +21446,6 @@
           }
         ],
         "summary": "List Versions",
-        "tags": [
-          "static pages"
-        ]
-      },
-      "post": {
-        "description": "Save the next version. It is live on the Storefront at once; 422 if unchanged.",
-        "operationId": "static_pages_publish",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "page",
-            "required": true,
-            "schema": {
-              "title": "Page",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PublishIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminStaticPageVersion"
-                }
-              }
-            },
-            "description": "Created"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Publish Version",
         "tags": [
           "static pages"
         ]

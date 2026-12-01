@@ -93,8 +93,6 @@ def test_the_slug_is_trimmed(owner):
 @pytest.mark.parametrize(
     "slug",
     [
-        "",
-        "   ",
         "Iade",
         "iade kosullari",
         "iade_kosullari",
@@ -185,8 +183,8 @@ def test_menu_items_follow_the_new_slug_without_an_edit(client, owner):
         for node in items
         if node.get("url")
     }
-    assert "/yasal/iade" in urls
-    assert f"/yasal/{RETURNS_SLUG}" not in urls
+    assert "/iade" in urls
+    assert f"/{RETURNS_SLUG}" not in urls
 
 
 # --- the Dashboard API ------------------------------------------------------------

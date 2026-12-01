@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from ninja import Router
 
-from store_backend.api.errors import ConflictError
+from store_backend.api.errors import UnprocessableError
 from store_backend.api.permissions import requires
+from store_backend.services import static_pages
 from store_backend.shop import static_pages_admin_api as static_api
 from store_backend.shop.static_pages_admin_api import PublishIn  # noqa: TC001
 from store_backend.shop.static_pages_admin_api import SlugIn  # noqa: TC001
@@ -31,8 +32,13 @@ class AdminLegalVersion(static_api.AdminStaticPageVersion):
     deprecated=True,
 )
 def list_pages(request):
-    """The current version of every page, with the earlier addresses that redirect."""
-    return static_api.list_pages(request)
+    """The current version of every Required page, with the earlier addresses that
+    redirect."""
+    old = static_pages.redirects_by_page()
+    return [
+        {**static_api.version_row(v), "redirects": old[v.page]}
+        for v in static_pages.current_required()
+    ]
 
 
 @router.get(
@@ -67,10 +73,13 @@ def get_version(request, page: str, version: int):
 )
 def publish_version(request, page: str, data: PublishIn):
     """Save the next version. It is live on the Storefront at once; 422 if unchanged."""
-    try:
-        return static_api.publish_version(request, page, data)
-    except ConflictError as error:
-        raise ConflictError(error.message, code="legal_page_changed") from error
+    v = static_pages.publish_required(
+        request.auth,
+        page,
+        title=data.title,
+        body=data.body,
+    )
+    return 201, {**static_api.version_row(v), "body": v.body}
 
 
 @router.put(
@@ -83,4 +92,13 @@ def publish_version(request, page: str, data: PublishIn):
 def change_slug(request, page: str, payload: SlugIn):
     """Give a page a new address. The old one keeps redirecting to it; the page's
     versions and the Consent records that point at them do not move."""
-    return static_api.change_slug(request, page, payload)
+    if not payload.slug.strip():
+        msg = "Adres boş olamaz."
+        raise UnprocessableError(msg, fields={"slug": [msg]})
+    static_pages.required(page)
+    static_pages.change_slug(request.user, page, payload.slug)
+    current = static_pages.current(page)
+    return {
+        **static_api.version_row(current),
+        "redirects": static_pages.redirects(page),
+    }

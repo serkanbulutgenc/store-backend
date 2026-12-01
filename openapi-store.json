@@ -5782,7 +5782,7 @@
     },
     "/api/store/static-pages": {
       "get": {
-        "description": "The current version of every Static page.",
+        "description": "The current version of every published Static page.",
         "operationId": "static_pages_list_public",
         "parameters": [],
         "responses": {

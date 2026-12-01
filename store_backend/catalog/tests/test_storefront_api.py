@@ -486,8 +486,32 @@ def test_robots_txt_disallows_private_paths_and_links_the_sitemap(client):
     assert response.status_code == HTTPStatus.OK
     assert response["content-type"].startswith("text/plain")
     for path in ("/admin", "/sepet", "/odeme", "/hesabim", "/siparis-takip", "/api"):
-        assert f"Disallow: {path}\n" in body
+        for address in (path, f"{path}/x", f"{path}?x=1"):
+            assert robots_blocks(body, address), address
     assert "Sitemap: http://aura.example/sitemap.xml" in body
+
+
+@pytest.mark.parametrize("path", ["/odeme-yontemleri", "/sepet-2", "/api-bilgisi"])
+def test_robots_txt_allows_a_page_whose_address_only_starts_like_a_private_one(
+    client,
+    path,
+):
+    body = client.get("/robots.txt").content.decode()
+
+    assert not robots_blocks(body, path)
+
+
+def robots_blocks(body: str, path: str) -> bool:
+    """As crawlers read a `Disallow`: a prefix of the path, or with `$` all of it."""
+    rules = [
+        line.removeprefix("Disallow: ")
+        for line in body.splitlines()
+        if line.startswith("Disallow: ")
+    ]
+    return any(
+        path == rule[:-1] if rule.endswith("$") else path.startswith(rule)
+        for rule in rules
+    )
 
 
 def test_sitemap_lists_published_products_and_categories_only(client, shop):

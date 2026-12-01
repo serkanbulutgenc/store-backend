@@ -66,7 +66,7 @@ def bump_legal_page(owner, page, *, to):
     """Publish new versions of `page` until its current version is `to`."""
     while int(static_pages.current_versions()[page]) < to:
         n = int(static_pages.current_versions()[page]) + 1
-        static_pages.publish(owner, page, title="Başlık", body=f"Metin {n}")
+        static_pages.publish_required(owner, page, title="Başlık", body=f"Metin {n}")
 
 
 def set_fees(owner, **changes):

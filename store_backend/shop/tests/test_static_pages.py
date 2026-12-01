@@ -19,7 +19,7 @@ RETURNS_SLUG = "iade-ve-cayma-kosullari"
 
 
 def publish(owner, page=RETURNS, *, title="Yeni başlık", body="Yeni metin"):
-    return static_pages.publish(owner, page, title=title, body=body)
+    return static_pages.publish_required(owner, page, title=title, body=body)
 
 
 # --- the carried-over text --------------------------------------------------------
@@ -27,7 +27,7 @@ def publish(owner, page=RETURNS, *, title="Yeni başlık", body="Yeni metin"):
 
 def test_every_page_starts_with_its_carried_over_text_at_version_one():
     assert static_pages.current_versions() == dict.fromkeys(REQUIRED_PAGES, "1")
-    assert all(v.body.strip() for v in static_pages.current_all())
+    assert all(v.body.strip() for v in static_pages.current_required())
 
 
 # --- publishing -------------------------------------------------------------------

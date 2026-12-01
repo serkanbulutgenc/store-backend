@@ -70,7 +70,7 @@ def _subcategories(parent: Category, levels: int) -> list[dict]:
     ]
 
 
-def _leaf(item: MenuItem) -> dict | None:  # noqa: C901, PLR0912
+def _leaf(item: MenuItem) -> dict | None:  # noqa: C901, PLR0911, PLR0912
     """The item itself, without children, or None when its target is not public."""
     if item.target_type == MenuItem.Target.CATEGORY:
         category = categories.visible().filter(pk=item.category_id).first()
@@ -93,8 +93,10 @@ def _leaf(item: MenuItem) -> dict | None:  # noqa: C901, PLR0912
             return None
         label, url = item.campaign_page.title, campaign_pages.path(item.campaign_page)
     elif item.target_type == MenuItem.Target.STATIC_PAGE:
-        label = static_pages.current(item.static_page).title
-        url: str | None = f"/yasal/{static_pages.slug_of(item.static_page)}"
+        found = static_pages.link(item.static_page)
+        if found is None or not found[2]:
+            return None
+        label, url = found[0], found[1]
     elif item.target_type == MenuItem.Target.BUILTIN:
         label, url = MENU_BUILTIN_PAGES[item.builtin]
     elif item.target_type == MenuItem.Target.URL:
