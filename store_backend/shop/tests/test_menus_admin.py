@@ -19,7 +19,7 @@ from store_backend.catalog.models import ProductStatus
 from store_backend.services import audit
 from store_backend.services import catalog
 from store_backend.services import menu_admin
-from store_backend.shop.models import LEGAL_PAGES
+from store_backend.shop.models import REQUIRED_PAGES
 from store_backend.shop.models import Menu
 from store_backend.shop.models import MenuItem
 from store_backend.staff.models import AuditEntry
@@ -416,7 +416,7 @@ def test_a_failure_while_writing_rolls_the_whole_save_back(boss, monkeypatch):
         "collection_id": None,
         "campaign_page_id": None,
         "include_subcategories": False,
-        "legal_page": None,
+        "static_page": None,
         "url": None,
         "label": "",
         "is_hidden": False,
@@ -600,7 +600,7 @@ def test_the_picker_finds_categories_products_brands_and_legal_pages_by_name(bos
 
     legal = picked(boss, "gizlilik")
     assert [t for t, _, _ in legal] == ["legal_page"]
-    assert legal[0][2] in LEGAL_PAGES
+    assert legal[0][2] in REQUIRED_PAGES
 
 
 def test_a_picker_result_can_be_saved_as_a_menu_item_as_it_is(boss):

@@ -1,29 +1,24 @@
-# ruff: noqa: TC003
-"""Public Legal pages: read the current text, an older version, or search."""
+"""The old "Legal page" names of the public Static page endpoints, plus the search only
+they have. To be removed once the Storefront no longer calls them (ADR 0013)."""
 
 from __future__ import annotations
-
-from datetime import datetime
 
 from ninja import Query
 from ninja import Router
 from ninja import Schema
 
-from store_backend.services import legal_pages
+from store_backend.services import static_pages
+from store_backend.shop import static_pages_api
 
 router = Router(tags=["legal"])
 
 
-class LegalPageRow(Schema):
-    page: str
-    slug: str
-    title: str
-    version: int
+class LegalPageRow(static_pages_api.StaticPageRow):
+    pass
 
 
-class LegalPageOut(LegalPageRow):
-    body: str
-    created_at: datetime
+class LegalPageOut(static_pages_api.StaticPageOut):
+    pass
 
 
 class LegalSearchHit(LegalPageRow):
@@ -34,28 +29,16 @@ class SearchParams(Schema):
     q: str = ""
 
 
-def _row(v) -> dict:
-    return {
-        "page": v.page,
-        "slug": legal_pages.slug_of(v.page),
-        "title": v.title,
-        "version": v.version,
-    }
-
-
-def _full(v) -> dict:
-    return {**_row(v), "body": v.body, "created_at": v.created_at}
-
-
 @router.get(
     "/legal-pages",
     auth=None,
     operation_id="legal_list_public",
     response=list[LegalPageRow],
+    deprecated=True,
 )
 def list_pages(request):
     """The current version of every Legal page."""
-    return [_row(v) for v in legal_pages.current_all()]
+    return static_pages_api.list_pages(request)
 
 
 # Declared before `/legal-pages/{slug}` so "search" is never read as a slug.
@@ -64,10 +47,11 @@ def list_pages(request):
     auth=None,
     operation_id="legal_search",
     response=list[LegalSearchHit],
+    deprecated=True,
 )
 def search_pages(request, params: Query[SearchParams]):
     """Full-text search over the current Legal pages; matches are marked « »."""
-    return legal_pages.search(params.q)
+    return static_pages.search(params.q)
 
 
 @router.get(
@@ -75,9 +59,10 @@ def search_pages(request, params: Query[SearchParams]):
     auth=None,
     operation_id="legal_get_public",
     response=LegalPageOut,
+    deprecated=True,
 )
 def get_page(request, slug: str):
-    return _full(legal_pages.current(legal_pages.page_for_slug(slug)))
+    return static_pages_api.get_page(request, slug)
 
 
 @router.get(
@@ -85,7 +70,8 @@ def get_page(request, slug: str):
     auth=None,
     operation_id="legal_get_public_version",
     response=LegalPageOut,
+    deprecated=True,
 )
 def get_page_version(request, slug: str, version: int):
     """An older text, so a Consent record can show what a Shopper accepted."""
-    return _full(legal_pages.get_version(legal_pages.page_for_slug(slug), version))
+    return static_pages_api.get_page_version(request, slug, version)

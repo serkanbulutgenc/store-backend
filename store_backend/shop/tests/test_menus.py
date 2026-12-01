@@ -2,6 +2,7 @@
 
 from http import HTTPStatus
 from importlib import import_module
+from types import SimpleNamespace
 
 import pytest
 from django.apps import apps
@@ -14,8 +15,8 @@ from store_backend.api.errors import ConflictError
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import catalog
-from store_backend.services import legal_pages
-from store_backend.shop.models import LEGAL_PAGES
+from store_backend.services import static_pages
+from store_backend.shop.models import REQUIRED_PAGES
 from store_backend.shop.models import Menu
 from store_backend.shop.models import MenuItem
 from store_backend.staff.tests.conftest import api_for  # noqa: F401
@@ -33,10 +34,30 @@ def menus():
     return response.json()
 
 
+class _SeedItems:
+    """`MenuItem.objects` as the seed knew it: Static page targets were "legal_page"."""
+
+    filter = MenuItem.objects.filter
+
+    def create(self, **fields):
+        if fields["target_type"] == "legal_page":
+            fields["target_type"] = "static_page"
+            fields["static_page"] = fields.pop("legal_page")
+        return MenuItem.objects.create(**fields)
+
+
+class _SeedApps:
+    def get_model(self, app, name):
+        if name == "MenuItem":
+            return SimpleNamespace(objects=_SeedItems())
+        return apps.get_model(app, name)
+
+
 def reseed():
     """Run the data migration's seed against the Categories the test has made."""
     MenuItem.objects.all().delete()
-    import_module("store_backend.shop.migrations.0014_menus").seed(apps, None)
+    seed = import_module("store_backend.shop.migrations.0014_menus").seed
+    seed(_SeedApps(), None)
 
 
 def tree(nodes):
@@ -76,8 +97,8 @@ def product(title="Elbise", *, status=ProductStatus.PUBLISHED, brand=None):
 
 def test_the_footer_starts_with_every_legal_page_search_and_order_tracking():
     expected = [
-        {"label": v.title, "url": f"/yasal/{legal_pages.slug_of(v.page)}"}
-        for v in legal_pages.current_all()
+        {"label": v.title, "url": f"/yasal/{static_pages.slug_of(v.page)}"}
+        for v in static_pages.current_all()
     ]
     expected += [
         {"label": "Yasal sayfalarda ara", "url": "/yasal"},
@@ -87,7 +108,7 @@ def test_the_footer_starts_with_every_legal_page_search_and_order_tracking():
     footer = menus()["footer"]
 
     assert [{"label": i["label"], "url": i["url"]} for i in footer] == expected
-    assert len(expected) == len(LEGAL_PAGES) + 2
+    assert len(expected) == len(REQUIRED_PAGES) + 2
 
 
 def test_the_header_starts_as_the_category_tree_down_to_three_levels():

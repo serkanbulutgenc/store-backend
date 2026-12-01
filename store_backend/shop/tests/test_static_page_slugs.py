@@ -6,10 +6,10 @@ import pytest
 
 from store_backend.api.errors import NotFoundError
 from store_backend.api.errors import UnprocessableError
-from store_backend.services import legal_pages
-from store_backend.shop.models import LEGAL_PAGE_META
-from store_backend.shop.models import LEGAL_PAGES
-from store_backend.shop.models import LegalPageVersion
+from store_backend.services import static_pages
+from store_backend.shop.models import REQUIRED_PAGE_META
+from store_backend.shop.models import REQUIRED_PAGES
+from store_backend.shop.models import StaticPageVersion
 from store_backend.staff.models import AuditEntry
 
 pytestmark = pytest.mark.django_db
@@ -24,7 +24,7 @@ PRIVACY_SLUG = "gizlilik-ve-kvkk"
 
 def refused(slug, page=RETURNS, who=None):
     with pytest.raises(UnprocessableError) as caught:
-        legal_pages.change_slug(who, page, slug)
+        static_pages.change_slug(who, page, slug)
     return caught.value
 
 
@@ -32,62 +32,62 @@ def refused(slug, page=RETURNS, who=None):
 
 
 def test_every_page_starts_with_its_original_slug_and_no_redirects():
-    for page, (slug, _title) in LEGAL_PAGE_META.items():
-        assert legal_pages.slug_of(page) == slug
-        assert legal_pages.redirects(page) == []
+    for page, (slug, _title) in REQUIRED_PAGE_META.items():
+        assert static_pages.slug_of(page) == slug
+        assert static_pages.redirects(page) == []
 
 
 def test_changing_the_slug_moves_the_page_and_keeps_the_old_address(owner):
-    legal_pages.change_slug(owner, RETURNS, "iade-kosullari")
+    static_pages.change_slug(owner, RETURNS, "iade-kosullari")
 
-    assert legal_pages.slug_of(RETURNS) == "iade-kosullari"
-    assert legal_pages.redirects(RETURNS) == [RETURNS_SLUG]
-    assert legal_pages.page_for_slug("iade-kosullari") == RETURNS
-    assert legal_pages.page_for_slug(RETURNS_SLUG) == RETURNS
+    assert static_pages.slug_of(RETURNS) == "iade-kosullari"
+    assert static_pages.redirects(RETURNS) == [RETURNS_SLUG]
+    assert static_pages.page_for_slug("iade-kosullari") == RETURNS
+    assert static_pages.page_for_slug(RETURNS_SLUG) == RETURNS
 
 
 def test_changing_twice_keeps_every_earlier_address_redirecting(owner):
-    legal_pages.change_slug(owner, RETURNS, "iade-kosullari")
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade-kosullari")
+    static_pages.change_slug(owner, RETURNS, "iade")
 
-    assert legal_pages.slug_of(RETURNS) == "iade"
-    assert legal_pages.redirects(RETURNS) == [RETURNS_SLUG, "iade-kosullari"]
-    assert legal_pages.page_for_slug(RETURNS_SLUG) == RETURNS
+    assert static_pages.slug_of(RETURNS) == "iade"
+    assert static_pages.redirects(RETURNS) == [RETURNS_SLUG, "iade-kosullari"]
+    assert static_pages.page_for_slug(RETURNS_SLUG) == RETURNS
 
 
 def test_going_back_to_an_earlier_slug_makes_the_other_one_a_redirect(owner):
-    legal_pages.change_slug(owner, RETURNS, "iade")
-    legal_pages.change_slug(owner, RETURNS, RETURNS_SLUG)
+    static_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, RETURNS_SLUG)
 
-    assert legal_pages.slug_of(RETURNS) == RETURNS_SLUG
-    assert legal_pages.redirects(RETURNS) == ["iade"]
+    assert static_pages.slug_of(RETURNS) == RETURNS_SLUG
+    assert static_pages.redirects(RETURNS) == ["iade"]
 
 
 def test_the_page_key_the_versions_and_consent_point_at_do_not_change(owner):
-    before = list(LegalPageVersion.objects.values_list("page", "version"))
-    versions_before = legal_pages.current_versions()
+    before = list(StaticPageVersion.objects.values_list("page", "version"))
+    versions_before = static_pages.current_versions()
 
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade")
 
-    assert list(LegalPageVersion.objects.values_list("page", "version")) == before
-    assert legal_pages.current_versions() == versions_before
-    assert legal_pages.current(RETURNS).page == RETURNS
+    assert list(StaticPageVersion.objects.values_list("page", "version")) == before
+    assert static_pages.current_versions() == versions_before
+    assert static_pages.current(RETURNS).page == RETURNS
 
 
 def test_the_change_is_audited_with_the_old_and_new_slug(owner):
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade")
 
-    entry = AuditEntry.objects.get(action="legal_slug_changed")
+    entry = AuditEntry.objects.get(action="static_page_slug_changed")
     assert entry.actor == owner
-    assert entry.target_type == "legal_page"
+    assert entry.target_type == "static_page"
     assert entry.target_id == RETURNS
     assert entry.before == {"slug": RETURNS_SLUG}
     assert entry.after == {"slug": "iade"}
 
 
 def test_the_slug_is_trimmed(owner):
-    legal_pages.change_slug(owner, RETURNS, "  iade  ")
-    assert legal_pages.slug_of(RETURNS) == "iade"
+    static_pages.change_slug(owner, RETURNS, "  iade  ")
+    assert static_pages.slug_of(RETURNS) == "iade"
 
 
 @pytest.mark.parametrize(
@@ -108,7 +108,7 @@ def test_the_slug_is_trimmed(owner):
 def test_a_slug_must_be_lowercase_letters_digits_and_single_hyphens(owner, slug):
     error = refused(slug, who=owner)
     assert "slug" in error.fields
-    assert legal_pages.slug_of(RETURNS) == RETURNS_SLUG
+    assert static_pages.slug_of(RETURNS) == RETURNS_SLUG
 
 
 def test_a_slug_the_router_already_uses_is_refused(owner):
@@ -117,7 +117,7 @@ def test_a_slug_the_router_already_uses_is_refused(owner):
 
 def test_the_same_slug_is_refused_as_no_change(owner):
     assert "slug" in refused(RETURNS_SLUG, who=owner).fields
-    assert AuditEntry.objects.filter(action="legal_slug_changed").count() == 0
+    assert AuditEntry.objects.filter(action="static_page_slug_changed").count() == 0
 
 
 def test_another_pages_current_slug_is_refused(owner):
@@ -125,19 +125,19 @@ def test_another_pages_current_slug_is_refused(owner):
 
 
 def test_another_pages_old_slug_is_refused_so_its_links_stay_valid(owner):
-    legal_pages.change_slug(owner, PRIVACY, "gizlilik")
+    static_pages.change_slug(owner, PRIVACY, "gizlilik")
     assert "slug" in refused(PRIVACY_SLUG, who=owner).fields
-    assert legal_pages.page_for_slug(PRIVACY_SLUG) == PRIVACY
+    assert static_pages.page_for_slug(PRIVACY_SLUG) == PRIVACY
 
 
 def test_an_unknown_page_is_not_found(owner):
     with pytest.raises(NotFoundError):
-        legal_pages.change_slug(owner, "nope", "iade")
+        static_pages.change_slug(owner, "nope", "iade")
 
 
 def test_an_unknown_slug_is_not_found():
     with pytest.raises(NotFoundError):
-        legal_pages.page_for_slug("nope")
+        static_pages.page_for_slug("nope")
 
 
 # --- the public API follows the change --------------------------------------------
@@ -147,7 +147,7 @@ def test_the_public_page_is_read_by_its_old_or_new_slug_and_says_its_current_one
     client,
     owner,
 ):
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade")
 
     for slug in ("iade", RETURNS_SLUG):
         body = client.get(f"{PUBLIC}/{slug}").json()
@@ -156,21 +156,21 @@ def test_the_public_page_is_read_by_its_old_or_new_slug_and_says_its_current_one
 
 
 def test_an_older_version_is_read_through_the_old_slug_too(client, owner):
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade")
     response = client.get(f"{PUBLIC}/{RETURNS_SLUG}/versions/1")
     assert response.status_code == HTTPStatus.OK
     assert response.json()["slug"] == "iade"
 
 
 def test_the_public_list_uses_the_new_slug(client, owner):
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade")
     slugs = {row["page"]: row["slug"] for row in client.get(PUBLIC).json()}
     assert slugs[RETURNS] == "iade"
     assert slugs[PRIVACY] == PRIVACY_SLUG
 
 
 def test_search_hits_carry_the_new_slug(client, owner):
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade")
     hits = client.get(f"{PUBLIC}/search", {"q": "iade"}).json()
     assert {h["slug"] for h in hits if h["page"] == RETURNS} <= {"iade"}
 
@@ -178,7 +178,7 @@ def test_search_hits_carry_the_new_slug(client, owner):
 def test_menu_items_follow_the_new_slug_without_an_edit(client, owner):
     from store_backend.services import menus  # noqa: PLC0415
 
-    legal_pages.change_slug(owner, RETURNS, "iade")
+    static_pages.change_slug(owner, RETURNS, "iade")
     urls = {
         node["url"]
         for items in menus.public().values()
@@ -234,11 +234,11 @@ def test_staff_cannot_change_a_slug(staff_user, api_for):
     member = api_for(staff_user)
     response = member.put(f"{ADMIN}/{RETURNS}/slug", {"slug": "iade"})
     assert response.status_code == HTTPStatus.FORBIDDEN
-    assert legal_pages.slug_of(RETURNS) == RETURNS_SLUG
+    assert static_pages.slug_of(RETURNS) == RETURNS_SLUG
 
 
 def test_every_page_can_be_renamed_and_the_slugs_stay_unique(owner):
-    for page in LEGAL_PAGES:
-        legal_pages.change_slug(owner, page, f"yeni-{page.replace('_', '-')}")
-    slugs = [legal_pages.slug_of(p) for p in LEGAL_PAGES]
-    assert len(set(slugs)) == len(LEGAL_PAGES)
+    for page in REQUIRED_PAGES:
+        static_pages.change_slug(owner, page, f"yeni-{page.replace('_', '-')}")
+    slugs = [static_pages.slug_of(p) for p in REQUIRED_PAGES]
+    assert len(set(slugs)) == len(REQUIRED_PAGES)

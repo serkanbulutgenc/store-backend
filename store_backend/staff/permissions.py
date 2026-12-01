@@ -50,7 +50,7 @@ class Perm(StrEnum):
     EXPORT_ACCOUNTANT_CSV = "export_accountant_csv"
     VIEW_AUDIT_LOG = "view_audit_log"
     IMPORT_CATALOGUE = "import_catalogue"
-    MANAGE_LEGAL_PAGES = "manage_legal_pages"
+    MANAGE_STATIC_PAGES = "manage_static_pages"
     MANAGE_PRODUCT_CLASSES = "manage_product_classes"
     MANAGE_ATTRIBUTES = "manage_attributes"
     RESTRUCTURE_CATEGORIES = "restructure_categories"  # move and delete
@@ -90,7 +90,7 @@ OWNER_ONLY: frozenset[Perm] = frozenset(
         Perm.EXPORT_ACCOUNTANT_CSV,
         Perm.VIEW_AUDIT_LOG,
         Perm.IMPORT_CATALOGUE,
-        Perm.MANAGE_LEGAL_PAGES,
+        Perm.MANAGE_STATIC_PAGES,
         Perm.MANAGE_PRODUCT_CLASSES,
         Perm.MANAGE_ATTRIBUTES,
         Perm.RESTRUCTURE_CATEGORIES,

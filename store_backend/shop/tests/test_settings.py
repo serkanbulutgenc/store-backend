@@ -8,9 +8,9 @@ from django.db.migrations.loader import MigrationLoader
 from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.services import catalog
-from store_backend.services import legal_pages
 from store_backend.services import shop_settings
-from store_backend.shop.models import LEGAL_PAGES
+from store_backend.services import static_pages
+from store_backend.shop.models import REQUIRED_PAGES
 from store_backend.shop.models import BankAccount
 from store_backend.shop.models import StoreSettings
 from store_backend.staff.models import AuditEntry
@@ -34,7 +34,7 @@ def test_owner_reads_defaults(owner, api_for):
 
     assert body["shipping_fee"] == "0.00"
     assert body["low_stock_default"] == 2
-    assert set(body["legal_versions"]) == set(LEGAL_PAGES)
+    assert set(body["legal_versions"]) == set(REQUIRED_PAGES)
 
 
 def test_changing_a_setting_writes_an_audit_entry(owner, api_for):
@@ -118,7 +118,7 @@ def test_legal_versions_follow_the_published_pages_and_cannot_be_patched(
     api_for,
 ):
     api = api_for(owner, enrol=True)
-    legal_pages.publish(owner, "privacy_notice", title="Gizlilik", body="Yeni metin")
+    static_pages.publish(owner, "privacy_notice", title="Gizlilik", body="Yeni metin")
 
     api.patch(ADMIN, {"legal_versions": {"privacy_notice": "9"}})
     body = api.get(ADMIN).json()

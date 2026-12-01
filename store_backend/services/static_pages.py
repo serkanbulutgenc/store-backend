@@ -1,7 +1,7 @@
-"""Legal pages: immutable versions, each page's current version, publishing, search.
+"""Static pages: immutable versions, each page's current version, publishing, search.
 
 A page's text is never changed. Publishing inserts the next version, and a Consent
-record keeps pointing at the version a Shopper accepted (docs/adr/0002).
+record keeps pointing at the version a Shopper accepted (docs/adr/0002, 0013).
 """
 
 from __future__ import annotations
@@ -21,10 +21,10 @@ from store_backend.api.errors import ConflictError
 from store_backend.api.errors import NotFoundError
 from store_backend.api.errors import UnprocessableError
 from store_backend.services import audit
-from store_backend.shop.models import LEGAL_PAGE_META
-from store_backend.shop.models import LEGAL_PAGES
-from store_backend.shop.models import LegalPageSlug
-from store_backend.shop.models import LegalPageVersion
+from store_backend.shop.models import REQUIRED_PAGE_META
+from store_backend.shop.models import REQUIRED_PAGES
+from store_backend.shop.models import StaticPageSlug
+from store_backend.shop.models import StaticPageVersion
 
 if TYPE_CHECKING:
     from store_backend.users.models import User
@@ -49,7 +49,7 @@ RESERVED_SLUGS = frozenset({"search"})
 
 def slug_of(page: str) -> str:
     """The page's current public slug."""
-    row = LegalPageSlug.objects.filter(page=_known(page), is_current=True).first()
+    row = StaticPageSlug.objects.filter(page=_known(page), is_current=True).first()
     if row is None:
         msg = "Sayfa bulunamadı."
         raise NotFoundError(msg)
@@ -59,7 +59,7 @@ def slug_of(page: str) -> str:
 def page_for_slug(slug: str) -> str:
     """The page an address belongs to: its current slug or an earlier one."""
     page = (
-        LegalPageSlug.objects.filter(slug=slug).values_list("page", flat=True).first()
+        StaticPageSlug.objects.filter(slug=slug).values_list("page", flat=True).first()
     )
     if page is None:
         msg = "Sayfa bulunamadı."
@@ -70,7 +70,7 @@ def page_for_slug(slug: str) -> str:
 def redirects(page: str) -> list[str]:
     """The earlier slugs of a page, oldest first; each redirects to the current one."""
     return list(
-        LegalPageSlug.objects.filter(page=_known(page), is_current=False).values_list(
+        StaticPageSlug.objects.filter(page=_known(page), is_current=False).values_list(
             "slug",
             flat=True,
         ),
@@ -78,8 +78,8 @@ def redirects(page: str) -> list[str]:
 
 
 def redirects_by_page() -> dict[str, list[str]]:
-    found: dict[str, list[str]] = {page: [] for page in LEGAL_PAGES}
-    for page, slug in LegalPageSlug.objects.filter(is_current=False).values_list(
+    found: dict[str, list[str]] = {page: [] for page in REQUIRED_PAGES}
+    for page, slug in StaticPageSlug.objects.filter(is_current=False).values_list(
         "page",
         "slug",
     ):
@@ -103,11 +103,11 @@ def change_slug(actor: User, page: str, slug: str) -> str:
         )
     if slug in RESERVED_SLUGS:
         raise _invalid(field="slug", message="Bu adres sistem tarafından kullanılıyor.")
-    rows = list(LegalPageSlug.objects.select_for_update().filter(page=page))
+    rows = list(StaticPageSlug.objects.select_for_update().filter(page=page))
     current = next(row for row in rows if row.is_current)
     if slug == current.slug:
         raise _invalid(field="slug", message="Adres zaten bu.")
-    if LegalPageSlug.objects.filter(slug=slug).exclude(page=page).exists():
+    if StaticPageSlug.objects.filter(slug=slug).exclude(page=page).exists():
         raise _invalid(
             field="slug",
             message="Bu adres başka bir sayfada kullanılıyor.",
@@ -119,7 +119,7 @@ def change_slug(actor: User, page: str, slug: str) -> str:
     try:
         with transaction.atomic():
             if earlier is None:
-                LegalPageSlug.objects.create(page=page, slug=slug, is_current=True)
+                StaticPageSlug.objects.create(page=page, slug=slug, is_current=True)
             else:
                 earlier.is_current = True
                 earlier.save(update_fields=["is_current"])
@@ -130,9 +130,9 @@ def change_slug(actor: User, page: str, slug: str) -> str:
         ) from None
     audit.record(
         actor,
-        audit.Action.LEGAL_SLUG_CHANGED,
-        target=("legal_page", page),
-        summary=f"Yasal sayfa adresi değişti: {LEGAL_PAGE_META[page][1]}",
+        audit.Action.STATIC_PAGE_SLUG_CHANGED,
+        target=("static_page", page),
+        summary=f"Sayfa adresi değişti: {REQUIRED_PAGE_META[page][1]}",
         before={"slug": old},
         after={"slug": slug},
     )
@@ -140,26 +140,26 @@ def change_slug(actor: User, page: str, slug: str) -> str:
 
 
 def _known(page: str) -> str:
-    if page not in LEGAL_PAGES:
+    if page not in REQUIRED_PAGES:
         msg = "Sayfa bulunamadı."
         raise NotFoundError(msg)
     return page
 
 
-def current_all() -> list[LegalPageVersion]:
+def current_all() -> list[StaticPageVersion]:
     """The newest version of every page that has one, in the fixed page order."""
     newest = (
-        LegalPageVersion.objects.order_by("page", "-version")
+        StaticPageVersion.objects.order_by("page", "-version")
         .distinct("page")
         .select_related("created_by")
     )
     by_page = {v.page: v for v in newest}
-    return [by_page[p] for p in LEGAL_PAGES if p in by_page]
+    return [by_page[p] for p in REQUIRED_PAGES if p in by_page]
 
 
-def current(page: str) -> LegalPageVersion:
+def current(page: str) -> StaticPageVersion:
     version = (
-        LegalPageVersion.objects.filter(page=_known(page))
+        StaticPageVersion.objects.filter(page=_known(page))
         .select_related("created_by")
         .order_by("-version")
         .first()
@@ -172,24 +172,24 @@ def current(page: str) -> LegalPageVersion:
 
 def current_versions() -> dict[str, str]:
     """`{page: "2"}` for every page: what checkout shows and records."""
-    rows = LegalPageVersion.objects.values("page").annotate(v=Max("version"))
+    rows = StaticPageVersion.objects.values("page").annotate(v=Max("version"))
     return {row["page"]: str(row["v"]) for row in rows}
 
 
-def get_version(page: str, number: int) -> LegalPageVersion:
+def get_version(page: str, number: int) -> StaticPageVersion:
     try:
-        return LegalPageVersion.objects.select_related("created_by").get(
+        return StaticPageVersion.objects.select_related("created_by").get(
             page=_known(page),
             version=number,
         )
-    except LegalPageVersion.DoesNotExist:
+    except StaticPageVersion.DoesNotExist:
         msg = "Sürüm bulunamadı."
         raise NotFoundError(msg) from None
 
 
-def versions(page: str) -> list[LegalPageVersion]:
+def versions(page: str) -> list[StaticPageVersion]:
     return list(
-        LegalPageVersion.objects.filter(page=_known(page))
+        StaticPageVersion.objects.filter(page=_known(page))
         .select_related("created_by")
         .order_by("-version"),
     )
@@ -200,7 +200,7 @@ def _invalid(field: str, message: str) -> UnprocessableError:
 
 
 @transaction.atomic
-def publish(actor: User, page: str, *, title: str, body: str) -> LegalPageVersion:
+def publish(actor: User, page: str, *, title: str, body: str) -> StaticPageVersion:
     """Save the next version of `page`; it is live at once. 422 when nothing changed."""
     _known(page)
     title = title.strip()
@@ -221,7 +221,7 @@ def publish(actor: User, page: str, *, title: str, body: str) -> LegalPageVersio
         )
     # Lock the page's rows so two Owners saving at once cannot both take version N+1.
     existing = list(
-        LegalPageVersion.objects.select_for_update()
+        StaticPageVersion.objects.select_for_update()
         .filter(page=page)
         .order_by("-version")[:1],
     )
@@ -231,7 +231,7 @@ def publish(actor: User, page: str, *, title: str, body: str) -> LegalPageVersio
     number = latest.version + 1 if latest else 1
     try:
         with transaction.atomic():
-            saved = LegalPageVersion.objects.create(
+            saved = StaticPageVersion.objects.create(
                 page=page,
                 version=number,
                 title=title,
@@ -242,12 +242,12 @@ def publish(actor: User, page: str, *, title: str, body: str) -> LegalPageVersio
         msg = (
             "Sayfa az önce başka biri tarafından güncellendi. Yenileyip tekrar deneyin."
         )
-        raise ConflictError(msg, code="legal_page_changed") from None
+        raise ConflictError(msg, code="static_page_changed") from None
     audit.record(
         actor,
-        audit.Action.LEGAL_PAGE_PUBLISHED,
+        audit.Action.STATIC_PAGE_PUBLISHED,
         target=saved,
-        summary=f"Yasal sayfa yayınlandı: {title} (sürüm {number})",
+        summary=f"Sayfa yayınlandı: {title} (sürüm {number})",
         before={"version": latest.version if latest else None},
         after={"version": number, "title": title},
     )
@@ -266,7 +266,7 @@ def search(text: str) -> list[dict]:
     )
     query = SearchQuery(text, config=SEARCH_CONFIG, search_type="websearch")
     rows = (
-        LegalPageVersion.objects.filter(pk__in=[v.pk for v in current_all()])
+        StaticPageVersion.objects.filter(pk__in=[v.pk for v in current_all()])
         .annotate(
             document=vector,
             rank=SearchRank(vector, query),

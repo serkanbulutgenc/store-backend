@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+from ninja import Field
 from ninja import Router
 from ninja import Schema
 
 from store_backend.api.money import Money
-from store_backend.services import legal_pages
 from store_backend.services import shop_settings
+from store_backend.services import static_pages
 
 router = Router(tags=["settings"])
 
@@ -27,7 +28,11 @@ class PublicSettingsOut(Schema):
     shipping_fee: Money
     cod_fee: Money
     seller: SellerOut
-    legal_versions: dict[str, str]
+    required_page_versions: dict[str, str]
+    legal_versions: dict[str, str] = Field(
+        description="The old name of `required_page_versions`.",
+        deprecated=True,
+    )
     stock_alerts_enabled: bool
 
 
@@ -38,11 +43,12 @@ class PublicSettingsOut(Schema):
     response=PublicSettingsOut,
 )
 def get_public_settings(request):
-    """What the storefront needs: fees, seller identity, Legal versions and
+    """What the storefront needs: fees, seller identity, Required page versions and
     whether Stock alerts are on.
     Bank details, KDV rate, recipients and the stock default stay private.
     """
     s = shop_settings.get()
+    versions = static_pages.current_versions()
     return {
         "shipping_fee": s.shipping_fee,
         "cod_fee": s.cod_fee,
@@ -55,6 +61,7 @@ def get_public_settings(request):
             "return_carrier": s.return_carrier,
             "complaint_contact": s.complaint_contact,
         },
-        "legal_versions": legal_pages.current_versions(),
+        "required_page_versions": versions,
+        "legal_versions": versions,
         "stock_alerts_enabled": s.stock_alerts_enabled,
     }

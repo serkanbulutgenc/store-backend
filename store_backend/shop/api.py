@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ninja import Field
 from ninja import Router
 from ninja import Schema
 from ninja.pagination import paginate
@@ -14,8 +15,8 @@ from store_backend.api.money import Money
 from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
 from store_backend.services import customers
-from store_backend.services import legal_pages
 from store_backend.services import shop_settings
+from store_backend.services import static_pages
 from store_backend.staff.permissions import Perm
 
 router = Router(tags=["settings"])
@@ -48,15 +49,23 @@ class SettingsOut(Schema):
     seller_phone: str
     return_carrier: str
     complaint_contact: str
-    legal_versions: dict[str, str]
+    required_page_versions: dict[str, str]
+    legal_versions: dict[str, str] = Field(
+        description="The old name of `required_page_versions`.",
+        deprecated=True,
+    )
 
     @staticmethod
     def resolve_bank_accounts(obj) -> list:
         return shop_settings.bank_accounts()
 
     @staticmethod
+    def resolve_required_page_versions(obj) -> dict[str, str]:
+        return static_pages.current_versions()
+
+    @staticmethod
     def resolve_legal_versions(obj) -> dict[str, str]:
-        return legal_pages.current_versions()
+        return static_pages.current_versions()
 
     @staticmethod
     def resolve_fee_kdv_rate(obj) -> str:
