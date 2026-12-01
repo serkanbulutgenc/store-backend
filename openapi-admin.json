@@ -10385,7 +10385,7 @@
             "default": {
               "banner_ids": [],
               "collection_id": null,
-              "count": 5,
+              "count": 6,
               "source": "home"
             }
           },
@@ -10436,7 +10436,7 @@
             "title": "Collection Id"
           },
           "count": {
-            "default": 5,
+            "default": 6,
             "maximum": 24,
             "minimum": 1,
             "title": "Count",

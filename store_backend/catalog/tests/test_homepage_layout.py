@@ -493,6 +493,41 @@ def test_the_default_slider_still_falls_back_to_the_newest_products(client, shop
     assert titles(section("hero")) == ["Birinci"]
 
 
+@pytest.mark.parametrize("saved", [{}, {"count": 5}, {"count": 12}])
+def test_an_own_slider_shows_the_first_six_slides(boss, shop, saved):
+    images = [live_banner(boss) for _ in range(8)]
+
+    slider_section(source="own", banner_ids=images, **saved)
+
+    assert [b["id"] for b in section("s")["banners"]] == images[:6]
+
+
+def test_a_collection_slider_shows_at_most_six_products(client, shop):
+    collection = Collection.objects.create(
+        name="Yaz",
+        slug="yaz",
+        status=CollectionStatus.PUBLISHED,
+    )
+    for n in range(8):
+        product = shop.product(f"Ürün {n}", [(shop.black, "M", 3)])
+        CollectionProduct.objects.create(
+            collection=collection,
+            product=product,
+            position=n,
+        )
+
+    slider_section(source="collection", collection_id=collection.pk, count=5)
+
+    assert titles(section("s")) == [f"Ürün {n}" for n in range(6)]
+
+
+def test_the_default_slider_shows_at_most_six_products(client, shop):
+    for n in range(8):
+        shop.product(f"Ürün {n}", [(shop.black, "M", 3)])
+
+    assert len(titles(section("hero"))) == 6
+
+
 def test_a_banner_section_can_pick_its_banner(boss, shop):
     live_banner(boss)
     other = live_banner(boss)

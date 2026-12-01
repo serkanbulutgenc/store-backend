@@ -43,7 +43,8 @@ MAX_ITEMS = 24
 MIN_ITEMS = 4
 DEFAULT_WINDOW = 30
 DEFAULT_ITEMS = 12
-SLIDER_ITEMS = 5
+#: A slider shows at most this many slides, whatever feeds it.
+SLIDER_ITEMS = 6
 #: The Collection feeding the default slider (GLOSSARY: Home slider Collection).
 SLIDER_COLLECTION_SLUG = "ana-sayfa"
 
@@ -69,6 +70,8 @@ class SliderSettings(_Base):
     #: slides uploaded in the Vitrin (`services/homepage_images.py`), in `banner_ids`
     #: order.
     source: Literal["home", "collection", "own"] = "home"
+    #: Not read: every slider shows up to `SLIDER_ITEMS`. Kept because saved layouts
+    #: carry it and unknown fields are refused.
     count: Annotated[int, Field(ge=1, le=MAX_ITEMS)] = SLIDER_ITEMS
     banner_ids: list[int] = Field(default_factory=list, max_length=MAX_ITEMS)
     collection_id: int | None = None
@@ -291,13 +294,14 @@ def _hand_picked(settings: ProductsSettings) -> list[dict]:
 
 def _slider(section: SliderSection) -> dict[str, Any]:
     settings = section.settings
-    count = settings.count
     if settings.source == "own":
-        return {"banners": banners.picked(settings.banner_ids)[:count]}
+        return {"banners": banners.picked(settings.banner_ids)[:SLIDER_ITEMS]}
     if settings.source == "collection":
-        return {"products": _collection_cards(count, id_=settings.collection_id)}
-    featured = _collection_cards(count)
-    return {"products": featured or browse.cards(browse.Filters(), limit=count)}
+        cards = _collection_cards(SLIDER_ITEMS, id_=settings.collection_id)
+        return {"products": cards}
+    featured = _collection_cards(SLIDER_ITEMS)
+    newest = featured or browse.cards(browse.Filters(), limit=SLIDER_ITEMS)
+    return {"products": newest}
 
 
 def _collection_cards(limit: int, id_: int | None = None) -> list[dict]:
