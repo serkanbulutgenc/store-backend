@@ -37,9 +37,9 @@ from store_backend.services.menus import brand_is_public
 from store_backend.services.menus import product_page
 from store_backend.services.search import fold
 from store_backend.shop.models import MENU_BUILTIN_PAGES
-from store_backend.shop.models import REQUIRED_PAGES
 from store_backend.shop.models import Menu
 from store_backend.shop.models import MenuItem
+from store_backend.shop.models import StaticPage
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -108,6 +108,14 @@ def _campaign_page_target(item: MenuItem) -> tuple[str, str | None, Reason]:
     return page.title, campaign_pages.path(page), reason
 
 
+def _static_page_target(item: MenuItem) -> tuple[str, str | None, Reason]:
+    found = static_pages.link(item.static_page)
+    if found is None:
+        return "", None, "target_missing"
+    title, url, public = found
+    return title, url, "" if public else "target_not_public"
+
+
 def _target(item: MenuItem) -> tuple[str, str | None, Reason]:  # noqa: C901, PLR0911
     """The target's own label, its URL, and why the Storefront would leave the item
     out for the target's sake ("" when the target is public)."""
@@ -131,16 +139,7 @@ def _target(item: MenuItem) -> tuple[str, str | None, Reason]:  # noqa: C901, PL
     if item.target_type == kind.CAMPAIGN_PAGE:
         return _campaign_page_target(item)
     if item.target_type == kind.STATIC_PAGE:
-        slug = (
-            static_pages.slug_of(item.static_page)
-            if item.static_page in REQUIRED_PAGES
-            else None
-        )
-        try:
-            title = static_pages.current(item.static_page).title
-        except NotFoundError:
-            return "", None, "target_missing"
-        return title, f"/yasal/{slug}", ""
+        return _static_page_target(item)
     if item.target_type == kind.BUILTIN:
         if item.builtin not in MENU_BUILTIN_PAGES:
             return "", None, "target_missing"
@@ -230,7 +229,7 @@ _REFERENCES = (
 )
 
 
-def _check_known(kind: str, node: dict, path: str, known: dict[str, set[int]]) -> None:
+def _check_known(kind: str, node: dict, path: str, known: dict[str, set]) -> None:
     for target, field, message in _REFERENCES:
         if kind == target and node[field] not in known[field]:
             raise _reject(message, f"{path}.{field}", code="menu_unknown_target")
@@ -278,7 +277,7 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
     _check_known(kind, node, path, known)
     if (
         kind == MenuItem.Target.STATIC_PAGE
-        and node["static_page"] not in REQUIRED_PAGES
+        and node["static_page"] not in known["static_page"]
     ):
         msg = "Sayfa bulunamadı."
         # The old field name, which the API still answers with.
@@ -309,7 +308,8 @@ def _has_legal_index(nodes: list[dict]) -> bool:
 
 
 def _known_targets(nodes: list[dict]) -> dict[str, set[int]]:
-    """Which of the referenced Categories, Products, Brands and Collections exist."""
+    """Which of the referenced targets exist. Static pages are held until the save
+    ends, as nothing else stops one being deleted meanwhile."""
     # Only a Product with a page of its own can be linked: not a variant.
     models = {
         "category_id": Category.objects,
@@ -318,7 +318,7 @@ def _known_targets(nodes: list[dict]) -> dict[str, set[int]]:
         "collection_id": Collection.objects,
         "campaign_page_id": CampaignPage.objects,
     }
-    return {
+    found = {
         field: set(
             rows.filter(
                 pk__in={n[field] for n in nodes if n[field] is not None},
@@ -326,6 +326,8 @@ def _known_targets(nodes: list[dict]) -> dict[str, set[int]]:
         )
         for field, rows in models.items()
     }
+    pages = {n["static_page"] for n in nodes if n["static_page"]}
+    return {**found, "static_page": static_pages.lock_existing(pages)}
 
 
 def validate(key: str, nodes: list[dict]) -> None:
@@ -471,9 +473,10 @@ def search_targets(q: str) -> list[dict[str, Any]]:
         ]
     ]
     found.extend(
-        _match("static_page", v.title, static_page=v.page)
-        for v in static_pages.current_all()
-        if folded in fold(v.title)
+        _match("static_page", p.title, static_page=p.key)
+        for p in StaticPage.objects.alias(f=_folded("title"))
+        .filter(f__contains=folded)
+        .order_by("-is_required", "title")[:PICK_LIMIT]
     )
     found.extend(
         _match("product", p.title, product_id=p.pk)

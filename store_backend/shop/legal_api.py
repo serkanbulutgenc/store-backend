@@ -38,7 +38,7 @@ class SearchParams(Schema):
 )
 def list_pages(request):
     """The current version of every Legal page."""
-    return static_pages_api.list_pages(request)
+    return [static_pages_api.row(v) for v in static_pages.current_required()]
 
 
 # Declared before `/legal-pages/{slug}` so "search" is never read as a slug.

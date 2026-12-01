@@ -59,6 +59,11 @@ class Kind:
     title: Callable[[Any], str]
     # (changes, item or None) -> cleaned changes, raising UnprocessableError.
     clean: Callable[[dict[str, Any], Any], dict[str, Any]]
+    # (item) -> None, raising when this item must stay published.
+    check_unpublish: Callable[[Any], None] | None = None
+    # (item, actor) -> None, keeping the content that is going live in the kind's own
+    # history instead of as an `ApprovedVersion`, and raising when it may not go live.
+    save_version: Callable[[Any, Any], None] | None = None
 
 
 _KINDS: dict[str, Kind] = {}
@@ -134,6 +139,13 @@ def has_pending_change(kind: Kind, item_id: int) -> bool:
     return pending_change(kind, item_id) is not None
 
 
+def refuse_pending_change(kind: Kind, item_id: int) -> None:
+    """A pending change is decided before anything else happens to the live item."""
+    if has_pending_change(kind, item_id):
+        msg = "Bekleyen bir değişiklik var; önce onaylayın veya reddedin."
+        raise ConflictError(msg, code="approval_has_pending_change")
+
+
 def _record(  # noqa: PLR0913
     actor: Any,
     action: audit.Action,
@@ -154,7 +166,10 @@ def _record(  # noqa: PLR0913
     )
 
 
-def _save_version(kind: Kind, item: Any, actor: Any) -> ApprovedVersion:
+def _save_version(kind: Kind, item: Any, actor: Any) -> ApprovedVersion | None:
+    if kind.save_version:
+        kind.save_version(item, actor)
+        return None
     ct = _ct(kind)
     last = ApprovedVersion.objects.filter(content_type=ct, object_id=item.pk).aggregate(
         top=Max("version"),
@@ -168,7 +183,7 @@ def _save_version(kind: Kind, item: Any, actor: Any) -> ApprovedVersion:
     )
 
 
-def keep_version(kind: Kind, item: Any, actor: Any) -> ApprovedVersion:
+def keep_version(kind: Kind, item: Any, actor: Any) -> ApprovedVersion | None:
     """Keep the item's current content as its next version, for a save that is live
     without going through approve or publish (the Owner's own save)."""
     return _save_version(kind, item, actor)
@@ -179,6 +194,13 @@ def versions(kind: Kind, item_id: int) -> list[ApprovedVersion]:
     return list(
         ApprovedVersion.objects.filter(content_type=_ct(kind), object_id=item_id),
     )
+
+
+def forget(kind: Kind, item_id: int) -> None:
+    """Drop what is held about an item that is being deleted."""
+    held = {"content_type": _ct(kind), "object_id": item_id}
+    PendingChange.objects.filter(**held).delete()
+    ApprovedVersion.objects.filter(**held).delete()
 
 
 # --- editing ------------------------------------------------------------------------
@@ -206,9 +228,8 @@ def edit(actor: Any, kind: Kind, item_id: int, **changes: Any) -> Any:
     live = item.status == ApprovalStatus.PUBLISHED
     owner = can_manage(actor, kind)
     if owner:
-        if live and has_pending_change(kind, item.pk):
-            msg = "Bekleyen bir değişiklik var; önce onaylayın veya reddedin."
-            raise ConflictError(msg, code="approval_has_pending_change")
+        if live:
+            refuse_pending_change(kind, item.pk)
     elif live:
         _stage(actor, kind, item, changes)
         return item
@@ -418,9 +439,12 @@ def publish(actor: Any, kind: Kind, item_id: int) -> Any:
 def unpublish(actor: Any, kind: Kind, item_id: int) -> Any:
     """Published to unpublished: off the site, kept."""
     _require_manage(actor, kind)
+    if kind.check_unpublish:
+        item = kind.model.objects.filter(pk=item_id).first()
+        if item is not None:
+            kind.check_unpublish(item)
     if _has_live_change(kind, item_id):
-        msg = "Bekleyen bir değişiklik var; önce onaylayın veya reddedin."
-        raise ConflictError(msg, code="approval_has_pending_change")
+        refuse_pending_change(kind, item_id)
     return _move(
         actor,
         kind,

@@ -12,6 +12,7 @@ from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import catalog
 from store_backend.services import categories
+from store_backend.services import static_pages
 
 DISALLOWED = (
     "/admin",
@@ -33,7 +34,9 @@ def public_origin(request) -> str:
 @require_GET
 def robots_txt(request):
     lines = ["User-agent: *", "Allow: /"]
-    lines += [f"Disallow: {path}" for path in DISALLOWED]
+    # The route, what is under it and its query strings; not a Static page whose
+    # address merely starts the same way, such as `/odeme-yontemleri`.
+    lines += [f"Disallow: {path}{end}" for path in DISALLOWED for end in "$/?"]
     lines.append(f"Sitemap: {public_origin(request)}/sitemap.xml")
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
 
@@ -55,6 +58,7 @@ def sitemap_xml(request):
         (catalog.product_path(slug), updated.date().isoformat())
         for slug, updated in products
     ]
+    entries += static_pages.sitemap_entries()
     body = "".join(
         f"<url><loc>{escape(origin + path)}</loc>"
         + (f"<lastmod>{lastmod}</lastmod>" if lastmod else "")

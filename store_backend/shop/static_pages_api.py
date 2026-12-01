@@ -45,8 +45,8 @@ def _full(v) -> dict:
     response=list[StaticPageRow],
 )
 def list_pages(request):
-    """The current version of every Static page."""
-    return [row(v) for v in static_pages.current_all()]
+    """The current version of every published Static page."""
+    return [row(v) for v in static_pages.published_versions()]
 
 
 @router.get(

@@ -1,4 +1,3 @@
-# ruff: noqa: PLR2004
 """Legal page was renamed to Static page. The new API names are served beside the old
 ones until the Storefront and Dashboard have moved over (ADR 0013)."""
 
@@ -37,7 +36,7 @@ def guest(shop):
     return visitor
 
 
-def publish(boss, base="static-pages", body="Yeni metin"):
+def publish(boss, base="legal-pages", body="Yeni metin"):
     response = boss.post(
         f"{ADMIN}/{base}/{RETURNS}/versions",
         {"title": "Yeni başlık", "body": body},
@@ -51,7 +50,7 @@ def ok(response):
     return response.json()
 
 
-# --- the new endpoints answer as the old ones do ----------------------------------
+# --- the new endpoints beside the old ones ----------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -66,9 +65,9 @@ def test_the_store_reads_a_static_page_as_it_read_a_legal_page(path):
 
 @pytest.mark.parametrize(
     "path",
-    ["", f"/{RETURNS}/versions", f"/{RETURNS}/versions/1"],
+    [f"/{RETURNS}/versions", f"/{RETURNS}/versions/1"],
 )
-def test_the_dashboard_reads_a_static_page_as_it_read_a_legal_page(boss, path):
+def test_the_dashboard_reads_versions_under_either_name(boss, path):
     new = ok(boss.get(f"{ADMIN}/static-pages{path}"))
 
     assert new == ok(boss.get(f"{ADMIN}/legal-pages{path}"))
@@ -76,13 +75,14 @@ def test_the_dashboard_reads_a_static_page_as_it_read_a_legal_page(boss, path):
 
 @pytest.mark.parametrize("base", ["static-pages", "legal-pages"])
 def test_a_save_under_either_name_goes_live_under_both(boss, base):
-    saved = publish(boss, base)
+    if base == "legal-pages":
+        publish(boss)
+    else:
+        ok(boss.patch(f"{ADMIN}/static-pages/{RETURNS}", {"body": "Yeni metin"}))
 
-    assert saved["version"] == 2
     for name in ("static-pages", "legal-pages"):
-        assert (
-            ok(Client().get(f"{STORE}/{name}/{RETURNS_SLUG}"))["body"] == "Yeni metin"
-        )
+        shown = ok(Client().get(f"{STORE}/{name}/{RETURNS_SLUG}"))
+        assert (shown["body"], shown["version"]) == ("Yeni metin", 2)
 
 
 def test_the_address_changes_under_the_new_name(boss):
@@ -101,7 +101,7 @@ def test_only_the_owner_reaches_the_new_dashboard_endpoints(staff_user, api_for)
     assert response.status_code == HTTPStatus.FORBIDDEN
 
 
-def test_a_new_save_and_address_change_are_audited_under_the_new_names(boss):
+def test_an_old_save_and_address_change_are_audited_under_the_new_names(boss):
     publish(boss)
     boss.put(f"{ADMIN}/static-pages/{RETURNS}/slug", {"slug": "iade"})
 
@@ -231,7 +231,7 @@ def test_a_menu_takes_either_target_name_and_answers_with_the_old_one(
         assert page["target_type"] == "legal_page"
         assert page["legal_page"] == RETURNS
         assert page["static_page"] is None
-        assert page["link"] == f"/yasal/{RETURNS_SLUG}"
+        assert page["link"] == f"/{RETURNS_SLUG}"
     assert MenuItem.objects.filter(
         target_type="static_page",
         static_page=RETURNS,

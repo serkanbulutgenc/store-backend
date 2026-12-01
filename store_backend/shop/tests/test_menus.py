@@ -97,8 +97,8 @@ def product(title="Elbise", *, status=ProductStatus.PUBLISHED, brand=None):
 
 def test_the_footer_starts_with_every_legal_page_search_and_order_tracking():
     expected = [
-        {"label": v.title, "url": f"/yasal/{static_pages.slug_of(v.page)}"}
-        for v in static_pages.current_all()
+        {"label": v.title, "url": f"/{static_pages.slug_of(v.page)}"}
+        for v in static_pages.current_required()
     ]
     expected += [
         {"label": "Yasal sayfalarda ara", "url": "/yasal"},

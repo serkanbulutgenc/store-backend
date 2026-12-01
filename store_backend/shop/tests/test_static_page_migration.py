@@ -144,6 +144,36 @@ def test_the_rename_keeps_versions_addresses_consents_menus_and_permissions():
     assert set(renamed.group_set.values_list("name", flat=True)) == {"Owner", "Editor"}
 
 
+def test_existing_pages_become_published_and_leave_reserved_addresses():
+    before = migrate([("shop", "0029_static_page_data")])
+    versions = before.get_model("shop", "StaticPageVersion").objects
+    versions.create(page=PAGE, version=2, title="İkinci metin", body="Yeni\n")
+    slugs = before.get_model("shop", "StaticPageSlug").objects
+    slugs.filter(page=PAGE).update(is_current=False)
+    slugs.create(page=PAGE, slug="hesap", is_current=True)
+    slugs.create(page="privacy_notice", slug="hesap-2", is_current=False)
+
+    after = migrate(latest())
+
+    page = after.get_model("shop", "StaticPage").objects.get(key=PAGE)
+    assert (page.title, page.body, page.status) == (
+        "İkinci metin",
+        "Yeni",
+        "published",
+    )
+    assert page.published_at
+    statuses = after.get_model("shop", "StaticPage").objects.values_list("status")
+    assert {s for (s,) in statuses} == {"published"}
+    rows = after.get_model("shop", "StaticPageSlug").objects
+    assert rows.get(page=PAGE, is_current=True).slug == "hesap-3"
+    assert set(rows.filter(page=PAGE).values_list("slug", flat=True)) == {
+        "iade-ve-cayma-kosullari",
+        "hesap",
+        "hesap-3",
+    }
+    assert not rows.filter(was_published=False).exists()
+
+
 def test_the_rename_can_be_undone():
     before = migrate(BEFORE)
 

@@ -118,7 +118,12 @@ def test_legal_versions_follow_the_published_pages_and_cannot_be_patched(
     api_for,
 ):
     api = api_for(owner, enrol=True)
-    static_pages.publish(owner, "privacy_notice", title="Gizlilik", body="Yeni metin")
+    static_pages.publish_required(
+        owner,
+        "privacy_notice",
+        title="Gizlilik",
+        body="Yeni metin",
+    )
 
     api.patch(ADMIN, {"legal_versions": {"privacy_notice": "9"}})
     body = api.get(ADMIN).json()
