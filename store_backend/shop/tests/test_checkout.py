@@ -10,8 +10,8 @@ from oscar.apps.partner.models import StockRecord
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import catalog
-from store_backend.services import legal_pages
 from store_backend.services import shop_settings
+from store_backend.services import static_pages
 from store_backend.shop.models import ConsentRecord
 from store_backend.shop.models import OrderFeeSnapshot
 from store_backend.shop.models import OrderLineSnapshot
@@ -64,9 +64,9 @@ def money(amount) -> str:
 
 def bump_legal_page(owner, page, *, to):
     """Publish new versions of `page` until its current version is `to`."""
-    while int(legal_pages.current_versions()[page]) < to:
-        n = int(legal_pages.current_versions()[page]) + 1
-        legal_pages.publish(owner, page, title="Başlık", body=f"Metin {n}")
+    while int(static_pages.current_versions()[page]) < to:
+        n = int(static_pages.current_versions()[page]) + 1
+        static_pages.publish(owner, page, title="Başlık", body=f"Metin {n}")
 
 
 def set_fees(owner, **changes):
@@ -354,8 +354,8 @@ def test_the_consent_record_keeps_versions_time_ip_and_agent(guest, owner):
     assert consent.contract_acknowledged is True
     assert consent.cod_fee_consent is True
     assert consent.marketing_consent_at is not None
-    assert consent.legal_versions["distance_sales_contract"] == "3"
-    assert consent.legal_versions["privacy_notice"] == "1"
+    assert consent.required_page_versions["distance_sales_contract"] == "3"
+    assert consent.required_page_versions["privacy_notice"] == "1"
     assert consent.ip_address == "203.0.113.7"
     assert consent.user_agent == "TestBrowser/1.0"
     assert consent.created_at is not None

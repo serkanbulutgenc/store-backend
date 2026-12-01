@@ -31,13 +31,13 @@ from store_backend.services import campaign_pages
 from store_backend.services import catalog
 from store_backend.services import categories
 from store_backend.services import collections
-from store_backend.services import legal_pages
+from store_backend.services import static_pages
 from store_backend.services.menus import DEPTH_LIMIT
 from store_backend.services.menus import brand_is_public
 from store_backend.services.menus import product_page
 from store_backend.services.search import fold
-from store_backend.shop.models import LEGAL_PAGES
 from store_backend.shop.models import MENU_BUILTIN_PAGES
+from store_backend.shop.models import REQUIRED_PAGES
 from store_backend.shop.models import Menu
 from store_backend.shop.models import MenuItem
 
@@ -130,14 +130,14 @@ def _target(item: MenuItem) -> tuple[str, str | None, Reason]:  # noqa: C901, PL
         return _collection_target(item)
     if item.target_type == kind.CAMPAIGN_PAGE:
         return _campaign_page_target(item)
-    if item.target_type == kind.LEGAL_PAGE:
+    if item.target_type == kind.STATIC_PAGE:
         slug = (
-            legal_pages.slug_of(item.legal_page)
-            if item.legal_page in LEGAL_PAGES
+            static_pages.slug_of(item.static_page)
+            if item.static_page in REQUIRED_PAGES
             else None
         )
         try:
-            title = legal_pages.current(item.legal_page).title
+            title = static_pages.current(item.static_page).title
         except NotFoundError:
             return "", None, "target_missing"
         return title, f"/yasal/{slug}", ""
@@ -171,7 +171,7 @@ def _node(
         "collection_id": item.collection_id,
         "campaign_page_id": item.campaign_page_id,
         "include_subcategories": item.include_subcategories,
-        "legal_page": item.legal_page or None,
+        "static_page": item.static_page or None,
         "builtin": item.builtin or None,
         "url": item.url or None,
         "label": item.label,
@@ -244,7 +244,7 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         "brand_id": node["brand_id"] is not None,
         "collection_id": node["collection_id"] is not None,
         "campaign_page_id": node["campaign_page_id"] is not None,
-        "legal_page": bool(node["legal_page"]),
+        "static_page": bool(node["static_page"]),
         "builtin": bool(node["builtin"]),
         # An empty URL on a URL item is a bad URL, not a missing target.
         "url": node["url"] is not None
@@ -257,7 +257,7 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         MenuItem.Target.BRAND: "brand_id",
         MenuItem.Target.COLLECTION: "collection_id",
         MenuItem.Target.CAMPAIGN_PAGE: "campaign_page_id",
-        MenuItem.Target.LEGAL_PAGE: "legal_page",
+        MenuItem.Target.STATIC_PAGE: "static_page",
         MenuItem.Target.BUILTIN: "builtin",
         MenuItem.Target.URL: "url",
     }.get(kind)
@@ -276,8 +276,12 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         msg = "Alt kategoriler yalnızca kategori öğelerine eklenebilir."
         raise _reject(msg, f"{path}.include_subcategories", code="menu_target_mismatch")
     _check_known(kind, node, path, known)
-    if kind == MenuItem.Target.LEGAL_PAGE and node["legal_page"] not in LEGAL_PAGES:
-        msg = "Yasal sayfa bulunamadı."
+    if (
+        kind == MenuItem.Target.STATIC_PAGE
+        and node["static_page"] not in REQUIRED_PAGES
+    ):
+        msg = "Sayfa bulunamadı."
+        # The old field name, which the API still answers with.
         raise _reject(msg, f"{path}.legal_page", code="menu_unknown_target")
     if kind == MenuItem.Target.BUILTIN and node["builtin"] not in MENU_BUILTIN_PAGES:
         msg = "Hazır sayfa bulunamadı."
@@ -362,7 +366,7 @@ def _snapshot(nodes: list[dict]) -> list[dict]:
         "collection_id",
         "campaign_page_id",
         "include_subcategories",
-        "legal_page",
+        "static_page",
         "builtin",
         "url",
         "label",
@@ -386,7 +390,7 @@ def _create(menu: Menu, nodes: list[dict], parent: MenuItem | None) -> None:
             collection_id=node["collection_id"],
             campaign_page_id=node["campaign_page_id"],
             include_subcategories=node["include_subcategories"],
-            legal_page=node["legal_page"] or "",
+            static_page=node["static_page"] or "",
             builtin=node["builtin"] or "",
             url=node["url"] or "",
             label=node["label"],
@@ -445,7 +449,7 @@ def _match(target_type: str, label: str, **reference: Any) -> dict[str, Any]:
         "brand_id": None,
         "collection_id": None,
         "campaign_page_id": None,
-        "legal_page": None,
+        "static_page": None,
         "target_type": target_type,
         "target_label": label,
         **reference,
@@ -453,7 +457,7 @@ def _match(target_type: str, label: str, **reference: Any) -> dict[str, Any]:
 
 
 def search_targets(q: str) -> list[dict[str, Any]]:
-    """Categories, Legal pages, Products, Brands and Collections whose name matches
+    """Categories, Static pages, Products, Brands and Collections whose name matches
     `q`, shaped like the item fields so the builder can drop a result into the tree as
     it is. Every match is returned, public or not: the builder's read flags the
     latter."""
@@ -467,8 +471,8 @@ def search_targets(q: str) -> list[dict[str, Any]]:
         ]
     ]
     found.extend(
-        _match("legal_page", v.title, legal_page=v.page)
-        for v in legal_pages.current_all()
+        _match("static_page", v.title, static_page=v.page)
+        for v in static_pages.current_all()
         if folded in fold(v.title)
     )
     found.extend(

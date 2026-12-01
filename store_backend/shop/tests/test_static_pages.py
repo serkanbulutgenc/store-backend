@@ -4,10 +4,10 @@ from http import HTTPStatus
 import pytest
 
 from store_backend.api.errors import NotFoundError
-from store_backend.services import legal_pages
-from store_backend.shop.models import LEGAL_PAGES
+from store_backend.services import static_pages
+from store_backend.shop.models import REQUIRED_PAGES
 from store_backend.shop.models import ImmutableError
-from store_backend.shop.models import LegalPageVersion
+from store_backend.shop.models import StaticPageVersion
 from store_backend.staff.models import AuditEntry
 
 pytestmark = pytest.mark.django_db
@@ -19,49 +19,49 @@ RETURNS_SLUG = "iade-ve-cayma-kosullari"
 
 
 def publish(owner, page=RETURNS, *, title="Yeni başlık", body="Yeni metin"):
-    return legal_pages.publish(owner, page, title=title, body=body)
+    return static_pages.publish(owner, page, title=title, body=body)
 
 
 # --- the carried-over text --------------------------------------------------------
 
 
 def test_every_page_starts_with_its_carried_over_text_at_version_one():
-    assert legal_pages.current_versions() == dict.fromkeys(LEGAL_PAGES, "1")
-    assert all(v.body.strip() for v in legal_pages.current_all())
+    assert static_pages.current_versions() == dict.fromkeys(REQUIRED_PAGES, "1")
+    assert all(v.body.strip() for v in static_pages.current_all())
 
 
 # --- publishing -------------------------------------------------------------------
 
 
 def test_publishing_adds_the_next_version_and_keeps_the_old_one(owner):
-    first = legal_pages.current(RETURNS)
+    first = static_pages.current(RETURNS)
 
     second = publish(owner)
 
     assert second.version == first.version + 1
-    assert legal_pages.current(RETURNS).pk == second.pk
-    assert legal_pages.get_version(RETURNS, first.version).body == first.body
-    assert [v.version for v in legal_pages.versions(RETURNS)] == [2, 1]
-    assert legal_pages.current_versions()[RETURNS] == "2"
-    assert legal_pages.current_versions()["privacy_notice"] == "1"
+    assert static_pages.current(RETURNS).pk == second.pk
+    assert static_pages.get_version(RETURNS, first.version).body == first.body
+    assert [v.version for v in static_pages.versions(RETURNS)] == [2, 1]
+    assert static_pages.current_versions()[RETURNS] == "2"
+    assert static_pages.current_versions()["privacy_notice"] == "1"
 
 
 def test_publishing_is_audited_without_the_text(owner):
     publish(owner)
 
-    entry = AuditEntry.objects.get(action="legal_page_published")
+    entry = AuditEntry.objects.get(action="static_page_published")
     assert entry.actor == owner
     assert entry.before == {"version": 1}
     assert entry.after == {"version": 2, "title": "Yeni başlık"}
 
 
 def test_an_unchanged_text_does_not_take_a_new_version(owner):
-    current = legal_pages.current(RETURNS)
+    current = static_pages.current(RETURNS)
 
-    with pytest.raises(legal_pages.UnprocessableError):
+    with pytest.raises(static_pages.UnprocessableError):
         publish(owner, title=current.title, body=current.body)
 
-    assert legal_pages.current_versions()[RETURNS] == "1"
+    assert static_pages.current_versions()[RETURNS] == "1"
 
 
 @pytest.mark.parametrize(
@@ -74,7 +74,7 @@ def test_an_unchanged_text_does_not_take_a_new_version(owner):
     ],
 )
 def test_invalid_text_is_refused(owner, title, body, field):
-    with pytest.raises(legal_pages.UnprocessableError) as caught:
+    with pytest.raises(static_pages.UnprocessableError) as caught:
         publish(owner, title=title, body=body)
 
     assert field in caught.value.fields
@@ -89,7 +89,7 @@ def test_an_unknown_page_is_not_found(owner):
 
 
 def test_a_saved_version_cannot_be_changed_or_removed():
-    version = legal_pages.current(RETURNS)
+    version = static_pages.current(RETURNS)
     version.body = "başka"
 
     with pytest.raises(ImmutableError):
@@ -97,9 +97,9 @@ def test_a_saved_version_cannot_be_changed_or_removed():
     with pytest.raises(ImmutableError):
         version.delete()
     with pytest.raises(ImmutableError):
-        LegalPageVersion.objects.update(body="x")
+        StaticPageVersion.objects.update(body="x")
     with pytest.raises(ImmutableError):
-        LegalPageVersion.objects.all().delete()
+        StaticPageVersion.objects.all().delete()
 
 
 # --- the public API ---------------------------------------------------------------
@@ -110,14 +110,14 @@ def test_the_public_list_shows_the_current_version_of_every_page(client, owner):
 
     body = client.get(PUBLIC).json()
 
-    assert [row["page"] for row in body] == list(LEGAL_PAGES)
+    assert [row["page"] for row in body] == list(REQUIRED_PAGES)
     returns = next(row for row in body if row["page"] == RETURNS)
     assert returns["version"] == 2
     assert returns["slug"] == RETURNS_SLUG
 
 
 def test_a_page_is_read_by_slug_and_an_older_version_stays_readable(client, owner):
-    old = legal_pages.current(RETURNS)
+    old = static_pages.current(RETURNS)
     publish(owner, body="Yeni metin")
 
     current = client.get(f"{PUBLIC}/{RETURNS_SLUG}").json()
@@ -183,7 +183,7 @@ def test_the_owner_publishes_through_the_api(owner, api_for):
 
 
 def test_publishing_an_unchanged_text_over_the_api_is_422(owner, api_for):
-    current = legal_pages.current(RETURNS)
+    current = static_pages.current(RETURNS)
 
     response = api_for(owner, enrol=True).post(
         f"{ADMIN}/{RETURNS}/versions",
@@ -201,4 +201,4 @@ def test_staff_cannot_read_or_publish(staff_user, api_for):
         api.post(f"{ADMIN}/{RETURNS}/versions", {"title": "t", "body": "b"}).status_code
         == HTTPStatus.FORBIDDEN
     )
-    assert legal_pages.current_versions()[RETURNS] == "1"
+    assert static_pages.current_versions()[RETURNS] == "1"

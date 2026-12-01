@@ -56,12 +56,20 @@ class CheckoutIn(Schema):
         description="Required for cash on delivery, even when the fee is zero.",
     )
     marketing_consent: bool = False
+    required_page_versions: dict[str, str] | None = Field(
+        None,
+        description=(
+            "Required page versions the Shopper was shown (from GET /settings). A "
+            "page that has changed since gives 409 `required_page_changed`."
+        ),
+    )
     legal_versions: dict[str, str] | None = Field(
         None,
         description=(
-            "Legal page versions the Shopper was shown (from GET /settings). A page "
-            "that has changed since gives 409 `legal_changed`."
+            "The old name of `required_page_versions`, ignored when that is sent. A "
+            "page that has changed since gives 409 `legal_changed`."
         ),
+        deprecated=True,
     )
     website: str = Field(
         "",
@@ -231,6 +239,7 @@ def place_order(request, data: CheckoutIn):
     count_attempt("checkout", ip, Rate(*settings.CHECKOUT_RATE_LIMIT))
     if data.website.strip():
         raise BadRequestError
+    legal_names = data.required_page_versions is None
     form = checkout_service.CheckoutForm(
         full_name=data.full_name,
         email=data.email,
@@ -241,7 +250,10 @@ def place_order(request, data: CheckoutIn):
         contract_acknowledged=data.contract_acknowledged,
         cod_fee_consent=data.cod_fee_consent,
         marketing_consent=data.marketing_consent,
-        legal_versions=data.legal_versions,
+        required_page_versions=(
+            data.legal_versions if legal_names else data.required_page_versions
+        ),
+        legal_names=legal_names,
         voucher_code=_basket_voucher_code(request.basket),
     )
     user = request.user if request.user.is_authenticated else None

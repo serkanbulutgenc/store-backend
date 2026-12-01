@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from django.utils import timezone
 
-from store_backend.services import legal_pages
+from store_backend.services import static_pages
 from store_backend.shop.models import OrderFeeSnapshot
 from store_backend.shop.models import PaymentMethod
 
@@ -132,7 +132,7 @@ def render(
             "YASAL METİN SÜRÜMLERİ",
             *(
                 f"{page}: {ver}"
-                for page, ver in sorted(legal_pages.current_versions().items())
+                for page, ver in sorted(static_pages.current_versions().items())
             ),
         ],
     )
