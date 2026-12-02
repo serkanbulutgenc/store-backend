@@ -244,7 +244,7 @@ def test_saving_a_seeded_page_unchanged_is_refused(boss):
 
 
 def approve_change(boss, owner, page, **payload):
-    """Approve a change held for a published page. Staff cannot hold one yet, so it is
+    """Approve a change held for a published page. Staff hold them too, but this one is
     put there by hand."""
     item = StaticPage.objects.get(key=page["page"])
     hold_change(owner, item, **payload)
@@ -656,17 +656,26 @@ def test_every_step_on_a_page_is_in_the_audit_log(boss):
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("get", ""),
-        ("post", ""),
-        ("get", "/returns_withdrawal"),
         ("patch", "/returns_withdrawal"),
+        ("post", "/returns_withdrawal/submit"),
         ("post", "/returns_withdrawal/publish"),
         ("post", "/returns_withdrawal/unpublish"),
         ("delete", "/returns_withdrawal"),
         ("put", "/returns_withdrawal/slug"),
     ],
 )
-def test_staff_are_refused(staff_user, api_for, method, path):
-    response = getattr(api_for(staff_user), method)(ADMIN + path)
+def test_staff_are_refused_what_only_the_owner_does_to_a_required_page(
+    staff_user,
+    api_for,
+    method,
+    path,
+):
+    """Staff read pages and draft new ones (test_static_page_staff.py), but a Required
+    page is the Owner's, and so are publishing, unpublishing and deleting."""
+    body = (
+        {"slug": "baska-adres"} if path.endswith("/slug") else {"body": "Başka metin"}
+    )
+    call = getattr(api_for(staff_user), method)
+    response = call(ADMIN + path) if method == "delete" else call(ADMIN + path, body)
 
     assert response.status_code == HTTPStatus.FORBIDDEN

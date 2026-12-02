@@ -112,6 +112,43 @@
         "title": "AdminLegalVersion",
         "type": "object"
       },
+      "AdminPendingChange": {
+        "description": "A Staff edit of a published page, waiting for the Owner.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "submitted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted By"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "submitted_by",
+          "updated_at"
+        ],
+        "title": "AdminPendingChange",
+        "type": "object"
+      },
       "AdminReviewOut": {
         "properties": {
           "author": {
@@ -215,6 +252,16 @@
             "title": "Page",
             "type": "string"
           },
+          "pending_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminPendingChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "published_at": {
             "anyOf": [
               {
@@ -233,6 +280,10 @@
             },
             "title": "Redirects",
             "type": "array"
+          },
+          "rejection_reason": {
+            "title": "Rejection Reason",
+            "type": "string"
           },
           "slug": {
             "title": "Slug",
@@ -280,7 +331,9 @@
           "published_at",
           "updated_at",
           "body",
-          "redirects"
+          "redirects",
+          "rejection_reason",
+          "pending_change"
         ],
         "title": "AdminStaticPage",
         "type": "object"
@@ -21371,6 +21424,44 @@
         ]
       }
     },
+    "/api/admin/static-pages/{page}/submit": {
+      "post": {
+        "description": "A draft goes to the Owner for approval. 422 when it has no text.",
+        "operationId": "static_pages_submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Submit Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
     "/api/admin/static-pages/{page}/unpublish": {
       "post": {
         "description": "Take a page off the Storefront; Required pages cannot be.",
@@ -21492,6 +21583,44 @@
           }
         ],
         "summary": "Get Version",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/withdraw": {
+      "post": {
+        "description": "Back to a draft; only the person who submitted it.",
+        "operationId": "static_pages_withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Withdraw Page",
         "tags": [
           "static pages"
         ]

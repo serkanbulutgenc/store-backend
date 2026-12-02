@@ -93,12 +93,15 @@ def test_the_address_changes_under_the_new_name(boss):
     assert ok(Client().get(f"{STORE}/static-pages/{RETURNS_SLUG}"))["slug"] == "iade"
 
 
-def test_only_the_owner_reaches_the_new_dashboard_endpoints(staff_user, api_for):
+def test_staff_read_the_new_dashboard_endpoints_but_only_the_owner_publishes(
+    staff_user,
+    api_for,
+):
     staff = api_for(staff_user)
 
-    response = staff.get(f"{ADMIN}/static-pages")
-
-    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert staff.get(f"{ADMIN}/static-pages").status_code == HTTPStatus.OK
+    published = staff.post(f"{ADMIN}/static-pages/{RETURNS}/publish")
+    assert published.status_code == HTTPStatus.FORBIDDEN
 
 
 def test_an_old_save_and_address_change_are_audited_under_the_new_names(boss):

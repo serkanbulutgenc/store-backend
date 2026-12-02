@@ -31,6 +31,15 @@ class AdminStaticPageVersion(AdminStaticPageRow):
     body: str
 
 
+class AdminPendingChange(Schema):
+    """A Staff edit of a published page, waiting for the Owner."""
+
+    title: str
+    body: str
+    submitted_by: str | None
+    updated_at: datetime
+
+
 class AdminStaticPageSummary(Schema):
     page: str
     slug: str
@@ -48,6 +57,9 @@ class AdminStaticPage(AdminStaticPageSummary):
     body: str
     # Earlier addresses of the page; each redirects to `slug`.
     redirects: list[str]
+    # Why the Owner sent a draft back; empty otherwise.
+    rejection_reason: str
+    pending_change: AdminPendingChange | None
 
 
 class StaticPageIn(Schema):
@@ -83,7 +95,7 @@ def version_row(v) -> dict:
 
 @router.get(
     "/static-pages",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    auth=requires(Perm.EDIT_STATIC_PAGES),
     operation_id="static_pages_list",
     response=list[AdminStaticPageSummary],
 )
@@ -94,7 +106,7 @@ def list_pages(request):
 
 @router.post(
     "/static-pages",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    auth=requires(Perm.EDIT_STATIC_PAGES),
     operation_id="static_pages_create",
     response={201: AdminStaticPage},
 )
@@ -106,7 +118,7 @@ def create_page(request, data: StaticPageIn):
 
 @router.get(
     "/static-pages/{page}",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    auth=requires(Perm.EDIT_STATIC_PAGES),
     operation_id="static_pages_get",
     response=AdminStaticPage,
 )
@@ -116,7 +128,7 @@ def get_page(request, page: str):
 
 @router.patch(
     "/static-pages/{page}",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    auth=requires(Perm.EDIT_STATIC_PAGES),
     operation_id="static_pages_save",
     response=AdminStaticPage,
 )
@@ -125,6 +137,30 @@ def save_page(request, page: str, data: StaticPagePatch):
     next version; 422 when it changes nothing."""
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
     static_pages.save(request.auth, page, **changes)
+    return static_pages.view(page)
+
+
+@router.post(
+    "/static-pages/{page}/submit",
+    auth=requires(Perm.EDIT_STATIC_PAGES),
+    operation_id="static_pages_submit",
+    response=AdminStaticPage,
+)
+def submit_page(request, page: str):
+    """A draft goes to the Owner for approval. 422 when it has no text."""
+    static_pages.submit(request.auth, page)
+    return static_pages.view(page)
+
+
+@router.post(
+    "/static-pages/{page}/withdraw",
+    auth=requires(Perm.EDIT_STATIC_PAGES),
+    operation_id="static_pages_withdraw",
+    response=AdminStaticPage,
+)
+def withdraw_page(request, page: str):
+    """Back to a draft; only the person who submitted it."""
+    static_pages.withdraw(request.auth, page)
     return static_pages.view(page)
 
 
@@ -167,7 +203,7 @@ def unpublish_page(request, page: str):
 
 @router.get(
     "/static-pages/{page}/versions",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    auth=requires(Perm.EDIT_STATIC_PAGES),
     operation_id="static_pages_versions",
     response=list[AdminStaticPageRow],
 )
@@ -179,7 +215,7 @@ def list_versions(request, page: str):
 
 @router.get(
     "/static-pages/{page}/versions/{version}",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    auth=requires(Perm.EDIT_STATIC_PAGES),
     operation_id="static_pages_get_version",
     response=AdminStaticPageVersion,
 )
@@ -190,7 +226,7 @@ def get_version(request, page: str, version: int):
 
 @router.put(
     "/static-pages/{page}/slug",
-    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    auth=requires(Perm.EDIT_STATIC_PAGES),
     operation_id="static_pages_change_slug",
     response=AdminStaticPage,
 )

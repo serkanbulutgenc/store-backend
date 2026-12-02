@@ -34,6 +34,7 @@ class Perm(StrEnum):
     MANAGE_INVOICES = "manage_invoices"
     EDIT_COLLECTIONS = "edit_collections"  # draft, edit, submit, withdraw (ADR 0008)
     EDIT_BANNERS = "edit_banners"  # draft, edit, submit, withdraw
+    EDIT_STATIC_PAGES = "edit_static_pages"  # draft, edit, submit, withdraw
     EDIT_HOMEPAGE = "edit_homepage"  # read the layout; Staff edits wait for approval
     EDIT_CAMPAIGN_PAGES = "edit_campaign_pages"  # draft, edit, submit, withdraw
     EDIT_CONTACT = "edit_contact"  # read threads, draft replies, status, assignee
