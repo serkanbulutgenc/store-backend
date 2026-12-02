@@ -1,71 +1,14 @@
 {
   "components": {
     "schemas": {
-      "AdminLegalRow": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "created_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created By"
-          },
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "redirects": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Redirects",
-            "type": "array"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "page",
-          "slug",
-          "title",
-          "version",
-          "created_at"
-        ],
-        "title": "AdminLegalRow",
-        "type": "object"
-      },
-      "AdminLegalVersion": {
+      "AdminPendingChange": {
+        "description": "A Staff edit of a published page, waiting for the Owner.",
         "properties": {
           "body": {
             "title": "Body",
             "type": "string"
           },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "created_by": {
+          "submitted_by": {
             "anyOf": [
               {
                 "type": "string"
@@ -74,42 +17,25 @@
                 "type": "null"
               }
             ],
-            "title": "Created By"
-          },
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "redirects": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Redirects",
-            "type": "array"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
+            "title": "Submitted By"
           },
           "title": {
             "title": "Title",
             "type": "string"
           },
-          "version": {
-            "title": "Version",
-            "type": "integer"
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
           }
         },
         "required": [
-          "page",
-          "slug",
           "title",
-          "version",
-          "created_at",
-          "body"
+          "body",
+          "submitted_by",
+          "updated_at"
         ],
-        "title": "AdminLegalVersion",
+        "title": "AdminPendingChange",
         "type": "object"
       },
       "AdminReviewOut": {
@@ -195,6 +121,296 @@
           "moderated_at"
         ],
         "title": "AdminReviewOut",
+        "type": "object"
+      },
+      "AdminStaticPage": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "has_pending_change": {
+            "title": "Has Pending Change",
+            "type": "boolean"
+          },
+          "is_required": {
+            "title": "Is Required",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "pending_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminPendingChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "redirects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Redirects",
+            "type": "array"
+          },
+          "rejection_reason": {
+            "title": "Rejection Reason",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "published",
+              "unpublished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "status",
+          "is_required",
+          "version",
+          "has_pending_change",
+          "published_at",
+          "updated_at",
+          "body",
+          "redirects",
+          "rejection_reason",
+          "pending_change"
+        ],
+        "title": "AdminStaticPage",
+        "type": "object"
+      },
+      "AdminStaticPageRow": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "redirects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Redirects",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "version",
+          "created_at"
+        ],
+        "title": "AdminStaticPageRow",
+        "type": "object"
+      },
+      "AdminStaticPageSummary": {
+        "properties": {
+          "has_pending_change": {
+            "title": "Has Pending Change",
+            "type": "boolean"
+          },
+          "is_required": {
+            "title": "Is Required",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_approval",
+              "published",
+              "unpublished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "status",
+          "is_required",
+          "version",
+          "has_pending_change",
+          "published_at",
+          "updated_at"
+        ],
+        "title": "AdminStaticPageSummary",
+        "type": "object"
+      },
+      "AdminStaticPageVersion": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "redirects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Redirects",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "version",
+          "created_at",
+          "body"
+        ],
+        "title": "AdminStaticPageVersion",
         "type": "object"
       },
       "ApprovalsWaiting": {
@@ -5433,17 +5649,6 @@
             "title": "Label",
             "type": "string"
           },
-          "legal_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Legal Page"
-          },
           "product_id": {
             "anyOf": [
               {
@@ -5455,6 +5660,17 @@
             ],
             "title": "Product Id"
           },
+          "static_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Static Page"
+          },
           "target_type": {
             "enum": [
               "category",
@@ -5462,7 +5678,7 @@
               "brand",
               "collection",
               "campaign_page",
-              "legal_page",
+              "static_page",
               "builtin",
               "url",
               "group"
@@ -5564,17 +5780,6 @@
             "title": "Label",
             "type": "string"
           },
-          "legal_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Legal Page"
-          },
           "link": {
             "anyOf": [
               {
@@ -5614,6 +5819,17 @@
             ],
             "title": "Product Id"
           },
+          "static_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Static Page"
+          },
           "target_label": {
             "title": "Target Label",
             "type": "string"
@@ -5625,7 +5841,7 @@
               "brand",
               "collection",
               "campaign_page",
-              "legal_page",
+              "static_page",
               "builtin",
               "url",
               "group"
@@ -5653,7 +5869,7 @@
           "collection_id",
           "campaign_page_id",
           "include_subcategories",
-          "legal_page",
+          "static_page",
           "builtin",
           "url",
           "label",
@@ -5739,17 +5955,6 @@
             ],
             "title": "Collection Id"
           },
-          "legal_page": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Legal Page"
-          },
           "product_id": {
             "anyOf": [
               {
@@ -5760,6 +5965,17 @@
               }
             ],
             "title": "Product Id"
+          },
+          "static_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Static Page"
           },
           "target_label": {
             "title": "Target Label",
@@ -5772,7 +5988,7 @@
               "brand",
               "collection",
               "campaign_page",
-              "legal_page"
+              "static_page"
             ],
             "title": "Target Type",
             "type": "string"
@@ -5786,7 +6002,7 @@
           "brand_id",
           "collection_id",
           "campaign_page_id",
-          "legal_page"
+          "static_page"
         ],
         "title": "MenuTargetOut",
         "type": "object"
@@ -8737,24 +8953,6 @@
         "title": "ProvincePatch",
         "type": "object"
       },
-      "PublishIn": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "body"
-        ],
-        "title": "PublishIn",
-        "type": "object"
-      },
       "QueueDetailOut": {
         "properties": {
           "fields": {
@@ -9918,13 +10116,6 @@
             "title": "Fee Kdv Rate",
             "type": "string"
           },
-          "legal_versions": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Legal Versions",
-            "type": "object"
-          },
           "low_stock_default": {
             "title": "Low Stock Default",
             "type": "integer"
@@ -9935,6 +10126,13 @@
             },
             "title": "Notification Emails",
             "type": "array"
+          },
+          "required_page_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Required Page Versions",
+            "type": "object"
           },
           "return_carrier": {
             "title": "Return Carrier",
@@ -9988,7 +10186,7 @@
           "seller_phone",
           "return_carrier",
           "complaint_contact",
-          "legal_versions"
+          "required_page_versions"
         ],
         "title": "SettingsOut",
         "type": "object"
@@ -10385,7 +10583,7 @@
             "default": {
               "banner_ids": [],
               "collection_id": null,
-              "count": 5,
+              "count": 6,
               "source": "home"
             }
           },
@@ -10436,7 +10634,7 @@
             "title": "Collection Id"
           },
           "count": {
-            "default": 5,
+            "default": 6,
             "maximum": 24,
             "minimum": 1,
             "title": "Count",
@@ -10551,6 +10749,57 @@
           "is_active"
         ],
         "title": "StaffUserOut",
+        "type": "object"
+      },
+      "StaticPageIn": {
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "StaticPageIn",
+        "type": "object"
+      },
+      "StaticPagePatch": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "StaticPagePatch",
         "type": "object"
       },
       "StatusIn": {
@@ -17019,220 +17268,6 @@
         ]
       }
     },
-    "/api/admin/legal-pages": {
-      "get": {
-        "description": "The current version of every page, with the earlier addresses that redirect.",
-        "operationId": "legal_pages_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AdminLegalRow"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "List Pages",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/admin/legal-pages/{page}/slug": {
-      "put": {
-        "description": "Give a page a new address. The old one keeps redirecting to it; the page's\nversions and the Consent records that point at them do not move.",
-        "operationId": "legal_pages_change_slug",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "page",
-            "required": true,
-            "schema": {
-              "title": "Page",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SlugIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLegalRow"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Change Slug",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/admin/legal-pages/{page}/versions": {
-      "get": {
-        "description": "Every saved version of one page, newest first, with its earlier addresses.",
-        "operationId": "legal_pages_versions",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "page",
-            "required": true,
-            "schema": {
-              "title": "Page",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AdminLegalRow"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "List Versions",
-        "tags": [
-          "legal"
-        ]
-      },
-      "post": {
-        "description": "Save the next version. It is live on the Storefront at once; 422 if unchanged.",
-        "operationId": "legal_pages_publish",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "page",
-            "required": true,
-            "schema": {
-              "title": "Page",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PublishIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLegalVersion"
-                }
-              }
-            },
-            "description": "Created"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Publish Version",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/admin/legal-pages/{page}/versions/{version}": {
-      "get": {
-        "operationId": "legal_pages_get_version",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "page",
-            "required": true,
-            "schema": {
-              "title": "Page",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "version",
-            "required": true,
-            "schema": {
-              "title": "Version",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLegalVersion"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Get Version",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
     "/api/admin/me": {
       "get": {
         "description": "The caller's role and permission list. The UI hides controls from it; the API\nstill enforces every permission. An Owner without TOTP gets an empty list.",
@@ -17263,7 +17298,7 @@
     },
     "/api/admin/menu-targets": {
       "get": {
-        "description": "Categories, Legal pages, Products, Brands, Collections and Campaign pages\nmatching `q` by name.",
+        "description": "Categories, Static pages, Products, Brands, Collections and Campaign pages\nmatching `q` by name.",
         "operationId": "menus_search_targets",
         "parameters": [
           {
@@ -20726,6 +20761,474 @@
         "summary": "Deactivate Staff",
         "tags": [
           "staff"
+        ]
+      }
+    },
+    "/api/admin/static-pages": {
+      "get": {
+        "description": "Every page: the Required ones in their fixed order, then the others by title.",
+        "operationId": "static_pages_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminStaticPageSummary"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Pages",
+        "tags": [
+          "static pages"
+        ]
+      },
+      "post": {
+        "description": "A new draft. Without `slug` its address is made from the title.",
+        "operationId": "static_pages_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaticPageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}": {
+      "delete": {
+        "description": "Remove a page with its versions and addresses. 409 for a Required page and one\na Menu item points at.",
+        "operationId": "static_pages_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Page",
+        "tags": [
+          "static pages"
+        ]
+      },
+      "get": {
+        "operationId": "static_pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Page",
+        "tags": [
+          "static pages"
+        ]
+      },
+      "patch": {
+        "description": "Change the title or text. A published page's change is live at once, as its\nnext version; 422 when it changes nothing.",
+        "operationId": "static_pages_save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaticPagePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Save Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/publish": {
+      "post": {
+        "description": "A draft or unpublished page goes live. 422 when it has no text.",
+        "operationId": "static_pages_publish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Publish Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/slug": {
+      "put": {
+        "description": "Give a page a new address, or with an empty one a new one made from its title.\nAddresses that were public keep redirecting to it.",
+        "operationId": "static_pages_change_slug",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlugIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Change Slug",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/submit": {
+      "post": {
+        "description": "A draft goes to the Owner for approval. 422 when it has no text.",
+        "operationId": "static_pages_submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Submit Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/unpublish": {
+      "post": {
+        "description": "Take a page off the Storefront; Required pages cannot be.",
+        "operationId": "static_pages_unpublish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Unpublish Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/versions": {
+      "get": {
+        "description": "Every saved version of one page, newest first, with its earlier addresses.",
+        "operationId": "static_pages_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminStaticPageRow"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Versions",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/versions/{version}": {
+      "get": {
+        "operationId": "static_pages_get_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPageVersion"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Version",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/{page}/withdraw": {
+      "post": {
+        "description": "Back to a draft; only the person who submitted it.",
+        "operationId": "static_pages_withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStaticPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Withdraw Page",
+        "tags": [
+          "static pages"
         ]
       }
     },

@@ -40,7 +40,7 @@ def test_owner_only_permissions_match_the_prd(db):
         "EXPORT_ACCOUNTANT_CSV",
         "VIEW_AUDIT_LOG",
         "IMPORT_CATALOGUE",
-        "MANAGE_LEGAL_PAGES",
+        "MANAGE_STATIC_PAGES",
         "MANAGE_PRODUCT_CLASSES",
         "MANAGE_ATTRIBUTES",
         "RESTRUCTURE_CATEGORIES",
@@ -58,3 +58,8 @@ def test_owner_only_permissions_match_the_prd(db):
 
 def test_marking_paid_is_a_staff_permission(db):
     assert Perm.MARK_PAID.value in codenames("Staff")
+
+
+def test_staff_may_edit_static_pages_but_not_manage_them(db):
+    assert Perm.EDIT_STATIC_PAGES.value in codenames("Staff")
+    assert Perm.MANAGE_STATIC_PAGES.value not in codenames("Staff")

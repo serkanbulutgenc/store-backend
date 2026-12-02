@@ -56,11 +56,11 @@ class CheckoutIn(Schema):
         description="Required for cash on delivery, even when the fee is zero.",
     )
     marketing_consent: bool = False
-    legal_versions: dict[str, str] | None = Field(
+    required_page_versions: dict[str, str] | None = Field(
         None,
         description=(
-            "Legal page versions the Shopper was shown (from GET /settings). A page "
-            "that has changed since gives 409 `legal_changed`."
+            "Required page versions the Shopper was shown (from GET /settings). A "
+            "page that has changed since gives 409 `required_page_changed`."
         ),
     )
     website: str = Field(
@@ -241,7 +241,7 @@ def place_order(request, data: CheckoutIn):
         contract_acknowledged=data.contract_acknowledged,
         cod_fee_consent=data.cod_fee_consent,
         marketing_consent=data.marketing_consent,
-        legal_versions=data.legal_versions,
+        required_page_versions=data.required_page_versions,
         voucher_code=_basket_voucher_code(request.basket),
     )
     user = request.user if request.user.is_authenticated else None

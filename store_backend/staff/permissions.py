@@ -34,6 +34,7 @@ class Perm(StrEnum):
     MANAGE_INVOICES = "manage_invoices"
     EDIT_COLLECTIONS = "edit_collections"  # draft, edit, submit, withdraw (ADR 0008)
     EDIT_BANNERS = "edit_banners"  # draft, edit, submit, withdraw
+    EDIT_STATIC_PAGES = "edit_static_pages"  # draft, edit, submit, withdraw
     EDIT_HOMEPAGE = "edit_homepage"  # read the layout; Staff edits wait for approval
     EDIT_CAMPAIGN_PAGES = "edit_campaign_pages"  # draft, edit, submit, withdraw
     EDIT_CONTACT = "edit_contact"  # read threads, draft replies, status, assignee
@@ -50,7 +51,7 @@ class Perm(StrEnum):
     EXPORT_ACCOUNTANT_CSV = "export_accountant_csv"
     VIEW_AUDIT_LOG = "view_audit_log"
     IMPORT_CATALOGUE = "import_catalogue"
-    MANAGE_LEGAL_PAGES = "manage_legal_pages"
+    MANAGE_STATIC_PAGES = "manage_static_pages"
     MANAGE_PRODUCT_CLASSES = "manage_product_classes"
     MANAGE_ATTRIBUTES = "manage_attributes"
     RESTRUCTURE_CATEGORIES = "restructure_categories"  # move and delete
@@ -90,7 +91,7 @@ OWNER_ONLY: frozenset[Perm] = frozenset(
         Perm.EXPORT_ACCOUNTANT_CSV,
         Perm.VIEW_AUDIT_LOG,
         Perm.IMPORT_CATALOGUE,
-        Perm.MANAGE_LEGAL_PAGES,
+        Perm.MANAGE_STATIC_PAGES,
         Perm.MANAGE_PRODUCT_CLASSES,
         Perm.MANAGE_ATTRIBUTES,
         Perm.RESTRUCTURE_CATEGORIES,

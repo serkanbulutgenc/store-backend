@@ -46,6 +46,10 @@ class Action(StrEnum):
     EXPORT_RUN = "export_run"
     CATALOGUE_IMPORT = "catalogue_import"
     ACCOUNT_DELETION = "account_deletion"
+    STATIC_PAGE_PUBLISHED = "static_page_published"
+    STATIC_PAGE_SLUG_CHANGED = "static_page_slug_changed"
+    STATIC_PAGE_DELETED = "static_page_deleted"
+    # No longer written: Legal pages are now Static pages. Old entries keep these.
     LEGAL_PAGE_PUBLISHED = "legal_page_published"
     LEGAL_SLUG_CHANGED = "legal_slug_changed"
     REVIEW_APPROVED = "review_approved"

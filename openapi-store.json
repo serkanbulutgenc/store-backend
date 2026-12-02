@@ -1083,21 +1083,6 @@
             "title": "Full Name",
             "type": "string"
           },
-          "legal_versions": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Legal page versions the Shopper was shown (from GET /settings). A page that has changed since gives 409 `legal_changed`.",
-            "title": "Legal Versions"
-          },
           "marketing_consent": {
             "default": false,
             "title": "Marketing Consent",
@@ -1110,6 +1095,21 @@
             "maxLength": 30,
             "title": "Phone",
             "type": "string"
+          },
+          "required_page_versions": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required page versions the Shopper was shown (from GET /settings). A page that has changed since gives 409 `required_page_changed`.",
+            "title": "Required Page Versions"
           },
           "shipping_address": {
             "$ref": "#/components/schemas/AddressIn"
@@ -1560,106 +1560,6 @@
           }
         },
         "title": "Input",
-        "type": "object"
-      },
-      "LegalPageOut": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "page",
-          "slug",
-          "title",
-          "version",
-          "body",
-          "created_at"
-        ],
-        "title": "LegalPageOut",
-        "type": "object"
-      },
-      "LegalPageRow": {
-        "properties": {
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "page",
-          "slug",
-          "title",
-          "version"
-        ],
-        "title": "LegalPageRow",
-        "type": "object"
-      },
-      "LegalSearchHit": {
-        "properties": {
-          "excerpt": {
-            "title": "Excerpt",
-            "type": "string"
-          },
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "page",
-          "slug",
-          "title",
-          "version",
-          "excerpt"
-        ],
-        "title": "LegalSearchHit",
         "type": "object"
       },
       "LinkedCampaignOut": {
@@ -2812,11 +2712,11 @@
             "title": "Cod Fee",
             "type": "string"
           },
-          "legal_versions": {
+          "required_page_versions": {
             "additionalProperties": {
               "type": "string"
             },
-            "title": "Legal Versions",
+            "title": "Required Page Versions",
             "type": "object"
           },
           "seller": {
@@ -2839,7 +2739,7 @@
           "shipping_fee",
           "cod_fee",
           "seller",
-          "legal_versions",
+          "required_page_versions",
           "stock_alerts_enabled"
         ],
         "title": "PublicSettingsOut",
@@ -3301,17 +3201,6 @@
         "title": "SavedAddressOut",
         "type": "object"
       },
-      "SearchParams": {
-        "properties": {
-          "q": {
-            "default": "",
-            "title": "Q",
-            "type": "string"
-          }
-        },
-        "title": "SearchParams",
-        "type": "object"
-      },
       "SellerOut": {
         "properties": {
           "address": {
@@ -3384,6 +3273,73 @@
           "text"
         ],
         "title": "SizeGuideOut",
+        "type": "object"
+      },
+      "StaticPageOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "version",
+          "body",
+          "created_at"
+        ],
+        "title": "StaticPageOut",
+        "type": "object"
+      },
+      "StaticPageRow": {
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "slug",
+          "title",
+          "version"
+        ],
+        "title": "StaticPageRow",
         "type": "object"
       },
       "SubscribeIn": {
@@ -5082,145 +5038,6 @@
         ]
       }
     },
-    "/api/store/legal-pages": {
-      "get": {
-        "description": "The current version of every Legal page.",
-        "operationId": "legal_list_public",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LegalPageRow"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "List Pages",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/store/legal-pages/search": {
-      "get": {
-        "description": "Full-text search over the current Legal pages; matches are marked \u00ab \u00bb.",
-        "operationId": "legal_search",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Q",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LegalSearchHit"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Search Pages",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/store/legal-pages/{slug}": {
-      "get": {
-        "operationId": "legal_get_public",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "slug",
-            "required": true,
-            "schema": {
-              "title": "Slug",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LegalPageOut"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Get Page",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/store/legal-pages/{slug}/versions/{version}": {
-      "get": {
-        "description": "An older text, so a Consent record can show what a Shopper accepted.",
-        "operationId": "legal_get_public_version",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "slug",
-            "required": true,
-            "schema": {
-              "title": "Slug",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "version",
-            "required": true,
-            "schema": {
-              "title": "Version",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LegalPageOut"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Get Page Version",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
     "/api/store/menus": {
       "get": {
         "description": "Both menus, resolved: hidden and non-public items are left out.",
@@ -5662,7 +5479,7 @@
     },
     "/api/store/settings": {
       "get": {
-        "description": "What the storefront needs: fees, seller identity, Legal versions and\nwhether Stock alerts are on.\nBank details, KDV rate, recipients and the stock default stay private.",
+        "description": "What the storefront needs: fees, seller identity, Required page versions and\nwhether Stock alerts are on.\nBank details, KDV rate, recipients and the stock default stay private.",
         "operationId": "settings_get_public",
         "parameters": [],
         "responses": {
@@ -5680,6 +5497,107 @@
         "summary": "Get Public Settings",
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/api/store/static-pages": {
+      "get": {
+        "description": "The current version of every published Static page.",
+        "operationId": "static_pages_list_public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StaticPageRow"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List Pages",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/store/static-pages/{slug}": {
+      "get": {
+        "operationId": "static_pages_get_public",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaticPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/store/static-pages/{slug}/versions/{version}": {
+      "get": {
+        "description": "An older text, so a Consent record can show what a Shopper accepted.",
+        "operationId": "static_pages_get_public_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaticPageOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Page Version",
+        "tags": [
+          "static pages"
         ]
       }
     },

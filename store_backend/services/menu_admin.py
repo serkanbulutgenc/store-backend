@@ -31,15 +31,15 @@ from store_backend.services import campaign_pages
 from store_backend.services import catalog
 from store_backend.services import categories
 from store_backend.services import collections
-from store_backend.services import legal_pages
+from store_backend.services import static_pages
 from store_backend.services.menus import DEPTH_LIMIT
 from store_backend.services.menus import brand_is_public
 from store_backend.services.menus import product_page
 from store_backend.services.search import fold
-from store_backend.shop.models import LEGAL_PAGES
 from store_backend.shop.models import MENU_BUILTIN_PAGES
 from store_backend.shop.models import Menu
 from store_backend.shop.models import MenuItem
+from store_backend.shop.models import StaticPage
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -49,9 +49,6 @@ if TYPE_CHECKING:
 LABEL_MAX = 200
 URL_MAX = 500
 ITEMS_MAX = 300
-# The Legal page index is the page the Storefront's "Yasal sayfalarda ara" opens.
-LEGAL_INDEX_BUILTIN = "legal_search"
-LEGAL_INDEX_PATH = MENU_BUILTIN_PAGES[LEGAL_INDEX_BUILTIN][1]
 
 # An internal path: one leading slash, no whitespace or control characters.
 _INTERNAL = re.compile(r"/(?![/\\])[^\s\x00-\x1f\x7f\\]*")
@@ -108,6 +105,14 @@ def _campaign_page_target(item: MenuItem) -> tuple[str, str | None, Reason]:
     return page.title, campaign_pages.path(page), reason
 
 
+def _static_page_target(item: MenuItem) -> tuple[str, str | None, Reason]:
+    found = static_pages.link(item.static_page)
+    if found is None:
+        return "", None, "target_missing"
+    title, url, public = found
+    return title, url, "" if public else "target_not_public"
+
+
 def _target(item: MenuItem) -> tuple[str, str | None, Reason]:  # noqa: C901, PLR0911
     """The target's own label, its URL, and why the Storefront would leave the item
     out for the target's sake ("" when the target is public)."""
@@ -130,17 +135,8 @@ def _target(item: MenuItem) -> tuple[str, str | None, Reason]:  # noqa: C901, PL
         return _collection_target(item)
     if item.target_type == kind.CAMPAIGN_PAGE:
         return _campaign_page_target(item)
-    if item.target_type == kind.LEGAL_PAGE:
-        slug = (
-            legal_pages.slug_of(item.legal_page)
-            if item.legal_page in LEGAL_PAGES
-            else None
-        )
-        try:
-            title = legal_pages.current(item.legal_page).title
-        except NotFoundError:
-            return "", None, "target_missing"
-        return title, f"/yasal/{slug}", ""
+    if item.target_type == kind.STATIC_PAGE:
+        return _static_page_target(item)
     if item.target_type == kind.BUILTIN:
         if item.builtin not in MENU_BUILTIN_PAGES:
             return "", None, "target_missing"
@@ -171,7 +167,7 @@ def _node(
         "collection_id": item.collection_id,
         "campaign_page_id": item.campaign_page_id,
         "include_subcategories": item.include_subcategories,
-        "legal_page": item.legal_page or None,
+        "static_page": item.static_page or None,
         "builtin": item.builtin or None,
         "url": item.url or None,
         "label": item.label,
@@ -230,7 +226,7 @@ _REFERENCES = (
 )
 
 
-def _check_known(kind: str, node: dict, path: str, known: dict[str, set[int]]) -> None:
+def _check_known(kind: str, node: dict, path: str, known: dict[str, set]) -> None:
     for target, field, message in _REFERENCES:
         if kind == target and node[field] not in known[field]:
             raise _reject(message, f"{path}.{field}", code="menu_unknown_target")
@@ -244,7 +240,7 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         "brand_id": node["brand_id"] is not None,
         "collection_id": node["collection_id"] is not None,
         "campaign_page_id": node["campaign_page_id"] is not None,
-        "legal_page": bool(node["legal_page"]),
+        "static_page": bool(node["static_page"]),
         "builtin": bool(node["builtin"]),
         # An empty URL on a URL item is a bad URL, not a missing target.
         "url": node["url"] is not None
@@ -257,7 +253,7 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         MenuItem.Target.BRAND: "brand_id",
         MenuItem.Target.COLLECTION: "collection_id",
         MenuItem.Target.CAMPAIGN_PAGE: "campaign_page_id",
-        MenuItem.Target.LEGAL_PAGE: "legal_page",
+        MenuItem.Target.STATIC_PAGE: "static_page",
         MenuItem.Target.BUILTIN: "builtin",
         MenuItem.Target.URL: "url",
     }.get(kind)
@@ -276,9 +272,12 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         msg = "Alt kategoriler yalnızca kategori öğelerine eklenebilir."
         raise _reject(msg, f"{path}.include_subcategories", code="menu_target_mismatch")
     _check_known(kind, node, path, known)
-    if kind == MenuItem.Target.LEGAL_PAGE and node["legal_page"] not in LEGAL_PAGES:
-        msg = "Yasal sayfa bulunamadı."
-        raise _reject(msg, f"{path}.legal_page", code="menu_unknown_target")
+    if (
+        kind == MenuItem.Target.STATIC_PAGE
+        and node["static_page"] not in known["static_page"]
+    ):
+        msg = "Sayfa bulunamadı."
+        raise _reject(msg, f"{path}.static_page", code="menu_unknown_target")
     if kind == MenuItem.Target.BUILTIN and node["builtin"] not in MENU_BUILTIN_PAGES:
         msg = "Hazır sayfa bulunamadı."
         raise _reject(msg, f"{path}.builtin", code="menu_unknown_target")
@@ -286,26 +285,9 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         node["url"] = check_url(node["url"], f"{path}.url")
 
 
-def _has_legal_index(nodes: list[dict]) -> bool:
-    """A visible link to the Legal page index: not hidden itself, nor under a hidden
-    group, since the Storefront leaves those out."""
-    for node in nodes:
-        if node["is_hidden"]:
-            continue
-        pointing = (
-            node["target_type"] == MenuItem.Target.BUILTIN
-            and node["builtin"] == LEGAL_INDEX_BUILTIN
-        ) or (
-            node["target_type"] == MenuItem.Target.URL
-            and node["url"] == LEGAL_INDEX_PATH
-        )
-        if pointing or _has_legal_index(node["children"]):
-            return True
-    return False
-
-
 def _known_targets(nodes: list[dict]) -> dict[str, set[int]]:
-    """Which of the referenced Categories, Products, Brands and Collections exist."""
+    """Which of the referenced targets exist. Static pages are held until the save
+    ends, as nothing else stops one being deleted meanwhile."""
     # Only a Product with a page of its own can be linked: not a variant.
     models = {
         "category_id": Category.objects,
@@ -314,7 +296,7 @@ def _known_targets(nodes: list[dict]) -> dict[str, set[int]]:
         "collection_id": Collection.objects,
         "campaign_page_id": CampaignPage.objects,
     }
-    return {
+    found = {
         field: set(
             rows.filter(
                 pk__in={n[field] for n in nodes if n[field] is not None},
@@ -322,6 +304,8 @@ def _known_targets(nodes: list[dict]) -> dict[str, set[int]]:
         )
         for field, rows in models.items()
     }
+    pages = {n["static_page"] for n in nodes if n["static_page"]}
+    return {**found, "static_page": static_pages.lock_existing(pages)}
 
 
 def validate(key: str, nodes: list[dict]) -> None:
@@ -344,9 +328,6 @@ def validate(key: str, nodes: list[dict]) -> None:
             raise _reject(msg, f"{path}.label", code="menu_label_too_long")
         node["label"] = node["label"].strip()
         _check_target(node, path, known)
-    if key == Menu.Key.FOOTER and not _has_legal_index(nodes):
-        msg = "Alt menüde yasal sayfalar dizinine bir bağlantı bulunmalı."
-        raise _reject(msg, "items", code="menu_footer_needs_legal_index")
 
 
 # --- saving -------------------------------------------------------------------------
@@ -362,7 +343,7 @@ def _snapshot(nodes: list[dict]) -> list[dict]:
         "collection_id",
         "campaign_page_id",
         "include_subcategories",
-        "legal_page",
+        "static_page",
         "builtin",
         "url",
         "label",
@@ -386,7 +367,7 @@ def _create(menu: Menu, nodes: list[dict], parent: MenuItem | None) -> None:
             collection_id=node["collection_id"],
             campaign_page_id=node["campaign_page_id"],
             include_subcategories=node["include_subcategories"],
-            legal_page=node["legal_page"] or "",
+            static_page=node["static_page"] or "",
             builtin=node["builtin"] or "",
             url=node["url"] or "",
             label=node["label"],
@@ -445,7 +426,7 @@ def _match(target_type: str, label: str, **reference: Any) -> dict[str, Any]:
         "brand_id": None,
         "collection_id": None,
         "campaign_page_id": None,
-        "legal_page": None,
+        "static_page": None,
         "target_type": target_type,
         "target_label": label,
         **reference,
@@ -453,7 +434,7 @@ def _match(target_type: str, label: str, **reference: Any) -> dict[str, Any]:
 
 
 def search_targets(q: str) -> list[dict[str, Any]]:
-    """Categories, Legal pages, Products, Brands and Collections whose name matches
+    """Categories, Static pages, Products, Brands and Collections whose name matches
     `q`, shaped like the item fields so the builder can drop a result into the tree as
     it is. Every match is returned, public or not: the builder's read flags the
     latter."""
@@ -467,9 +448,10 @@ def search_targets(q: str) -> list[dict[str, Any]]:
         ]
     ]
     found.extend(
-        _match("legal_page", v.title, legal_page=v.page)
-        for v in legal_pages.current_all()
-        if folded in fold(v.title)
+        _match("static_page", p.title, static_page=p.key)
+        for p in StaticPage.objects.alias(f=_folded("title"))
+        .filter(f__contains=folded)
+        .order_by("-is_required", "title")[:PICK_LIMIT]
     )
     found.extend(
         _match("product", p.title, product_id=p.pk)

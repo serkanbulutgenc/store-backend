@@ -29,10 +29,10 @@ from store_backend.api.ratelimit import count_attempt
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import campaign_pricing
 from store_backend.services import catalog
-from store_backend.services import legal_pages
 from store_backend.services import outbox
 from store_backend.services import pre_information
 from store_backend.services import shop_settings
+from store_backend.services import static_pages
 from store_backend.services import stock
 from store_backend.shop.models import AlertConsent
 from store_backend.shop.models import StockAlert
@@ -95,7 +95,7 @@ def _in_stock() -> ConflictError:
 
 def _notice_version() -> str:
     try:
-        return str(legal_pages.current("privacy_notice").version)
+        return str(static_pages.current("privacy_notice").version)
     except NotFoundError:
         raise _unavailable() from None
 

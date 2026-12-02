@@ -17,7 +17,7 @@ from store_backend.services import campaign_pages
 from store_backend.services import catalog
 from store_backend.services import categories
 from store_backend.services import collections
-from store_backend.services import legal_pages
+from store_backend.services import static_pages
 from store_backend.shop.models import MENU_BUILTIN_PAGES
 from store_backend.shop.models import Menu
 from store_backend.shop.models import MenuItem
@@ -70,7 +70,7 @@ def _subcategories(parent: Category, levels: int) -> list[dict]:
     ]
 
 
-def _leaf(item: MenuItem) -> dict | None:  # noqa: C901, PLR0912
+def _leaf(item: MenuItem) -> dict | None:  # noqa: C901, PLR0911, PLR0912
     """The item itself, without children, or None when its target is not public."""
     if item.target_type == MenuItem.Target.CATEGORY:
         category = categories.visible().filter(pk=item.category_id).first()
@@ -92,9 +92,11 @@ def _leaf(item: MenuItem) -> dict | None:  # noqa: C901, PLR0912
         if not campaign_pages.is_public(item.campaign_page):
             return None
         label, url = item.campaign_page.title, campaign_pages.path(item.campaign_page)
-    elif item.target_type == MenuItem.Target.LEGAL_PAGE:
-        label = legal_pages.current(item.legal_page).title
-        url: str | None = f"/yasal/{legal_pages.slug_of(item.legal_page)}"
+    elif item.target_type == MenuItem.Target.STATIC_PAGE:
+        found = static_pages.link(item.static_page)
+        if found is None or not found[2]:
+            return None
+        label, url = found[0], found[1]
     elif item.target_type == MenuItem.Target.BUILTIN:
         label, url = MENU_BUILTIN_PAGES[item.builtin]
     elif item.target_type == MenuItem.Target.URL:

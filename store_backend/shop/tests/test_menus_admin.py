@@ -19,7 +19,7 @@ from store_backend.catalog.models import ProductStatus
 from store_backend.services import audit
 from store_backend.services import catalog
 from store_backend.services import menu_admin
-from store_backend.shop.models import LEGAL_PAGES
+from store_backend.shop.models import REQUIRED_PAGES
 from store_backend.shop.models import Menu
 from store_backend.shop.models import MenuItem
 from store_backend.staff.models import AuditEntry
@@ -85,7 +85,7 @@ def url(value, label="Bağlantı", **fields):
     return {"target_type": "url", "url": value, "label": label, **fields}
 
 
-LEGAL_INDEX = builtin("legal_search")
+LEGAL_INDEX = builtin("home")  # any link will do: the footer has no required one
 
 
 def public():
@@ -251,33 +251,23 @@ def test_the_header_can_never_be_saved_empty(boss):
     assert rule(boss.put(HEADER, {"items": []})) == "menu_header_empty"
 
 
-def test_the_footer_must_link_to_the_legal_page_index(boss):
-    assert rule(boss.put(FOOTER, {"items": [builtin("home")]})) == (
-        "menu_footer_needs_legal_index"
-    )
-    assert rule(boss.put(FOOTER, {"items": []})) == "menu_footer_needs_legal_index"
-    assert boss.put(FOOTER, {"items": [LEGAL_INDEX]}).status_code == HTTPStatus.OK
+def test_the_footer_may_be_saved_empty(boss):
+    assert boss.put(FOOTER, {"items": []}).status_code == HTTPStatus.OK
+    assert public()["footer"] == []
 
 
-def test_a_hidden_legal_index_link_does_not_count(boss):
-    hidden = builtin("legal_search", is_hidden=True)
-    under_hidden = group("Grup", LEGAL_INDEX, is_hidden=True)
+def test_the_page_search_is_no_longer_a_built_in_page(boss):
+    refused = boss.put(FOOTER, {"items": [builtin("legal_search")]})
 
-    assert (
-        rule(boss.put(FOOTER, {"items": [hidden]})) == "menu_footer_needs_legal_index"
-    )
-    assert rule(boss.put(FOOTER, {"items": [under_hidden]})) == (
-        "menu_footer_needs_legal_index"
-    )
+    assert rule(refused) == "menu_unknown_target"
 
 
-def test_any_single_legal_page_may_be_left_out_of_the_footer(boss):
-    privacy = {"target_type": "legal_page", "legal_page": "privacy_notice"}
+def test_any_single_page_may_be_left_out_of_the_footer(boss):
+    privacy = {"target_type": "static_page", "static_page": "privacy_notice"}
 
-    saved = boss.put(FOOTER, {"items": [LEGAL_INDEX, privacy]})
+    saved = boss.put(FOOTER, {"items": [builtin("home"), privacy]})
 
     assert saved.status_code == HTTPStatus.OK, saved.content
-    assert next(i["url"] for i in public()["footer"]) == "/yasal"
     assert len(public()["footer"]) == 2
 
 
@@ -332,7 +322,7 @@ def test_a_group_heading_carries_no_target(boss):
         {"builtin": "home"},
         {"url": "/x"},
         {"category_id": catalog.create_category("Giyim").pk},
-        {"legal_page": "privacy_notice"},
+        {"static_page": "privacy_notice"},
     ):
         refused = boss.put(HEADER, {"items": [group("Grup", **extra)]})
         assert rule(refused) == "menu_group_has_target"
@@ -353,8 +343,8 @@ def test_unknown_target_ids_are_rejected(boss):
     assert (
         rule(boss.put(HEADER, {"items": [builtin("nowhere")]})) == "menu_unknown_target"
     )
-    unknown_legal = {"target_type": "legal_page", "legal_page": "nope"}
-    assert rule(boss.put(HEADER, {"items": [unknown_legal]})) == "menu_unknown_target"
+    unknown_page = {"target_type": "static_page", "static_page": "nope"}
+    assert rule(boss.put(HEADER, {"items": [unknown_page]})) == "menu_unknown_target"
 
 
 def test_an_item_must_carry_the_target_its_type_names(boss):
@@ -363,7 +353,7 @@ def test_an_item_must_carry_the_target_its_type_names(boss):
         {"target_type": "category"},
         {"target_type": "builtin"},
         {"target_type": "url"},
-        {"target_type": "legal_page"},
+        {"target_type": "static_page"},
         {"target_type": "builtin", "builtin": "home", "url": "/x"},
         {"target_type": "builtin", "builtin": "home", "include_subcategories": True},
         {"target_type": "category", "category_id": giyim.pk, "builtin": "home"},
@@ -416,7 +406,7 @@ def test_a_failure_while_writing_rolls_the_whole_save_back(boss, monkeypatch):
         "collection_id": None,
         "campaign_page_id": None,
         "include_subcategories": False,
-        "legal_page": None,
+        "static_page": None,
         "url": None,
         "label": "",
         "is_hidden": False,
@@ -461,8 +451,8 @@ def test_the_audit_entry_for_the_first_save_holds_the_seeded_tree_as_before(boss
 
     entry = AuditEntry.objects.get(action=audit.Action.MENU_SAVED)
 
-    assert len(entry.before["items"]) == 9
-    assert [i["builtin"] for i in entry.after["items"]] == ["legal_search"]
+    assert len(entry.before["items"]) == 8
+    assert [i["builtin"] for i in entry.after["items"]] == ["home"]
 
 
 # --- Product and Brand targets -------------------------------------------------------
@@ -577,7 +567,7 @@ def picked(client, q):
                     "brand": "brand_id",
                     "collection": "collection_id",
                     "campaign_page": "campaign_page_id",
-                    "legal_page": "legal_page",
+                    "static_page": "static_page",
                 }[r["target_type"]]
             ],
         )
@@ -585,7 +575,7 @@ def picked(client, q):
     ]
 
 
-def test_the_picker_finds_categories_products_brands_and_legal_pages_by_name(boss):
+def test_the_picker_finds_categories_products_brands_and_static_pages_by_name(boss):
     giyim = catalog.create_category("Aura Giyim")
     aura = catalog.create_brand("Aura Home")
     elbise = make_product("Aura Elbise", brand=aura)
@@ -598,9 +588,9 @@ def test_the_picker_finds_categories_products_brands_and_legal_pages_by_name(bos
     assert ("product", "Aura Elbise", elbise.pk) in found
     assert not any(label == "Ayakkabı" for _, label, _ in found)
 
-    legal = picked(boss, "gizlilik")
-    assert [t for t, _, _ in legal] == ["legal_page"]
-    assert legal[0][2] in LEGAL_PAGES
+    pages = picked(boss, "gizlilik")
+    assert [t for t, _, _ in pages] == ["static_page"]
+    assert pages[0][2] in REQUIRED_PAGES
 
 
 def test_a_picker_result_can_be_saved_as_a_menu_item_as_it_is(boss):
@@ -842,7 +832,6 @@ def test_the_kampanyalar_built_in_page_links_to_the_list(boss):
 
 
 def test_the_iletisim_built_in_page_links_to_the_contact_form(boss):
-    # The footer always keeps the legal index link; the contact page sits beside it.
     saved = boss.put(FOOTER, {"items": [LEGAL_INDEX, builtin("contact")]})
 
     assert saved.status_code == HTTPStatus.OK, saved.content

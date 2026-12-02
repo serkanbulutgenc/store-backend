@@ -10,8 +10,8 @@ from oscar.apps.partner.models import StockRecord
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import catalog
-from store_backend.services import legal_pages
 from store_backend.services import shop_settings
+from store_backend.services import static_pages
 from store_backend.shop.models import ConsentRecord
 from store_backend.shop.models import OrderFeeSnapshot
 from store_backend.shop.models import OrderLineSnapshot
@@ -64,9 +64,9 @@ def money(amount) -> str:
 
 def bump_legal_page(owner, page, *, to):
     """Publish new versions of `page` until its current version is `to`."""
-    while int(legal_pages.current_versions()[page]) < to:
-        n = int(legal_pages.current_versions()[page]) + 1
-        legal_pages.publish(owner, page, title="Başlık", body=f"Metin {n}")
+    while int(static_pages.current_versions()[page]) < to:
+        n = int(static_pages.current_versions()[page]) + 1
+        static_pages.publish_required(owner, page, title="Başlık", body=f"Metin {n}")
 
 
 def set_fees(owner, **changes):
@@ -354,8 +354,8 @@ def test_the_consent_record_keeps_versions_time_ip_and_agent(guest, owner):
     assert consent.contract_acknowledged is True
     assert consent.cod_fee_consent is True
     assert consent.marketing_consent_at is not None
-    assert consent.legal_versions["distance_sales_contract"] == "3"
-    assert consent.legal_versions["privacy_notice"] == "1"
+    assert consent.required_page_versions["distance_sales_contract"] == "3"
+    assert consent.required_page_versions["privacy_notice"] == "1"
     assert consent.ip_address == "203.0.113.7"
     assert consent.user_agent == "TestBrowser/1.0"
     assert consent.created_at is not None
@@ -546,26 +546,28 @@ def test_units_held_by_other_orders_are_not_available(guest, shop):
 # --- consent versions and order numbers ---------------------------------------
 
 
-def test_a_changed_legal_page_gives_409_so_the_shopper_reconfirms(guest, owner):
+def test_a_changed_required_page_gives_409_so_the_shopper_reconfirms(guest, owner):
     bump_legal_page(owner, "distance_sales_contract", to=2)
 
     response = guest.post(
         CHECKOUT,
-        payload(legal_versions={"distance_sales_contract": "1"}),
+        payload(required_page_versions={"distance_sales_contract": "1"}),
     )
 
     assert response.status_code == HTTPStatus.CONFLICT
-    assert response.json()["code"] == "legal_changed"
-    assert response.json()["fields"] == {"legal_versions": ["distance_sales_contract"]}
+    assert response.json()["code"] == "required_page_changed"
+    assert response.json()["fields"] == {
+        "required_page_versions": ["distance_sales_contract"],
+    }
     assert not Order.objects.exists()
 
 
-def test_matching_legal_versions_are_accepted(guest, owner):
+def test_matching_page_versions_are_accepted(guest, owner):
     bump_legal_page(owner, "distance_sales_contract", to=2)
 
     response = guest.post(
         CHECKOUT,
-        payload(legal_versions={"distance_sales_contract": "2"}),
+        payload(required_page_versions={"distance_sales_contract": "2"}),
     )
 
     assert response.status_code == HTTPStatus.CREATED

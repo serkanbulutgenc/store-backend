@@ -26,12 +26,12 @@ from store_backend.api.errors import BadRequestError
 from store_backend.api.errors import ConflictError
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import claiming
-from store_backend.services import legal_pages
 from store_backend.services import order_creation
 from store_backend.services import outbox
 from store_backend.services import pre_information
 from store_backend.services import quote as quoting
 from store_backend.services import shop_settings
+from store_backend.services import static_pages
 from store_backend.services import stock
 from store_backend.services import vouchers
 from store_backend.services.contact import MIN_NAME_PARTS
@@ -50,7 +50,6 @@ if TYPE_CHECKING:
     from oscar.apps.voucher.models import Voucher
 
     from store_backend.services.quote import Quote
-    from store_backend.shop.models import StoreSettings
     from store_backend.users.models import User
 
 STATUS_NEW = "new"
@@ -68,7 +67,8 @@ class CheckoutForm:
     contract_acknowledged: bool
     cod_fee_consent: bool = False
     marketing_consent: bool = False
-    legal_versions: dict[str, str] | None = None  # what the Shopper was shown
+    # What the Shopper was shown: {page key: version}.
+    required_page_versions: dict[str, str] | None = None
     voucher_code: str | None = None
 
 
@@ -123,21 +123,21 @@ def _validated(form: CheckoutForm) -> CheckoutForm:
         contract_acknowledged=form.contract_acknowledged,
         cod_fee_consent=form.cod_fee_consent,
         marketing_consent=form.marketing_consent,
-        legal_versions=form.legal_versions,
+        required_page_versions=form.required_page_versions,
         voucher_code=form.voucher_code,
     )
 
 
-def _check_legal_versions(form: CheckoutForm, store: StoreSettings) -> None:
+def _check_page_versions(form: CheckoutForm) -> None:
     """The consent record must describe what the Shopper saw, not what is current."""
-    seen = form.legal_versions or {}
-    current = legal_pages.current_versions()
+    seen = form.required_page_versions or {}
+    current = static_pages.current_versions()
     stale = [page for page, ver in seen.items() if current.get(page) != ver]
     if stale:
         raise ConflictError(
             "Yasal metinler güncellendi. Sayfayı yenileyip yeniden onaylayın.",
-            code="legal_changed",
-            fields={"legal_versions": stale},
+            code="required_page_changed",
+            fields={"required_page_versions": stale},
         )
 
 
@@ -221,7 +221,7 @@ def place(
         contract_acknowledged=form.contract_acknowledged,
         cod_fee_consent=form.cod_fee_consent,
         marketing_consent_at=placed_at if form.marketing_consent else None,
-        legal_versions=legal_pages.current_versions(),
+        required_page_versions=static_pages.current_versions(),
         ip_address=caller.ip_address,
         user_agent=caller.user_agent,
     )
@@ -284,7 +284,7 @@ def place_order(basket: BasketModel, raw_form: CheckoutForm, caller: Caller) -> 
         stock.records_for([line.product_id for line in lines], lock=True),
     )
     store = shop_settings.get()
-    _check_legal_versions(form, store)
+    _check_page_versions(form)
     voucher = _voucher(form, caller)
     try:
         quote = quoting.quote(

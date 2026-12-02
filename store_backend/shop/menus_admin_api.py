@@ -19,7 +19,7 @@ Target = Literal[
     "brand",
     "collection",
     "campaign_page",
-    "legal_page",
+    "static_page",
     "builtin",
     "url",
     "group",
@@ -36,7 +36,7 @@ class MenuItemIn(Schema):
     collection_id: int | None = None
     campaign_page_id: int | None = None
     include_subcategories: bool = False
-    legal_page: str | None = None
+    static_page: str | None = None
     builtin: str | None = None
     url: str | None = None
     label: str = ""
@@ -56,7 +56,7 @@ class MenuItemOut(Schema):
     collection_id: int | None
     campaign_page_id: int | None
     include_subcategories: bool
-    legal_page: str | None
+    static_page: str | None
     builtin: str | None
     url: str | None
     label: str
@@ -96,7 +96,8 @@ def get_menu(request, key: str):
 )
 def save_menu(request, key: str, data: MenuIn):
     """Replace the whole tree atomically. Live at once; written to the Audit log."""
-    return menu_admin.save(request.auth, key, data.model_dump()["items"])
+    items = data.model_dump()["items"]
+    return menu_admin.save(request.auth, key, items)
 
 
 class MenuTargetOut(Schema):
@@ -108,7 +109,7 @@ class MenuTargetOut(Schema):
         "brand",
         "collection",
         "campaign_page",
-        "legal_page",
+        "static_page",
     ]
     target_label: str
     category_id: int | None
@@ -116,7 +117,7 @@ class MenuTargetOut(Schema):
     brand_id: int | None
     collection_id: int | None
     campaign_page_id: int | None
-    legal_page: str | None
+    static_page: str | None
 
 
 @router.get(
@@ -126,6 +127,6 @@ class MenuTargetOut(Schema):
     response=list[MenuTargetOut],
 )
 def search_menu_targets(request, q: str = ""):
-    """Categories, Legal pages, Products, Brands, Collections and Campaign pages
+    """Categories, Static pages, Products, Brands, Collections and Campaign pages
     matching `q` by name."""
     return menu_admin.search_targets(q)

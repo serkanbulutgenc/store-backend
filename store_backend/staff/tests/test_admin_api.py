@@ -90,7 +90,8 @@ def test_owner_with_totp_gets_every_permission(owner, api_for):
     body = api_for(owner, enrol=True).get("/api/admin/me").json()
 
     assert body["mfa_enrolled"] is True
-    assert body["permissions"] == sorted(p.value for p in Perm)
+    expected = [p.value for p in Perm]
+    assert body["permissions"] == sorted(expected)
 
 
 def test_owner_with_totp_must_pass_the_second_factor_at_login(owner, log_in):

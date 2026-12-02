@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import unicodedata
+import uuid
 
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Lower
 
-# The fixed Legal pages. Their text lives in `LegalPageVersion` rows (an edit adds the
-# next version, never changes one); `services.legal_pages` knows each page's current
-# version, so checkout can record which versions a Shopper accepted.
-LEGAL_PAGES: tuple[str, ...] = (
+from store_backend.staff.models import ApprovalFields
+
+# The Required pages: the Static pages the shop must always have, by internal key.
+# Each text of theirs that went live is a `StaticPageVersion` row, never changed;
+# `services.static_pages` knows each page's current version, so checkout can record
+# which versions a Shopper accepted.
+REQUIRED_PAGES: tuple[str, ...] = (
     "distance_sales_contract",
     "pre_information_form",
     "returns_withdrawal",
@@ -21,8 +25,8 @@ LEGAL_PAGES: tuple[str, ...] = (
 
 
 # The original public address (slug) and title of each page. The Owner may change a slug
-# later (`LegalPageSlug` holds the live and the old ones); these are where each starts.
-LEGAL_PAGE_META: dict[str, tuple[str, str]] = {
+# later (`StaticPageSlug` holds the live and the old ones); these are where each starts.
+REQUIRED_PAGE_META: dict[str, tuple[str, str]] = {
     "distance_sales_contract": (
         "mesafeli-satis-sozlesmesi",
         "Mesafeli Satış Sözleşmesi",
@@ -38,7 +42,7 @@ LEGAL_PAGE_META: dict[str, tuple[str, str]] = {
 
 def default_legal_versions() -> dict[str, str]:
     """Kept for migration 0001, which refers to it by name."""
-    return dict.fromkeys(LEGAL_PAGES, "1")
+    return dict.fromkeys(REQUIRED_PAGES, "1")
 
 
 def _money(**kwargs) -> models.DecimalField:
@@ -110,10 +114,35 @@ USER_AGENT_MAX = 500
 
 
 class ImmutableError(Exception):
-    """A saved Legal page version is never changed or removed."""
+    """A saved Static page version is never changed, and is removed only with its
+    page."""
 
 
-class LegalPageVersionQuerySet(models.QuerySet):
+def new_page_key() -> str:
+    return uuid.uuid4().hex
+
+
+class StaticPage(ApprovalFields):
+    """A page of free text on the Storefront, known by its internal key. `title` and
+    `body` are what is being worked on; the text Shoppers saw each time it went live is
+    a `StaticPageVersion` row, and each address a `StaticPageSlug` row, with the same
+    key. Under the approval rule (`services.approval`)."""
+
+    # Required pages have fixed keys; other pages get a random one.
+    key = models.CharField(max_length=40, unique=True, default=new_page_key)
+    is_required = models.BooleanField(
+        default=False,
+        help_text="One of the pages the shop must always have (ADR 0013).",
+    )
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return self.key
+
+
+class StaticPageVersionQuerySet(models.QuerySet):
     def update(self, **kwargs):
         raise ImmutableError
 
@@ -123,16 +152,24 @@ class LegalPageVersionQuerySet(models.QuerySet):
     def bulk_update(self, objs, fields, batch_size=None):
         raise ImmutableError
 
+    def purge(self) -> None:
+        """Remove versions along with their page, the one time they may go (ADR 0013:
+        never for a Required page, which Consent records point at)."""
+        if self.filter(page__in=REQUIRED_PAGES).exists():
+            raise ImmutableError
+        super().delete()
 
-class LegalPageVersion(models.Model):
-    """One saved text of a Legal page. An edit inserts the next version.
+
+class StaticPageVersion(models.Model):
+    """One text of a Static page as it went live. A later one is the next version.
 
     A Consent record points at (page, version), so the text a Shopper accepted can
     always be shown again. Immutable here (not a database trigger: the guard is the
-    model and queryset, and no endpoint changes or deletes one).
+    model and queryset: nothing changes one, and only `purge`, for a page being
+    deleted, removes any).
     """
 
-    page = models.CharField(max_length=40, choices=[(p, p) for p in LEGAL_PAGES])
+    page = models.CharField(max_length=40)
     version = models.PositiveIntegerField()
     title = models.CharField(max_length=200)
     body = models.TextField()
@@ -146,13 +183,13 @@ class LegalPageVersion(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
-    objects = LegalPageVersionQuerySet.as_manager()
+    objects = StaticPageVersionQuerySet.as_manager()
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["page", "version"],
-                name="legal_page_version_unique",
+                name="static_page_version_unique",
             ),
         ]
         ordering = ["page", "-version"]
@@ -169,15 +206,18 @@ class LegalPageVersion(models.Model):
         raise ImmutableError
 
 
-class LegalPageSlug(models.Model):
-    """One public address of a Legal page. A page has exactly one current slug; the
-    ones it had before stay as rows that redirect to the current one, so a link in an
-    old email or contract keeps working. The page key, its versions and Consent records
-    never move."""
+class StaticPageSlug(models.Model):
+    """One address of a Static page. A page has exactly one current slug; earlier ones
+    that were public stay as rows that redirect to it, so a link in an old email or
+    contract keeps working, and ones that never were are dropped. The page key, its
+    versions and Consent records never move."""
 
-    page = models.CharField(max_length=40, choices=[(p, p) for p in LEGAL_PAGES])
+    page = models.CharField(max_length=40)
     slug = models.SlugField(max_length=100, unique=True)
     is_current = models.BooleanField(default=True)
+    # Was current while the page was published, so links to it exist: it stays as a
+    # redirect when the page moves on.
+    was_published = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["id"]
@@ -185,7 +225,7 @@ class LegalPageSlug(models.Model):
             models.UniqueConstraint(
                 fields=["page"],
                 condition=models.Q(is_current=True),
-                name="shop_legal_slug_one_current_per_page",
+                name="shop_static_slug_one_current_per_page",
             ),
         ]
 
@@ -213,8 +253,8 @@ class ConsentRecord(models.Model):
         blank=True,
         help_text="Set when the optional marketing box was ticked.",
     )
-    legal_versions = models.JSONField(
-        help_text="Version of every Legal page current at placement.",
+    required_page_versions = models.JSONField(
+        help_text="Version of every Required page current at placement.",
     )
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=USER_AGENT_MAX, blank=True)
@@ -852,7 +892,6 @@ MENU_BUILTIN_PAGES: dict[str, tuple[str, str]] = {
     "order_tracking": ("Sipariş takibi", "/siparis-takip"),
     "favorites": ("Favorilerim", "/hesap/favoriler"),
     "basket": ("Sepet", "/sepet"),
-    "legal_search": ("Yasal sayfalarda ara", "/yasal"),
     "campaigns": ("Kampanyalar", "/kampanyalar"),
     "contact": ("İletişim", "/iletisim"),
 }
@@ -878,7 +917,7 @@ class MenuItem(models.Model):
 
     class Target(models.TextChoices):
         CATEGORY = "category", "Kategori"
-        LEGAL_PAGE = "legal_page", "Yasal sayfa"
+        STATIC_PAGE = "static_page", "Sayfa"
         PRODUCT = "product", "Ürün"
         BRAND = "brand", "Marka"
         COLLECTION = "collection", "Koleksiyon"
@@ -933,7 +972,7 @@ class MenuItem(models.Model):
         on_delete=models.PROTECT,
         related_name="+",
     )
-    legal_page = models.CharField(max_length=40, blank=True)
+    static_page = models.CharField(max_length=40, blank=True)
     builtin = models.CharField(max_length=40, blank=True)
     url = models.CharField(max_length=500, blank=True)
     label = models.CharField(
