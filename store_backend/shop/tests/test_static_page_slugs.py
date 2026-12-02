@@ -1,4 +1,4 @@
-"""The Owner changes the URL slug of a Legal page (phase 4, section 5)."""
+"""The Owner changes the URL slug of a Static page (phase 4, section 5)."""
 
 from http import HTTPStatus
 
@@ -14,8 +14,8 @@ from store_backend.staff.models import AuditEntry
 
 pytestmark = pytest.mark.django_db
 
-PUBLIC = "/api/store/legal-pages"
-ADMIN = "/api/admin/legal-pages"
+PUBLIC = "/api/store/static-pages"
+ADMIN = "/api/admin/static-pages"
 RETURNS = "returns_withdrawal"
 RETURNS_SLUG = "iade-ve-cayma-kosullari"
 PRIVACY = "privacy_notice"
@@ -167,12 +167,6 @@ def test_the_public_list_uses_the_new_slug(client, owner):
     assert slugs[PRIVACY] == PRIVACY_SLUG
 
 
-def test_search_hits_carry_the_new_slug(client, owner):
-    static_pages.change_slug(owner, RETURNS, "iade")
-    hits = client.get(f"{PUBLIC}/search", {"q": "iade"}).json()
-    assert {h["slug"] for h in hits if h["page"] == RETURNS} <= {"iade"}
-
-
 def test_menu_items_follow_the_new_slug_without_an_edit(client, owner):
     from store_backend.services import menus  # noqa: PLC0415
 
@@ -200,8 +194,8 @@ def test_the_owner_changes_a_slug_over_the_api_and_sees_the_redirects(owner, api
     assert done.json()["redirects"] == [RETURNS_SLUG]
     rows = {row["page"]: row for row in boss.get(ADMIN).json()}
     assert rows[RETURNS]["slug"] == "iade"
-    assert rows[RETURNS]["redirects"] == [RETURNS_SLUG]
-    assert rows[PRIVACY]["redirects"] == []
+    assert boss.get(f"{ADMIN}/{RETURNS}").json()["redirects"] == [RETURNS_SLUG]
+    assert boss.get(f"{ADMIN}/{PRIVACY}").json()["redirects"] == []
 
 
 def test_the_versions_list_carries_the_redirects_the_editor_shows(owner, api_for):

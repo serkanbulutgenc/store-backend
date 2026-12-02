@@ -49,9 +49,6 @@ if TYPE_CHECKING:
 LABEL_MAX = 200
 URL_MAX = 500
 ITEMS_MAX = 300
-# The Legal page index is the page the Storefront's "Yasal sayfalarda ara" opens.
-LEGAL_INDEX_BUILTIN = "legal_search"
-LEGAL_INDEX_PATH = MENU_BUILTIN_PAGES[LEGAL_INDEX_BUILTIN][1]
 
 # An internal path: one leading slash, no whitespace or control characters.
 _INTERNAL = re.compile(r"/(?![/\\])[^\s\x00-\x1f\x7f\\]*")
@@ -280,31 +277,12 @@ def _check_target(node: dict, path: str, known: dict[str, set[int]]) -> None:
         and node["static_page"] not in known["static_page"]
     ):
         msg = "Sayfa bulunamadı."
-        # The old field name, which the API still answers with.
-        raise _reject(msg, f"{path}.legal_page", code="menu_unknown_target")
+        raise _reject(msg, f"{path}.static_page", code="menu_unknown_target")
     if kind == MenuItem.Target.BUILTIN and node["builtin"] not in MENU_BUILTIN_PAGES:
         msg = "Hazır sayfa bulunamadı."
         raise _reject(msg, f"{path}.builtin", code="menu_unknown_target")
     if kind == MenuItem.Target.URL:
         node["url"] = check_url(node["url"], f"{path}.url")
-
-
-def _has_legal_index(nodes: list[dict]) -> bool:
-    """A visible link to the Legal page index: not hidden itself, nor under a hidden
-    group, since the Storefront leaves those out."""
-    for node in nodes:
-        if node["is_hidden"]:
-            continue
-        pointing = (
-            node["target_type"] == MenuItem.Target.BUILTIN
-            and node["builtin"] == LEGAL_INDEX_BUILTIN
-        ) or (
-            node["target_type"] == MenuItem.Target.URL
-            and node["url"] == LEGAL_INDEX_PATH
-        )
-        if pointing or _has_legal_index(node["children"]):
-            return True
-    return False
 
 
 def _known_targets(nodes: list[dict]) -> dict[str, set[int]]:
@@ -350,9 +328,6 @@ def validate(key: str, nodes: list[dict]) -> None:
             raise _reject(msg, f"{path}.label", code="menu_label_too_long")
         node["label"] = node["label"].strip()
         _check_target(node, path, known)
-    if key == Menu.Key.FOOTER and not _has_legal_index(nodes):
-        msg = "Alt menüde yasal sayfalar dizinine bir bağlantı bulunmalı."
-        raise _reject(msg, "items", code="menu_footer_needs_legal_index")
 
 
 # --- saving -------------------------------------------------------------------------

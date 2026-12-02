@@ -291,31 +291,6 @@ def test_the_version_list_is_the_only_history_a_page_keeps(boss):
     assert not ApprovedVersion.objects.filter(content_type=pages).exists()
 
 
-def test_the_old_save_keeps_the_dashboard_draft_in_step(boss):
-    ok(
-        boss.post(
-            "/api/admin/legal-pages/returns_withdrawal/versions",
-            {"title": "İade", "body": "Eski yoldan"},
-        ),
-        HTTPStatus.CREATED,
-    )
-
-    page = ok(boss.get(f"{ADMIN}/returns_withdrawal"))
-
-    assert (page["title"], page["body"], page["version"]) == ("İade", "Eski yoldan", 2)
-
-
-def test_the_old_save_reaches_only_required_pages(boss):
-    page = create(boss)
-
-    response = boss.post(
-        f"/api/admin/legal-pages/{page['page']}/versions",
-        {"title": "X", "body": "Y"},
-    )
-
-    assert response.status_code == HTTPStatus.NOT_FOUND
-
-
 # --- addresses --------------------------------------------------------------------
 
 STOREFRONT_ROUTES = [
@@ -439,44 +414,6 @@ def test_only_addresses_that_were_live_redirect(boss):
     assert move(boss, page, "d")["redirects"] == ["a", "c"]
 
 
-def test_the_old_endpoint_still_refuses_an_empty_address(boss):
-    response = boss.put(
-        "/api/admin/legal-pages/returns_withdrawal/slug",
-        {"slug": " "},
-    )
-
-    refused_slug(response)
-
-
-@pytest.mark.parametrize("published", [False, True])
-def test_the_old_address_change_reaches_only_required_pages(boss, published):
-    page = create(boss)
-    if published:
-        publish(boss, page)
-
-    response = boss.put(
-        f"/api/admin/legal-pages/{page['page']}/slug",
-        {"slug": "olculer"},
-    )
-
-    assert response.status_code == HTTPStatus.NOT_FOUND, response.content
-    assert ok(boss.get(f"{ADMIN}/{page['page']}"))["slug"] == "beden-rehberi"
-
-
-def test_the_old_read_by_address_shows_any_published_page(boss):
-    page = create(boss)
-    publish(boss, page)
-
-    found = ok(Client().get(f"/api/store/legal-pages/{page['slug']}"))
-
-    assert found["page"] == page["page"]
-    listed = ok(Client().get("/api/store/legal-pages"))
-    assert page["page"] not in [r["page"] for r in listed]
-    assert page["page"] not in [
-        r["page"] for r in ok(boss.get("/api/admin/legal-pages"))
-    ]
-
-
 # --- menus ------------------------------------------------------------------------
 
 MENU = "/api/admin/menus/header"
@@ -532,7 +469,7 @@ def test_the_menu_picker_finds_any_page(boss):
 
     found = ok(boss.get("/api/admin/menu-targets?q=beden"))
 
-    assert [m["legal_page"] for m in found] == [page["page"]]
+    assert [m["static_page"] for m in found] == [page["page"]]
 
 
 # --- the sitemap ------------------------------------------------------------------

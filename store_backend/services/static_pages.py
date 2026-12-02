@@ -12,10 +12,6 @@ from collections import defaultdict
 from typing import TYPE_CHECKING
 from typing import Any
 
-from django.contrib.postgres.search import SearchHeadline
-from django.contrib.postgres.search import SearchQuery
-from django.contrib.postgres.search import SearchRank
-from django.contrib.postgres.search import SearchVector
 from django.db import IntegrityError
 from django.db import transaction
 from django.db.models import Max
@@ -40,19 +36,12 @@ if TYPE_CHECKING:
 
 TITLE_MAX = 200
 BODY_MAX = 200_000
-MIN_QUERY = 2
-SEARCH_LIMIT = 20
-SEARCH_CONFIG = "turkish"
-# Mark the matched words in an excerpt; plain characters, so no HTML is rendered.
-MATCH_START = "«"
-MATCH_STOP = "»"
 
 
 SLUG_MAX = 100
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # Pages live at `/<slug>`, so a page may not take an address the Storefront uses: add
-# every new top-level route here, after checking existing page URLs (ADR 0013). "search"
-# is here because `/legal-pages/search` would hide a page of that name.
+# every new top-level route here, after checking existing page URLs (ADR 0013).
 RESERVED_SLUGS = frozenset(
     {
         "admin",
@@ -194,7 +183,7 @@ def get(key: str) -> StaticPage:
 
 
 def required(key: str) -> StaticPage:
-    """A Required page: all the old "Legal page" endpoints change."""
+    """A Required page, or 404 for any other."""
     page = get(key)
     if not page.is_required:
         raise _missing()
@@ -647,7 +636,7 @@ def publish_required(
     body: str,
 ) -> StaticPageVersion:
     """Save the next version of a Required page; it is live at once. 422 when nothing
-    changed. The old endpoints' save."""
+    changed."""
     required(key)
     page = _locked(key)
     title = _clean_title(title)
@@ -668,45 +657,3 @@ def publish_required(
         after={"version": saved.version, "title": title},
     )
     return saved
-
-
-def search(text: str) -> list[dict]:
-    """Full-text search over the current version of every Required page, best match
-    first."""
-    text = text.strip()
-    if len(text) < MIN_QUERY:
-        return []
-    vector = SearchVector("title", weight="A", config=SEARCH_CONFIG) + SearchVector(
-        "body",
-        weight="B",
-        config=SEARCH_CONFIG,
-    )
-    query = SearchQuery(text, config=SEARCH_CONFIG, search_type="websearch")
-    rows = (
-        StaticPageVersion.objects.filter(pk__in=[v.pk for v in current_required()])
-        .annotate(
-            document=vector,
-            rank=SearchRank(vector, query),
-            excerpt=SearchHeadline(
-                "body",
-                query,
-                config=SEARCH_CONFIG,
-                start_sel=MATCH_START,
-                stop_sel=MATCH_STOP,
-                max_words=30,
-                min_words=12,
-            ),
-        )
-        .filter(document=query)
-        .order_by("-rank", "page")[:SEARCH_LIMIT]
-    )
-    return [
-        {
-            "page": row.page,
-            "slug": slug_of(row.page),
-            "title": row.title,
-            "version": row.version,
-            "excerpt": " ".join(row.excerpt.split()),
-        }
-        for row in rows
-    ]

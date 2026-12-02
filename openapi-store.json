@@ -1083,22 +1083,6 @@
             "title": "Full Name",
             "type": "string"
           },
-          "legal_versions": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "description": "The old name of `required_page_versions`, ignored when that is sent. A page that has changed since gives 409 `legal_changed`.",
-            "title": "Legal Versions"
-          },
           "marketing_consent": {
             "default": false,
             "title": "Marketing Consent",
@@ -1576,106 +1560,6 @@
           }
         },
         "title": "Input",
-        "type": "object"
-      },
-      "LegalPageOut": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "page",
-          "slug",
-          "title",
-          "version",
-          "body",
-          "created_at"
-        ],
-        "title": "LegalPageOut",
-        "type": "object"
-      },
-      "LegalPageRow": {
-        "properties": {
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "page",
-          "slug",
-          "title",
-          "version"
-        ],
-        "title": "LegalPageRow",
-        "type": "object"
-      },
-      "LegalSearchHit": {
-        "properties": {
-          "excerpt": {
-            "title": "Excerpt",
-            "type": "string"
-          },
-          "page": {
-            "title": "Page",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "page",
-          "slug",
-          "title",
-          "version",
-          "excerpt"
-        ],
-        "title": "LegalSearchHit",
         "type": "object"
       },
       "LinkedCampaignOut": {
@@ -2828,15 +2712,6 @@
             "title": "Cod Fee",
             "type": "string"
           },
-          "legal_versions": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "deprecated": true,
-            "description": "The old name of `required_page_versions`.",
-            "title": "Legal Versions",
-            "type": "object"
-          },
           "required_page_versions": {
             "additionalProperties": {
               "type": "string"
@@ -2865,7 +2740,6 @@
           "cod_fee",
           "seller",
           "required_page_versions",
-          "legal_versions",
           "stock_alerts_enabled"
         ],
         "title": "PublicSettingsOut",
@@ -3325,17 +3199,6 @@
           "is_default"
         ],
         "title": "SavedAddressOut",
-        "type": "object"
-      },
-      "SearchParams": {
-        "properties": {
-          "q": {
-            "default": "",
-            "title": "Q",
-            "type": "string"
-          }
-        },
-        "title": "SearchParams",
         "type": "object"
       },
       "SellerOut": {
@@ -5172,149 +5035,6 @@
         "summary": "Get Homepage",
         "tags": [
           "catalog"
-        ]
-      }
-    },
-    "/api/store/legal-pages": {
-      "get": {
-        "deprecated": true,
-        "description": "The current version of every Legal page.",
-        "operationId": "legal_list_public",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LegalPageRow"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "List Pages",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/store/legal-pages/search": {
-      "get": {
-        "deprecated": true,
-        "description": "Full-text search over the current Legal pages; matches are marked \u00ab \u00bb.",
-        "operationId": "legal_search",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Q",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LegalSearchHit"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Search Pages",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/store/legal-pages/{slug}": {
-      "get": {
-        "deprecated": true,
-        "operationId": "legal_get_public",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "slug",
-            "required": true,
-            "schema": {
-              "title": "Slug",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LegalPageOut"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Get Page",
-        "tags": [
-          "legal"
-        ]
-      }
-    },
-    "/api/store/legal-pages/{slug}/versions/{version}": {
-      "get": {
-        "deprecated": true,
-        "description": "An older text, so a Consent record can show what a Shopper accepted.",
-        "operationId": "legal_get_public_version",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "slug",
-            "required": true,
-            "schema": {
-              "title": "Slug",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "version",
-            "required": true,
-            "schema": {
-              "title": "Version",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LegalPageOut"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "Get Page Version",
-        "tags": [
-          "legal"
         ]
       }
     },

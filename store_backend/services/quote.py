@@ -37,7 +37,7 @@ class Quote:
     """What the basket costs: priced lines, fees and totals, all from one place.
 
     Carries the Store settings it was priced with, so placing the Order records the
-    same legal versions and fees the Shopper was quoted.
+    same Required page versions and fees the Shopper was quoted.
     """
 
     lines: list[BasketLine]

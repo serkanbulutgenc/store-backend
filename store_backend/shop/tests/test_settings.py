@@ -34,7 +34,7 @@ def test_owner_reads_defaults(owner, api_for):
 
     assert body["shipping_fee"] == "0.00"
     assert body["low_stock_default"] == 2
-    assert set(body["legal_versions"]) == set(REQUIRED_PAGES)
+    assert set(body["required_page_versions"]) == set(REQUIRED_PAGES)
 
 
 def test_changing_a_setting_writes_an_audit_entry(owner, api_for):
@@ -113,7 +113,7 @@ def test_a_setting_cannot_be_blanked_with_null(owner, api_for):
     assert "cod_fee" in response.json()["fields"]
 
 
-def test_legal_versions_follow_the_published_pages_and_cannot_be_patched(
+def test_page_versions_follow_the_published_pages_and_cannot_be_patched(
     owner,
     api_for,
 ):
@@ -125,11 +125,11 @@ def test_legal_versions_follow_the_published_pages_and_cannot_be_patched(
         body="Yeni metin",
     )
 
-    api.patch(ADMIN, {"legal_versions": {"privacy_notice": "9"}})
+    api.patch(ADMIN, {"required_page_versions": {"privacy_notice": "9"}})
     body = api.get(ADMIN).json()
 
-    assert body["legal_versions"]["privacy_notice"] == "2"
-    assert body["legal_versions"]["distance_sales_contract"] == "1"
+    assert body["required_page_versions"]["privacy_notice"] == "2"
+    assert body["required_page_versions"]["distance_sales_contract"] == "1"
 
 
 def test_public_read_exposes_only_the_safe_subset(owner, api_for, client):
@@ -155,7 +155,7 @@ def test_public_read_exposes_only_the_safe_subset(owner, api_for, client):
     body = response.json()
     assert body["shipping_fee"] == "59.90"
     assert body["seller"]["name"] == "Aura Tekstil"
-    assert body["legal_versions"]["privacy_notice"] == "1"
+    assert body["required_page_versions"]["privacy_notice"] == "1"
     text = response.content.decode()
     assert "TR33" not in text
     assert "a@b.co" not in text

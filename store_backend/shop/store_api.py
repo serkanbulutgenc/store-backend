@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from ninja import Field
 from ninja import Router
 from ninja import Schema
 
@@ -29,10 +28,6 @@ class PublicSettingsOut(Schema):
     cod_fee: Money
     seller: SellerOut
     required_page_versions: dict[str, str]
-    legal_versions: dict[str, str] = Field(
-        description="The old name of `required_page_versions`.",
-        deprecated=True,
-    )
     stock_alerts_enabled: bool
 
 
@@ -62,6 +57,5 @@ def get_public_settings(request):
             "complaint_contact": s.complaint_contact,
         },
         "required_page_versions": versions,
-        "legal_versions": versions,
         "stock_alerts_enabled": s.stock_alerts_enabled,
     }

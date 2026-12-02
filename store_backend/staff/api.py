@@ -86,13 +86,6 @@ class InviteIn(Schema):
     name: str = ""
 
 
-def _with_old_names(permissions: list[str]) -> list[str]:
-    """Add a renamed permission's old name, for a Dashboard that still checks it."""
-    if Perm.MANAGE_STATIC_PAGES in permissions:
-        return sorted([*permissions, "manage_legal_pages"])
-    return permissions
-
-
 @router.get(
     "/me",
     auth=requires(allow_unenrolled_owner=True),
@@ -109,7 +102,7 @@ def get_me(request):
         "email": user.email,
         "name": user.name,
         "role": accounts.role(user),
-        "permissions": _with_old_names(accounts.usable_permissions(user)),
+        "permissions": accounts.usable_permissions(user),
         "mfa_required": accounts.mfa_required(user),
         "mfa_enrolled": accounts.mfa_enrolled(user),
     }
