@@ -1,5 +1,4 @@
-"""Legal page was renamed to Static page. The new API names are served beside the old
-ones until the Storefront and Dashboard have moved over (ADR 0013)."""
+"""The Static page API names, and that the old Legal page ones are gone (ADR 0013)."""
 
 from http import HTTPStatus
 
@@ -36,13 +35,14 @@ def guest(shop):
     return visitor
 
 
-def publish(boss, base="legal-pages", body="Yeni metin"):
-    response = boss.post(
-        f"{ADMIN}/{base}/{RETURNS}/versions",
-        {"title": "Yeni başlık", "body": body},
+def publish(boss, body="Yeni metin"):
+    """The Owner's save of a live page goes live at once, as the next version."""
+    return ok(
+        boss.patch(
+            f"{ADMIN}/static-pages/{RETURNS}",
+            {"title": "Yeni başlık", "body": body},
+        ),
     )
-    assert response.status_code == HTTPStatus.CREATED, response.content
-    return response.json()
 
 
 def ok(response):
@@ -50,39 +50,21 @@ def ok(response):
     return response.json()
 
 
-# --- the new endpoints beside the old ones ----------------------------------------
+# --- the endpoints --------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "path",
-    ["", f"/{RETURNS_SLUG}", f"/{RETURNS_SLUG}/versions/1"],
-)
-def test_the_store_reads_a_static_page_as_it_read_a_legal_page(path):
-    new = ok(Client().get(f"{STORE}/static-pages{path}"))
-
-    assert new == ok(Client().get(f"{STORE}/legal-pages{path}"))
+@pytest.mark.parametrize("base", [STORE, ADMIN])
+def test_the_old_legal_page_endpoints_are_gone(boss, base):
+    assert boss.get(f"{base}/legal-pages").status_code == HTTPStatus.NOT_FOUND
+    assert boss.get(f"{base}/legal-pages/search").status_code == HTTPStatus.NOT_FOUND
 
 
-@pytest.mark.parametrize(
-    "path",
-    [f"/{RETURNS}/versions", f"/{RETURNS}/versions/1"],
-)
-def test_the_dashboard_reads_versions_under_either_name(boss, path):
-    new = ok(boss.get(f"{ADMIN}/static-pages{path}"))
+def test_a_save_goes_live_on_the_storefront(boss):
+    publish(boss)
 
-    assert new == ok(boss.get(f"{ADMIN}/legal-pages{path}"))
+    shown = ok(Client().get(f"{STORE}/static-pages/{RETURNS_SLUG}"))
 
-
-@pytest.mark.parametrize("base", ["static-pages", "legal-pages"])
-def test_a_save_under_either_name_goes_live_under_both(boss, base):
-    if base == "legal-pages":
-        publish(boss)
-    else:
-        ok(boss.patch(f"{ADMIN}/static-pages/{RETURNS}", {"body": "Yeni metin"}))
-
-    for name in ("static-pages", "legal-pages"):
-        shown = ok(Client().get(f"{STORE}/{name}/{RETURNS_SLUG}"))
-        assert (shown["body"], shown["version"]) == ("Yeni metin", 2)
+    assert (shown["body"], shown["version"]) == ("Yeni metin", 2)
 
 
 def test_the_address_changes_under_the_new_name(boss):
@@ -104,14 +86,11 @@ def test_staff_read_the_new_dashboard_endpoints_but_only_the_owner_publishes(
     assert published.status_code == HTTPStatus.FORBIDDEN
 
 
-def test_an_old_save_and_address_change_are_audited_under_the_new_names(boss):
-    publish(boss)
+def test_an_address_change_is_audited_under_the_new_name(boss):
     boss.put(f"{ADMIN}/static-pages/{RETURNS}/slug", {"slug": "iade"})
 
-    published = ok(boss.get(f"{ADMIN}/audit-log?action=static_page_published"))
     moved = ok(boss.get(f"{ADMIN}/audit-log?action=static_page_slug_changed"))
 
-    assert published["items"][0]["target_type"] == "shop.staticpageversion"
     assert moved["items"][0]["target_type"] == "static_page"
 
 
@@ -132,71 +111,57 @@ def test_an_old_audit_entry_still_shows(boss, owner, action):
 # --- permissions ------------------------------------------------------------------
 
 
-def test_the_owner_is_told_both_permission_names(boss):
+def test_the_owner_is_told_the_permission_by_its_one_name(boss):
     permissions = ok(boss.get(f"{ADMIN}/me"))["permissions"]
 
     assert "manage_static_pages" in permissions
-    assert "manage_legal_pages" in permissions
+    assert "manage_legal_pages" not in permissions
 
 
-def test_staff_are_told_neither_permission_name(staff_user, api_for):
+def test_staff_may_edit_pages_but_are_not_told_they_manage_them(staff_user, api_for):
     permissions = ok(api_for(staff_user).get(f"{ADMIN}/me"))["permissions"]
 
-    assert not {"manage_static_pages", "manage_legal_pages"} & set(permissions)
+    assert "edit_static_pages" in permissions
+    assert "manage_static_pages" not in permissions
 
 
 # --- settings and checkout --------------------------------------------------------
 
 
-def test_the_public_settings_give_the_page_versions_under_both_names(boss):
+def test_the_public_settings_give_the_page_versions_under_the_new_name_only(boss):
     publish(boss)
 
     body = ok(Client().get(f"{STORE}/settings"))
 
     assert body["required_page_versions"][RETURNS] == "2"
-    assert body["required_page_versions"] == body["legal_versions"]
+    assert "legal_versions" not in body
 
 
-def test_the_dashboard_settings_give_the_page_versions_under_both_names(boss):
+def test_the_dashboard_settings_give_the_page_versions_under_the_new_name_only(boss):
     body = ok(boss.get(f"{ADMIN}/settings"))
 
     assert body["required_page_versions"][RETURNS] == "1"
-    assert body["required_page_versions"] == body["legal_versions"]
+    assert "legal_versions" not in body
 
 
-@pytest.mark.parametrize(
-    ("sent", "code"),
-    [
-        ("required_page_versions", "required_page_changed"),
-        ("legal_versions", "legal_changed"),
-    ],
-)
-def test_a_changed_page_is_refused_in_the_names_the_caller_used(
-    guest,
-    boss,
-    sent,
-    code,
-):
-    publish(boss)
-
-    response = guest.post(CHECKOUT, payload(**{sent: {RETURNS: "1"}}))
-
-    assert response.status_code == HTTPStatus.CONFLICT
-    assert response.json()["code"] == code
-    assert response.json()["fields"] == {sent: [RETURNS]}
-    assert not Order.objects.exists()
-
-
-def test_the_new_name_wins_when_a_checkout_sends_both(guest, boss):
+def test_a_changed_page_is_refused_so_the_shopper_reconfirms(guest, boss):
     publish(boss)
 
     response = guest.post(
         CHECKOUT,
-        payload(
-            required_page_versions={RETURNS: "2"},
-            legal_versions={RETURNS: "1"},
-        ),
+        payload(required_page_versions={RETURNS: "1"}),
     )
+
+    assert response.status_code == HTTPStatus.CONFLICT
+    assert response.json()["code"] == "required_page_changed"
+    assert response.json()["fields"] == {"required_page_versions": [RETURNS]}
+    assert not Order.objects.exists()
+
+
+def test_the_old_checkout_name_is_ignored(guest, boss):
+    publish(boss)
+
+    response = guest.post(CHECKOUT, payload(legal_versions={RETURNS: "1"}))
 
     assert response.status_code == HTTPStatus.CREATED, response.content
 
@@ -215,25 +180,19 @@ def test_matching_versions_under_the_new_name_are_recorded(guest, boss):
 
 # --- menus ------------------------------------------------------------------------
 
-LEGAL_INDEX = {"target_type": "builtin", "builtin": "legal_search"}
+HOME = {"target_type": "builtin", "builtin": "home"}
 
 
-@pytest.mark.parametrize("target_type", ["static_page", "legal_page"])
-@pytest.mark.parametrize("field", ["static_page", "legal_page"])
-def test_a_menu_takes_either_target_name_and_answers_with_the_old_one(
-    boss,
-    target_type,
-    field,
-):
-    item = {"target_type": target_type, field: RETURNS}
+def test_a_menu_names_a_page_target_static_page(boss):
+    item = {"target_type": "static_page", "static_page": RETURNS}
 
-    saved = ok(boss.put(f"{ADMIN}/menus/footer", {"items": [LEGAL_INDEX, item]}))
+    saved = ok(boss.put(f"{ADMIN}/menus/footer", {"items": [HOME, item]}))
 
     for body in (saved, ok(boss.get(f"{ADMIN}/menus/footer"))):
         page = body["items"][1]
-        assert page["target_type"] == "legal_page"
-        assert page["legal_page"] == RETURNS
-        assert page["static_page"] is None
+        assert page["target_type"] == "static_page"
+        assert page["static_page"] == RETURNS
+        assert "legal_page" not in page
         assert page["link"] == f"/{RETURNS_SLUG}"
     assert MenuItem.objects.filter(
         target_type="static_page",
@@ -241,20 +200,30 @@ def test_a_menu_takes_either_target_name_and_answers_with_the_old_one(
     ).exists()
 
 
-@pytest.mark.parametrize("target_type", ["static_page", "legal_page"])
-def test_an_unknown_page_in_a_menu_is_refused_in_the_old_names(boss, target_type):
-    item = {"target_type": target_type, "static_page": "nope"}
+def test_the_old_target_name_is_refused(boss):
+    item = {"target_type": "legal_page", "legal_page": RETURNS}
+
+    before = MenuItem.objects.count()
+
+    response = boss.put(f"{ADMIN}/menus/footer", {"items": [HOME, item]})
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert MenuItem.objects.count() == before
+
+
+def test_an_unknown_page_in_a_menu_is_refused(boss):
+    item = {"target_type": "static_page", "static_page": "nope"}
 
     response = boss.put(f"{ADMIN}/menus/header", {"items": [item]})
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert response.json()["code"] == "menu_unknown_target"
-    assert "items[0].legal_page" in response.json()["fields"]
+    assert "items[0].static_page" in response.json()["fields"]
 
 
-def test_the_menu_picker_answers_with_the_old_target_name(boss):
+def test_the_menu_picker_answers_with_the_new_target_name(boss):
     found = ok(boss.get(f"{ADMIN}/menu-targets?q=gizlilik"))
 
-    assert [(t["target_type"], t["legal_page"], t["static_page"]) for t in found] == [
-        ("legal_page", "privacy_notice", None),
+    assert [(t["target_type"], t["static_page"]) for t in found] == [
+        ("static_page", "privacy_notice"),
     ]

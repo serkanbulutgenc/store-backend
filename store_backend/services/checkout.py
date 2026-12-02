@@ -69,8 +69,6 @@ class CheckoutForm:
     marketing_consent: bool = False
     # What the Shopper was shown: {page key: version}.
     required_page_versions: dict[str, str] | None = None
-    # Whether the caller used the old "legal" names, so a refusal answers in them.
-    legal_names: bool = False
     voucher_code: str | None = None
 
 
@@ -126,7 +124,6 @@ def _validated(form: CheckoutForm) -> CheckoutForm:
         cod_fee_consent=form.cod_fee_consent,
         marketing_consent=form.marketing_consent,
         required_page_versions=form.required_page_versions,
-        legal_names=form.legal_names,
         voucher_code=form.voucher_code,
     )
 
@@ -139,12 +136,8 @@ def _check_page_versions(form: CheckoutForm) -> None:
     if stale:
         raise ConflictError(
             "Yasal metinler güncellendi. Sayfayı yenileyip yeniden onaylayın.",
-            code="legal_changed" if form.legal_names else "required_page_changed",
-            fields={
-                "legal_versions" if form.legal_names else "required_page_versions": (
-                    stale
-                ),
-            },
+            code="required_page_changed",
+            fields={"required_page_versions": stale},
         )
 
 

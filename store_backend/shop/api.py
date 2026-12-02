@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ninja import Field
 from ninja import Router
 from ninja import Schema
 from ninja.pagination import paginate
@@ -50,10 +49,6 @@ class SettingsOut(Schema):
     return_carrier: str
     complaint_contact: str
     required_page_versions: dict[str, str]
-    legal_versions: dict[str, str] = Field(
-        description="The old name of `required_page_versions`.",
-        deprecated=True,
-    )
 
     @staticmethod
     def resolve_bank_accounts(obj) -> list:
@@ -61,10 +56,6 @@ class SettingsOut(Schema):
 
     @staticmethod
     def resolve_required_page_versions(obj) -> dict[str, str]:
-        return static_pages.current_versions()
-
-    @staticmethod
-    def resolve_legal_versions(obj) -> dict[str, str]:
         return static_pages.current_versions()
 
     @staticmethod

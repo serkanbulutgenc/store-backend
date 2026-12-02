@@ -546,26 +546,28 @@ def test_units_held_by_other_orders_are_not_available(guest, shop):
 # --- consent versions and order numbers ---------------------------------------
 
 
-def test_a_changed_legal_page_gives_409_so_the_shopper_reconfirms(guest, owner):
+def test_a_changed_required_page_gives_409_so_the_shopper_reconfirms(guest, owner):
     bump_legal_page(owner, "distance_sales_contract", to=2)
 
     response = guest.post(
         CHECKOUT,
-        payload(legal_versions={"distance_sales_contract": "1"}),
+        payload(required_page_versions={"distance_sales_contract": "1"}),
     )
 
     assert response.status_code == HTTPStatus.CONFLICT
-    assert response.json()["code"] == "legal_changed"
-    assert response.json()["fields"] == {"legal_versions": ["distance_sales_contract"]}
+    assert response.json()["code"] == "required_page_changed"
+    assert response.json()["fields"] == {
+        "required_page_versions": ["distance_sales_contract"],
+    }
     assert not Order.objects.exists()
 
 
-def test_matching_legal_versions_are_accepted(guest, owner):
+def test_matching_page_versions_are_accepted(guest, owner):
     bump_legal_page(owner, "distance_sales_contract", to=2)
 
     response = guest.post(
         CHECKOUT,
-        payload(legal_versions={"distance_sales_contract": "2"}),
+        payload(required_page_versions={"distance_sales_contract": "2"}),
     )
 
     assert response.status_code == HTTPStatus.CREATED

@@ -12,8 +12,8 @@ from store_backend.staff.models import AuditEntry
 
 pytestmark = pytest.mark.django_db
 
-PUBLIC = "/api/store/legal-pages"
-ADMIN = "/api/admin/legal-pages"
+PUBLIC = "/api/store/static-pages"
+ADMIN = "/api/admin/static-pages"
 RETURNS = "returns_withdrawal"
 RETURNS_SLUG = "iade-ve-cayma-kosullari"
 
@@ -137,68 +137,34 @@ def test_an_unknown_slug_or_version_is_404(client):
     )
 
 
-# --- search -----------------------------------------------------------------------
-
-
-def test_search_finds_a_word_in_the_body(client):
-    hits = client.get(f"{PUBLIC}/search", {"q": "cayma"}).json()
-
-    assert [h["page"] for h in hits] == [RETURNS]
-    assert hits[0]["slug"] == RETURNS_SLUG
-    assert "«" in hits[0]["excerpt"]
-
-
-def test_search_looks_only_at_the_current_version(client, owner):
-    publish(owner, title="İade", body="Yeni metin başka bir şey anlatır.")
-
-    assert client.get(f"{PUBLIC}/search", {"q": "cayma"}).json() == []
-    hits = client.get(f"{PUBLIC}/search", {"q": "anlatır"}).json()
-    assert [h["page"] for h in hits] == [RETURNS]
-
-
-def test_a_short_or_empty_search_returns_nothing(client):
-    assert client.get(f"{PUBLIC}/search", {"q": "a"}).json() == []
-    assert client.get(f"{PUBLIC}/search").json() == []
-
-
 # --- the Dashboard API ------------------------------------------------------------
 
 
-def test_the_owner_publishes_through_the_api(owner, api_for):
+def test_the_owner_saves_a_live_page_through_the_api_as_its_next_version(
+    owner,
+    api_for,
+):
     api = api_for(owner, enrol=True)
 
-    response = api.post(
-        f"{ADMIN}/{RETURNS}/versions",
+    response = api.patch(
+        f"{ADMIN}/{RETURNS}",
         {"title": "İade koşulları", "body": "Metin"},
     )
 
-    assert response.status_code == HTTPStatus.CREATED
+    assert response.status_code == HTTPStatus.OK
     assert response.json()["version"] == 2
-    assert response.json()["created_by"] == owner.email
-    listing = api.get(ADMIN).json()
-    assert next(r for r in listing if r["page"] == RETURNS)["version"] == 2
     versions = api.get(f"{ADMIN}/{RETURNS}/versions").json()
     assert [v["version"] for v in versions] == [2, 1]
+    assert versions[0]["created_by"] == owner.email
     assert api.get(f"{ADMIN}/{RETURNS}/versions/2").json()["body"] == "Metin"
 
 
-def test_publishing_an_unchanged_text_over_the_api_is_422(owner, api_for):
+def test_saving_an_unchanged_text_over_the_api_is_422(owner, api_for):
     current = static_pages.current(RETURNS)
 
-    response = api_for(owner, enrol=True).post(
-        f"{ADMIN}/{RETURNS}/versions",
+    response = api_for(owner, enrol=True).patch(
+        f"{ADMIN}/{RETURNS}",
         {"title": current.title, "body": current.body},
     )
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-
-
-def test_staff_cannot_read_or_publish(staff_user, api_for):
-    api = api_for(staff_user)
-
-    assert api.get(ADMIN).status_code == HTTPStatus.FORBIDDEN
-    assert (
-        api.post(f"{ADMIN}/{RETURNS}/versions", {"title": "t", "body": "b"}).status_code
-        == HTTPStatus.FORBIDDEN
-    )
-    assert static_pages.current_versions()[RETURNS] == "1"

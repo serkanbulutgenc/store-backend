@@ -892,7 +892,6 @@ MENU_BUILTIN_PAGES: dict[str, tuple[str, str]] = {
     "order_tracking": ("Sipariş takibi", "/siparis-takip"),
     "favorites": ("Favorilerim", "/hesap/favoriler"),
     "basket": ("Sepet", "/sepet"),
-    "legal_search": ("Yasal sayfalarda ara", "/yasal"),
     "campaigns": ("Kampanyalar", "/kampanyalar"),
     "contact": ("İletişim", "/iletisim"),
 }

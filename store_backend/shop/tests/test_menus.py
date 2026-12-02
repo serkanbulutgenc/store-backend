@@ -58,6 +58,13 @@ def reseed():
     MenuItem.objects.all().delete()
     seed = import_module("store_backend.shop.migrations.0014_menus").seed
     seed(_SeedApps(), None)
+    # The seed predates the Legal page search; a later migration removed its item.
+    import_module(
+        "store_backend.shop.migrations.0032_remove_menu_search_items",
+    ).forwards(
+        apps,
+        None,
+    )
 
 
 def tree(nodes):
@@ -95,20 +102,19 @@ def product(title="Elbise", *, status=ProductStatus.PUBLISHED, brand=None):
 # --- the seed ----------------------------------------------------------------------
 
 
-def test_the_footer_starts_with_every_legal_page_search_and_order_tracking():
+def test_the_footer_starts_with_every_required_page_and_order_tracking():
     expected = [
         {"label": v.title, "url": f"/{static_pages.slug_of(v.page)}"}
         for v in static_pages.current_required()
     ]
     expected += [
-        {"label": "Yasal sayfalarda ara", "url": "/yasal"},
         {"label": "Sipariş takibi", "url": "/siparis-takip"},
     ]
 
     footer = menus()["footer"]
 
     assert [{"label": i["label"], "url": i["url"]} for i in footer] == expected
-    assert len(expected) == len(REQUIRED_PAGES) + 2
+    assert len(expected) == len(REQUIRED_PAGES) + 1
 
 
 def test_the_header_starts_as_the_category_tree_down_to_three_levels():
