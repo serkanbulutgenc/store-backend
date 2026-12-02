@@ -6,13 +6,17 @@ import pytest
 from django.test import Client
 from oscar.apps.order.models import Order
 
+from store_backend.api.errors import UnprocessableError
 from store_backend.services import audit
+from store_backend.services import static_pages
 from store_backend.shop.models import ConsentRecord
 from store_backend.shop.models import MenuItem
+from store_backend.shop.models import StaticPage
 from store_backend.shop.tests.conftest import Guest
 from store_backend.shop.tests.test_checkout import CHECKOUT
 from store_backend.shop.tests.test_checkout import fill
 from store_backend.shop.tests.test_checkout import payload
+from store_backend.staff.models import ApprovalStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -227,3 +231,62 @@ def test_the_menu_picker_answers_with_the_new_target_name(boss):
     assert [(t["target_type"], t["static_page"]) for t in found] == [
         ("static_page", "privacy_notice"),
     ]
+
+
+# --- Content blocks (ADR 0014) --------------------------------------------------
+
+BLOCKS = [
+    ":::collapsible[Soru]\nYanıt.\n:::",
+    ':::callout{type="warning"}\nDikkat.\n:::',
+    "Metin\n\n::button[Git]{href=/}",
+    "> :::collapsible[Soru]\n> Yanıt.\n> :::",
+    "- :::callout{type=info}\n  Bilgi.\n  :::",
+    "1. ::::tabs\n   ::::",
+    "::::bilinmeyen\nMetin.\n::::",
+    "\ufeff:::collapsible[Soru]\nYanıt.\n:::",  # an invisible byte-order mark
+]
+
+
+@pytest.mark.parametrize("body", BLOCKS)
+def test_a_required_page_refuses_a_content_block(boss, body):
+    before = ok(boss.get(f"{ADMIN}/static-pages/{RETURNS}"))
+
+    response = boss.patch(f"{ADMIN}/static-pages/{RETURNS}", {"body": body})
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY, response.content
+    assert "body" in response.json()["fields"]
+    assert ok(boss.get(f"{ADMIN}/static-pages/{RETURNS}")) == before
+
+
+def test_publish_required_refuses_a_content_block(owner):
+    with pytest.raises(UnprocessableError) as refused:
+        static_pages.publish_required(
+            owner,
+            RETURNS,
+            title="Başlık",
+            body=BLOCKS[0],
+        )
+
+    assert "body" in refused.value.fields
+
+
+def test_publishing_a_required_page_refuses_a_block_it_already_holds(owner):
+    StaticPage.objects.filter(key=RETURNS).update(
+        status=ApprovalStatus.UNPUBLISHED,
+        body=BLOCKS[0],
+    )
+
+    with pytest.raises(UnprocessableError):
+        static_pages.publish_page(owner, RETURNS)
+
+
+def test_a_colon_in_running_text_is_not_a_block(boss):
+    body = "Saat 09:00. Not:abc\n\nE-posta:info@example.com ::: ve a::b\n: tek"
+
+    assert publish(boss, body)["body"] == body
+
+
+def test_other_pages_may_hold_content_blocks(boss):
+    made = boss.post(f"{ADMIN}/static-pages", {"title": "SSS", "body": BLOCKS[0]})
+
+    assert made.status_code == HTTPStatus.CREATED, made.content
