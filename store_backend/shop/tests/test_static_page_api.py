@@ -243,6 +243,7 @@ BLOCKS = [
     "- :::callout{type=info}\n  Bilgi.\n  :::",
     "1. ::::tabs\n   ::::",
     "::::bilinmeyen\nMetin.\n::::",
+    "\ufeff:::collapsible[Soru]\nYanıt.\n:::",  # an invisible byte-order mark
 ]
 
 

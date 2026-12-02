@@ -64,9 +64,11 @@ RESERVED_SLUGS = frozenset(
     },
 )
 # A line that opens a Content block (`::name` or `:::name`, ADR 0014), also inside a
-# quote or a list. A single colon, or colons later in a line, are ordinary text.
+# quote or a list. A single colon, or colons later in a line, are ordinary text. The
+# Storefront skips a byte-order mark (U+FEFF), so it is skipped here too. The
+# Dashboard warns by the same rule (store-frontend `static-pages/blocks.ts`).
 CONTENT_BLOCK_LINE = re.compile(
-    r"(?:\s|>|[-*+]\s|\d{1,9}[.)]\s)*:{2,}[^\W\d_]",
+    r"(?:\s|\ufeff|>|[-*+]\s|\d{1,9}[.)]\s)*:{2,}[^\W\d_]",
 )
 # The address of a page whose title has no letter or digit to make one from.
 FALLBACK_SLUG = "sayfa"
