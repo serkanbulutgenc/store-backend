@@ -21,6 +21,7 @@ from django.db import transaction
 from django.db.models import Max
 
 from store_backend.api.errors import ConflictError
+from store_backend.api.errors import ForbiddenError
 from store_backend.api.errors import NotFoundError
 from store_backend.api.errors import UnprocessableError
 from store_backend.services import approval
@@ -116,6 +117,13 @@ def _refuse_required(page: StaticPage) -> None:
         raise ConflictError(msg, code="static_page_required")
 
 
+def _owner_only_if_required(actor: User, page: StaticPage) -> None:
+    """Staff read a Required page but never change it: its text is contract text."""
+    if page.is_required and not approval.can_manage(actor, KIND):
+        msg = "Zorunlu sayfayı yalnızca sahip değiştirebilir."
+        raise ForbiddenError(msg, code="static_page_required")
+
+
 def _require_body(body: str) -> None:
     if not body:
         raise _invalid(field="body", message="Metin boş olamaz.")
@@ -160,8 +168,7 @@ KIND = approval.register(
         label="Sayfa",
         model=StaticPage,
         manage_perm=Perm.MANAGE_STATIC_PAGES,
-        # Only the Owner writes pages until Staff drafts arrive.
-        edit_perm=Perm.MANAGE_STATIC_PAGES,
+        edit_perm=Perm.EDIT_STATIC_PAGES,
         fields=("title", "body"),
         title=lambda page: page.title,
         clean=_clean,
@@ -230,6 +237,18 @@ def _summary(page: StaticPage, slug: str, version: int | None) -> dict[str, Any]
     }
 
 
+def _pending_change(page: StaticPage) -> dict[str, Any] | None:
+    change = approval.pending_change(KIND, page.pk)
+    if change is None:
+        return None
+    return {
+        "title": change.payload.get("title", page.title),
+        "body": change.payload.get("body", page.body),
+        "submitted_by": change.submitted_by.email if change.submitted_by else None,
+        "updated_at": change.updated_at,
+    }
+
+
 def view(key: str) -> dict[str, Any]:
     """One page as the Dashboard edits it."""
     page = get(key)
@@ -238,6 +257,8 @@ def view(key: str) -> dict[str, Any]:
         **_summary(page, slug_of(key), latest.version if latest else None),
         "body": page.body,
         "redirects": redirects(key),
+        "rejection_reason": page.rejection_reason,
+        "pending_change": _pending_change(page),
     }
 
 
@@ -286,10 +307,12 @@ def unpublish(actor: User, key: str) -> None:
 
 @transaction.atomic
 def save(actor: User, key: str, **changes: str) -> None:
-    """Change the title or text given. A published page's change is live at once, as
-    its next version; 422 when it changes nothing."""
+    """Change the title or text given. The Owner's change to a published page is live
+    at once, as its next version, and 422 when it changes nothing; Staff's is held as
+    the page's one Pending change."""
     page = _locked(key)
-    live = page.status == ApprovalStatus.PUBLISHED
+    _owner_only_if_required(actor, page)
+    live = page.status == ApprovalStatus.PUBLISHED and approval.can_manage(actor, KIND)
     before = (page.title, page.body)
     saved = approval.edit(actor, KIND, page.pk, **changes)
     if not live:
@@ -297,6 +320,23 @@ def save(actor: User, key: str, **changes: str) -> None:
     if (saved.title, saved.body) == before:
         raise _unchanged()
     approval.keep_version(KIND, saved, actor)
+
+
+@transaction.atomic
+def submit(actor: User, key: str) -> None:
+    """A draft goes to the Owner for approval; 422 when it has no text."""
+    page = _locked(key)
+    _owner_only_if_required(actor, page)
+    _require_body(page.body)
+    approval.submit(actor, KIND, page.pk)
+
+
+@transaction.atomic
+def withdraw(actor: User, key: str) -> None:
+    """Back to a draft; only the person who submitted it."""
+    page = _locked(key)
+    _owner_only_if_required(actor, page)
+    approval.withdraw(actor, KIND, page.pk)
 
 
 @transaction.atomic
@@ -394,9 +434,16 @@ def redirects_by_page() -> dict[str, list[str]]:
 def change_slug(actor: User, key: str, slug: str) -> str:
     """Give a page a new public address, or with an empty `slug` one made from its
     current title. An address that was public stays and redirects to the new one;
-    going back to it just makes it current again. Not part of a pending change."""
+    going back to it just makes it current again. Not part of a pending change, so the
+    Owner may do it while one waits. Staff may only until the page was first
+    published."""
     page = _locked(key)
     rows = list(StaticPageSlug.objects.select_for_update().filter(page=key))
+    if not approval.can_manage(actor, KIND) and (
+        page.is_required or any(row.was_published for row in rows)
+    ):
+        msg = "Yayınlanmış bir sayfanın adresini yalnızca sahip değiştirebilir."
+        raise ForbiddenError(msg, code="static_page_slug_owner_only")
     current = next(row for row in rows if row.is_current)
     typed = ""
     if slug.strip():
