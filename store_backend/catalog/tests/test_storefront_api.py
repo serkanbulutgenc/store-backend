@@ -485,13 +485,15 @@ def test_robots_txt_disallows_private_paths_and_links_the_sitemap(client):
     body = response.content.decode()
     assert response.status_code == HTTPStatus.OK
     assert response["content-type"].startswith("text/plain")
-    for path in ("/admin", "/sepet", "/odeme", "/hesabim", "/siparis-takip", "/api"):
+    for path in ("/admin", "/sepet", "/odeme", "/hesap", "/siparis-takip", "/api"):
         for address in (path, f"{path}/x", f"{path}?x=1"):
             assert robots_blocks(body, address), address
     assert "Sitemap: http://aura.example/sitemap.xml" in body
 
 
-@pytest.mark.parametrize("path", ["/odeme-yontemleri", "/sepet-2", "/api-bilgisi"])
+@pytest.mark.parametrize(
+    "path", ["/odeme-yontemleri", "/sepet-2", "/api-bilgisi", "/hesap-bilgisi"],
+)
 def test_robots_txt_allows_a_page_whose_address_only_starts_like_a_private_one(
     client,
     path,
