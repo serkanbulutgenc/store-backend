@@ -492,7 +492,8 @@ def test_robots_txt_disallows_private_paths_and_links_the_sitemap(client):
 
 
 @pytest.mark.parametrize(
-    "path", ["/odeme-yontemleri", "/sepet-2", "/api-bilgisi", "/hesap-bilgisi"],
+    "path",
+    ["/odeme-yontemleri", "/sepet-2", "/api-bilgisi", "/hesap-bilgisi"],
 )
 def test_robots_txt_allows_a_page_whose_address_only_starts_like_a_private_one(
     client,
