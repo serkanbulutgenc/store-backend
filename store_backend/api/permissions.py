@@ -1,8 +1,11 @@
 """Permission checks for the Dashboard API.
 
-Every admin endpoint declares exactly one named permission:
+Every admin endpoint declares one named permission:
 
     @router.post("/orders/{number}/pay", auth=requires(Perm.MARK_PAID), ...)
+
+An endpoint shared by several screens may name others that are enough too
+(`or_any_of`).
 
 The API-level default is `UndeclaredPermission`, which denies everything, so an
 endpoint that forgets to declare one fails closed.
@@ -32,7 +35,8 @@ class _TokenHeaderAuth(AuthBase):
 
 
 class RequiresPermission(_TokenHeaderAuth):
-    """A signed-in, active Staff member holding `permission`.
+    """A signed-in, active Staff member holding `permission` (or one of
+    `or_any_of`).
 
     Identified by `X-Session-Token` only (a Django session cookie is not enough).
     An Owner who has not enrolled TOTP is refused everywhere except where the
@@ -44,8 +48,10 @@ class RequiresPermission(_TokenHeaderAuth):
         permission: Perm | None,
         *,
         allow_unenrolled_owner: bool = False,
+        or_any_of: tuple[Perm, ...] = (),
     ) -> None:
         self.permission = permission
+        self.or_any_of = or_any_of
         self.allow_unenrolled_owner = allow_unenrolled_owner
         super().__init__()
 
@@ -65,8 +71,8 @@ class RequiresPermission(_TokenHeaderAuth):
         return user
 
     def allows(self, user) -> bool:
-        return self.permission is None or user.has_perm(
-            self.permission.permission_name,
+        return self.permission is None or any(
+            user.has_perm(p.permission_name) for p in (self.permission, *self.or_any_of)
         )
 
 
@@ -88,10 +94,12 @@ def requires(
     permission: Perm | None = None,
     *,
     allow_unenrolled_owner: bool = False,
+    or_any_of: tuple[Perm, ...] = (),
 ) -> RequiresPermission:
     return RequiresPermission(
         permission,
         allow_unenrolled_owner=allow_unenrolled_owner,
+        or_any_of=or_any_of,
     )
 
 

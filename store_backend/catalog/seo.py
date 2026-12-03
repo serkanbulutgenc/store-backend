@@ -18,7 +18,7 @@ DISALLOWED = (
     "/admin",
     "/sepet",
     "/odeme",
-    "/hesabim",
+    "/hesap",
     "/siparis-takip",
     "/api",
 )

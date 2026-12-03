@@ -63,6 +63,13 @@ RESERVED_SLUGS = frozenset(
         "yasal",
     },
 )
+# A line that opens a Content block (`::name` or `:::name`, ADR 0014), also inside a
+# quote or a list. A single colon, or colons later in a line, are ordinary text. The
+# Storefront skips a byte-order mark (U+FEFF), so it is skipped here too. The
+# Dashboard warns by the same rule (store-frontend `static-pages/blocks.ts`).
+CONTENT_BLOCK_LINE = re.compile(
+    r"(?:\s|\ufeff|>|[-*+]\s|\d{1,9}[.)]\s)*:{2,}[^\W\d_]",
+)
 # The address of a page whose title has no letter or digit to make one from.
 FALLBACK_SLUG = "sayfa"
 # How often an automatic address is tried when others are taking addresses too.
@@ -75,6 +82,8 @@ def _clean(changes: dict[str, Any], item: StaticPage | None) -> dict[str, Any]:
         cleaned["title"] = _clean_title(changes.get("title") or "")
     if "body" in changes:
         cleaned["body"] = _clean_body(changes["body"])
+        if item is not None and item.is_required:
+            _refuse_blocks(cleaned["body"])
     return cleaned
 
 
@@ -98,6 +107,16 @@ def _clean_body(body: str) -> str:
             message=f"En fazla {BODY_MAX} karakter girilebilir.",
         )
     return body
+
+
+def _refuse_blocks(body: str) -> None:
+    """A Required page has no Content blocks: a closed one could hide terms the
+    Shopper accepts."""
+    if any(CONTENT_BLOCK_LINE.match(line) for line in body.splitlines()):
+        raise _invalid(
+            field="body",
+            message="Zorunlu sayfada blok kullanılamaz; blok satırlarını kaldırın.",
+        )
 
 
 def _refuse_required(page: StaticPage) -> None:
@@ -145,6 +164,8 @@ def _went_live(page: StaticPage, actor: User) -> None:
     """The page's text is now what Shoppers see: it must not be empty, is kept as a
     version, and its address is one that redirects from now on."""
     _require_body(page.body)
+    if page.is_required:
+        _refuse_blocks(page.body)
     _keep_version(actor, page)
     StaticPageSlug.objects.filter(page=page.key, is_current=True).update(
         was_published=True,
@@ -642,6 +663,7 @@ def publish_required(
     title = _clean_title(title)
     body = _clean_body(body)
     _require_body(body)
+    _refuse_blocks(body)
     latest = _latest(key)
     if latest and _same_text(latest, title, body):
         raise _unchanged()

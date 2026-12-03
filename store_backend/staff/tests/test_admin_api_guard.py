@@ -145,6 +145,16 @@ CHECKED_IN_SERVICES = {
 }
 
 
+# Operations that other permissions open too (`or_any_of`). Widening one is a
+# deliberate act: add it here.
+ALTERNATIVE_PERMISSIONS = {
+    "catalog_upload_description_image": (
+        Perm.EDIT_STATIC_PAGES,
+        Perm.EDIT_CAMPAIGN_PAGES,
+    ),
+}
+
+
 def operations():
     """Yield `(path, operation)` for every operation the Dashboard API serves."""
     for _prefix, router in admin_api._routers:  # noqa: SLF001
@@ -193,6 +203,16 @@ def test_only_known_operations_skip_the_owner_totp_check():
         op.operation_id for _, op in operations() if declared(op).allow_unenrolled_owner
     }
     assert skipping == UNENROLLED_OWNER_MAY_CALL
+
+
+def test_only_known_operations_accept_alternative_permissions():
+    actual = {
+        op.operation_id: declared(op).or_any_of
+        for _, op in operations()
+        if declared(op).or_any_of
+    }
+    assert actual == ALTERNATIVE_PERMISSIONS
+    assert not OWNER_ONLY & {p for perms in actual.values() for p in perms}
 
 
 def test_owner_only_operations_are_exactly_the_expected_ones():
