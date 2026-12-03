@@ -1211,13 +1211,16 @@ class DescriptionImageOut(Schema):
 
 @router.post(
     "/description-images",
-    auth=requires(Perm.MANAGE_PRODUCT_PHOTOS),
+    auth=requires(
+        Perm.MANAGE_PRODUCT_PHOTOS,
+        or_any_of=(Perm.EDIT_STATIC_PAGES, Perm.EDIT_CAMPAIGN_PAGES),
+    ),
     operation_id="catalog_upload_description_image",
     response={201: DescriptionImageOut},
 )
 def upload_description_image(request, file: File[UploadedFile]):
-    """One image for a Product Description (JPEG, PNG or WebP). Returns its URL to
-    put in the Markdown; nothing is attached to a Product.
+    """One image for a Product Description, Static page or Campaign page (JPEG, PNG
+    or WebP). Returns its URL to put in the Markdown; nothing is attached to anything.
     """
     return 201, {"url": media.upload_description_image(file)}
 

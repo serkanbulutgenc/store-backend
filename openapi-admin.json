@@ -16505,7 +16505,7 @@
     },
     "/api/admin/description-images": {
       "post": {
-        "description": "One image for a Product Description (JPEG, PNG or WebP). Returns its URL to\nput in the Markdown; nothing is attached to a Product.",
+        "description": "One image for a Product Description, Static page or Campaign page (JPEG, PNG\nor WebP). Returns its URL to put in the Markdown; nothing is attached to anything.",
         "operationId": "catalog_upload_description_image",
         "parameters": [],
         "requestBody": {

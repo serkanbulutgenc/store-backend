@@ -197,7 +197,7 @@ def _stripped_and_scaled(data: bytes, max_width: int) -> bytes:
 
 
 def upload_description_image(file: UploadedFile) -> str:
-    """Store an image for a Product Description and return its public URL.
+    """Store an image for use inside Markdown text and return its public URL.
 
     Stateless: no row, no derivatives, no audit entry. The file is named by us.
     """

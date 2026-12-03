@@ -1,4 +1,6 @@
-"""Images placed inside a Product Description: stateless uploads, no Photo rows."""
+"""Images placed inside a Product Description or page text: stateless uploads, no
+Photo rows.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +8,7 @@ from http import HTTPStatus
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
@@ -15,6 +18,7 @@ from store_backend.catalog.tests.test_media import make_file
 from store_backend.catalog.tests.test_media import post_file
 from store_backend.conftest import make_verified_user
 from store_backend.services import media
+from store_backend.staff.permissions import Perm
 from store_backend.staff.tests.conftest import staff_member
 
 pytestmark = pytest.mark.django_db
@@ -88,7 +92,22 @@ def test_only_jpeg_png_and_webp_images_are_accepted(staff_api):
     assert "file" in response.json()["fields"]
 
 
-def test_a_user_without_photo_permission_cannot_upload(api_for):
+@pytest.mark.parametrize(
+    "perm",
+    [Perm.MANAGE_PRODUCT_PHOTOS, Perm.EDIT_STATIC_PAGES, Perm.EDIT_CAMPAIGN_PAGES],
+)
+def test_any_one_editing_permission_is_enough_to_upload(api_for, perm):
+    user = make_verified_user(is_staff=True)  # in no role group
+    user.user_permissions.add(
+        Permission.objects.get(content_type__app_label="staff", codename=perm.value),
+    )
+
+    response = post_file(api_for(user), URL, make_file())
+
+    assert response.status_code == HTTPStatus.CREATED, response.content
+
+
+def test_a_user_with_none_of_the_permissions_cannot_upload(api_for):
     api = api_for(make_verified_user(is_staff=True))  # in no role group
 
     response = post_file(api, URL, make_file())

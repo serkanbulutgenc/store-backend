@@ -290,3 +290,9 @@ def test_other_pages_may_hold_content_blocks(boss):
     made = boss.post(f"{ADMIN}/static-pages", {"title": "SSS", "body": BLOCKS[0]})
 
     assert made.status_code == HTTPStatus.CREATED, made.content
+
+
+def test_a_required_page_may_hold_an_image(boss):
+    body = "Metin\n\n![Depo](/media/description/depo.webp)"
+
+    assert publish(boss, body)["body"] == body
