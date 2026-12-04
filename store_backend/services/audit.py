@@ -62,6 +62,7 @@ class Action(StrEnum):
     COLOUR_DELETED = "colour_deleted"
     VARIANT_DELETED = "variant_deleted"
     PRODUCT_DELETED = "product_deleted"
+    PRODUCT_STATUS_CHANGE = "product_status_change"
     VOUCHER_CREATED = "voucher_created"
     VOUCHER_EDITED = "voucher_edited"
     VOUCHER_DEACTIVATED = "voucher_deactivated"
