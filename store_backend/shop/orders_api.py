@@ -182,6 +182,11 @@ class ReturnRow(Schema):
     reason: ReturnReason
     requested_at: datetime
     item_count: int
+    actions: list[str] = Field(description="The review steps legal right now.")
+
+    @staticmethod
+    def resolve_actions(obj) -> list[str]:
+        return returns.available_actions(obj)
 
     @staticmethod
     def resolve_number(obj) -> str:
@@ -494,6 +499,25 @@ class OrderBulkResult(Schema):
     message: str | None = None
 
 
+class ReturnBulkIn(Schema):
+    ids: list[int] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+
+    @field_validator("ids")
+    @classmethod
+    def distinct(cls, ids):
+        if len(set(ids)) != len(ids):
+            msg = "Aynı iade talebi bir işlemde iki kez gönderilemez."
+            raise ValueError(msg)
+        return ids
+
+
+class ReturnBulkResult(Schema):
+    id: int
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
+
+
 def _bulk_results(items, number_of, action) -> list[dict]:
     return [
         {
@@ -641,6 +665,24 @@ def list_returns(request, status: str | None = None):
     """Return requests across all Orders. Waiting requests come oldest first, any
     other filter (or none) newest first."""
     return returns.search(status=status)
+
+
+@router.post(
+    "/returns/bulk/approve",
+    auth=requires(Perm.MANAGE_ORDERS),
+    operation_id="returns_bulk_approve",
+    response=list[ReturnBulkResult],
+)
+def bulk_approve_returns(request, data: ReturnBulkIn):
+    """Accept the return requests, emailing each Shopper. One result per request."""
+    applied = bulk.apply(
+        data.ids,
+        lambda return_id: returns.approve_by_id(request.auth, return_id),
+    )
+    return [
+        {"id": return_id, "outcome": outcome, "code": code, "message": message}
+        for return_id, outcome, code, message in applied
+    ]
 
 
 # The bulk routes come before `/orders/{number}/...`, which would otherwise take "bulk"
