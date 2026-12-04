@@ -1849,6 +1849,74 @@
         "title": "BrandOut",
         "type": "object"
       },
+      "BulkColourActiveIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ids",
+          "is_active"
+        ],
+        "title": "BulkColourActiveIn",
+        "type": "object"
+      },
+      "BulkColourResult": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "skipped",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "title": "BulkColourResult",
+        "type": "object"
+      },
       "BulkProductResult": {
         "properties": {
           "code": {
@@ -1892,6 +1960,69 @@
           "outcome"
         ],
         "title": "BulkProductResult",
+        "type": "object"
+      },
+      "BulkReferenceDeleteIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "BulkReferenceDeleteIn",
+        "type": "object"
+      },
+      "BulkReferenceDeleteResult": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "skipped",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "title": "BulkReferenceDeleteResult",
         "type": "object"
       },
       "BulkReviewResult": {
@@ -14050,6 +14181,48 @@
         ]
       }
     },
+    "/api/admin/brands/bulk/delete": {
+      "post": {
+        "description": "Owner only. One result per Brand; one in use is refused with the reason.",
+        "operationId": "catalog_bulk_delete_brands",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkReferenceDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkReferenceDeleteResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Delete Brands",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/admin/brands/{brand_id}": {
       "delete": {
         "description": "Owner only. Refused while Products or Menu items use the Brand.",
@@ -16162,6 +16335,90 @@
           }
         ],
         "summary": "Create Colour",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/colours/bulk/active": {
+      "post": {
+        "description": "Activate or deactivate. One result per Colour; one already there is skipped.",
+        "operationId": "catalog_bulk_set_colour_active",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkColourActiveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkColourResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Set Colour Active",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/colours/bulk/delete": {
+      "post": {
+        "description": "Owner only. One result per Colour; one in use is refused with the reason.",
+        "operationId": "catalog_bulk_delete_colours",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkReferenceDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkReferenceDeleteResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Delete Colours",
         "tags": [
           "catalog"
         ]
@@ -19112,6 +19369,48 @@
           }
         ],
         "summary": "Create Product Class",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/product-classes/bulk/delete": {
+      "post": {
+        "description": "One result per Product class; one with Products is refused with the reason.",
+        "operationId": "catalog_bulk_delete_product_classes",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkReferenceDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkReferenceDeleteResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Delete Product Classes",
         "tags": [
           "catalog"
         ]
@@ -22148,6 +22447,48 @@
           }
         ],
         "summary": "Create Supplier",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/suppliers/bulk/delete": {
+      "post": {
+        "description": "Owner only. One result per Supplier; one in use is refused with the reason.",
+        "operationId": "catalog_bulk_delete_suppliers",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkReferenceDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkReferenceDeleteResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Delete Suppliers",
         "tags": [
           "catalog"
         ]

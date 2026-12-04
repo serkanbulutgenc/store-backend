@@ -60,6 +60,8 @@ class Action(StrEnum):
     BRAND_DELETED = "brand_deleted"
     SUPPLIER_DELETED = "supplier_deleted"
     COLOUR_DELETED = "colour_deleted"
+    COLOUR_ACTIVATED = "colour_activated"
+    COLOUR_DEACTIVATED = "colour_deactivated"
     VARIANT_DELETED = "variant_deleted"
     PRODUCT_DELETED = "product_deleted"
     PRODUCT_STATUS_CHANGE = "product_status_change"
