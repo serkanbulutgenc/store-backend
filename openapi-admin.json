@@ -9828,6 +9828,69 @@
         "title": "ReturnAdminOut",
         "type": "object"
       },
+      "ReturnBulkIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "ReturnBulkIn",
+        "type": "object"
+      },
+      "ReturnBulkResult": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "skipped",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "title": "ReturnBulkResult",
+        "type": "object"
+      },
       "ReturnLineAdminOut": {
         "properties": {
           "line_id": {
@@ -9971,6 +10034,14 @@
       },
       "ReturnRow": {
         "properties": {
+          "actions": {
+            "description": "The review steps legal right now.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
           "customer": {
             "title": "Customer",
             "type": "string"
@@ -10006,7 +10077,8 @@
           "status",
           "reason",
           "requested_at",
-          "item_count"
+          "item_count",
+          "actions"
         ],
         "title": "ReturnRow",
         "type": "object"
@@ -20635,6 +20707,48 @@
           }
         ],
         "summary": "List Returns",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/admin/returns/bulk/approve": {
+      "post": {
+        "description": "Accept the return requests, emailing each Shopper. One result per request.",
+        "operationId": "returns_bulk_approve",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnBulkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReturnBulkResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Approve Returns",
         "tags": [
           "orders"
         ]

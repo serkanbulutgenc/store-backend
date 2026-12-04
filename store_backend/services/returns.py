@@ -222,6 +222,18 @@ def awaiting_decision() -> QuerySet[ReturnRequest]:
 
 # --- Staff review ----------------------------------------------------------------
 
+# The review steps each status allows (the single actions refuse any other).
+NEXT_STEPS = {
+    ReturnStatus.REQUESTED: ("approve", "reject"),
+    ReturnStatus.APPROVED: ("receive",),
+    ReturnStatus.RECEIVED: ("refund",),
+}
+
+
+def available_actions(request: ReturnRequest) -> list[str]:
+    """The steps legal right now (permissions are checked separately)."""
+    return list(NEXT_STEPS.get(ReturnStatus(request.status), ()))
+
 
 def _email_context(request: ReturnRequest) -> dict[str, Any]:
     """What the return emails say about a request: reason, lines, who pays shipping."""
@@ -308,6 +320,19 @@ def approve(actor: User, number: str, request_id: int) -> ReturnRequest:
     )
     outbox.notify_shopper(order, "return_approved", **_email_context(request))
     return request
+
+
+@transaction.atomic
+def approve_by_id(actor: User, request_id: int) -> ReturnRequest:
+    """`approve` for a caller that does not know the Order, such as a batch."""
+    number = (
+        ReturnRequest.objects.filter(pk=request_id)
+        .values_list("order__number", flat=True)
+        .first()
+    )
+    if number is None:
+        raise NotFoundError
+    return approve(actor, number, request_id)
 
 
 @transaction.atomic
