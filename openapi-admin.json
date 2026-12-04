@@ -6171,6 +6171,158 @@
         "title": "OrderBasketCampaignOut",
         "type": "object"
       },
+      "OrderBulkIn": {
+        "properties": {
+          "numbers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Numbers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "numbers"
+        ],
+        "title": "OrderBulkIn",
+        "type": "object"
+      },
+      "OrderBulkPayIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderBulkPayItem"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OrderBulkPayIn",
+        "type": "object"
+      },
+      "OrderBulkPayItem": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "number": {
+            "maxLength": 50,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "amount"
+        ],
+        "title": "OrderBulkPayItem",
+        "type": "object"
+      },
+      "OrderBulkResult": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "skipped",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "outcome"
+        ],
+        "title": "OrderBulkResult",
+        "type": "object"
+      },
+      "OrderBulkShipIn": {
+        "properties": {
+          "carrier": {
+            "maxLength": 100,
+            "title": "Carrier",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderBulkShipItem"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "carrier",
+          "items"
+        ],
+        "title": "OrderBulkShipIn",
+        "type": "object"
+      },
+      "OrderBulkShipItem": {
+        "properties": {
+          "number": {
+            "maxLength": 50,
+            "title": "Number",
+            "type": "string"
+          },
+          "tracking_number": {
+            "maxLength": 100,
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "tracking_number"
+        ],
+        "title": "OrderBulkShipItem",
+        "type": "object"
+      },
       "OrderCancelIn": {
         "properties": {
           "reason": {
@@ -6767,6 +6919,14 @@
       },
       "OrderRow": {
         "properties": {
+          "actions": {
+            "description": "The transitions legal right now.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
           "customer": {
             "title": "Customer",
             "type": "string"
@@ -6818,7 +6978,8 @@
           "customer",
           "email",
           "total",
-          "item_count"
+          "item_count",
+          "actions"
         ],
         "title": "OrderRow",
         "type": "object"
@@ -17534,6 +17695,132 @@
           }
         ],
         "summary": "List Orders",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/admin/orders/bulk/deliver": {
+      "post": {
+        "description": "Mark delivered; cash on delivery becomes paid. One result per Order.",
+        "operationId": "orders_bulk_deliver",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderBulkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderBulkResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Deliver",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/admin/orders/bulk/pay": {
+      "post": {
+        "description": "Record each Order's payment, paid now. One result per Order.",
+        "operationId": "orders_bulk_mark_paid",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderBulkPayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderBulkResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Mark Paid",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/admin/orders/bulk/ship": {
+      "post": {
+        "description": "Ship with one carrier and a tracking number per Order. One result per Order.",
+        "operationId": "orders_bulk_ship",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderBulkShipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderBulkResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Ship",
         "tags": [
           "orders"
         ]
