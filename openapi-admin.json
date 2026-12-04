@@ -1917,6 +1917,69 @@
         "title": "BulkColourResult",
         "type": "object"
       },
+      "BulkContentIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "BulkContentIn",
+        "type": "object"
+      },
+      "BulkContentResult": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "skipped",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "title": "BulkContentResult",
+        "type": "object"
+      },
       "BulkProductResult": {
         "properties": {
           "code": {
@@ -2095,6 +2158,69 @@
           "status"
         ],
         "title": "BulkReviewStatusIn",
+        "type": "object"
+      },
+      "BulkStaticPageIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "BulkStaticPageIn",
+        "type": "object"
+      },
+      "BulkStaticPageResult": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "skipped",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "title": "BulkStaticPageResult",
         "type": "object"
       },
       "BulkStatusIn": {
@@ -13321,6 +13447,174 @@
         ]
       }
     },
+    "/api/admin/banners/bulk/publish": {
+      "post": {
+        "description": "Owner only: drafts and unpublished ones go live. One result per item.",
+        "operationId": "banners_bulk_publish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Publish Banners",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/bulk/submit": {
+      "post": {
+        "description": "Drafts to pending approval. One result per item.",
+        "operationId": "banners_bulk_submit",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Submit Banners",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/bulk/unpublish": {
+      "post": {
+        "description": "Owner only: published ones come off the Storefront. One result per item.",
+        "operationId": "banners_bulk_unpublish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Unpublish Banners",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
+    "/api/admin/banners/bulk/withdraw": {
+      "post": {
+        "description": "Back to draft; only what the caller submitted. One result per item.",
+        "operationId": "banners_bulk_withdraw",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Withdraw Banners",
+        "tags": [
+          "banners"
+        ]
+      }
+    },
     "/api/admin/banners/{banner_id}": {
       "delete": {
         "description": "The Owner deletes any Banner; Staff only a draft.",
@@ -14473,6 +14767,174 @@
           }
         ],
         "summary": "Create Page",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/bulk/publish": {
+      "post": {
+        "description": "Owner only: drafts and unpublished ones go live. One result per item.",
+        "operationId": "campaign_pages_bulk_publish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Publish Pages",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/bulk/submit": {
+      "post": {
+        "description": "Drafts to pending approval. One result per item.",
+        "operationId": "campaign_pages_bulk_submit",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Submit Pages",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/bulk/unpublish": {
+      "post": {
+        "description": "Owner only: published ones come off the Storefront. One result per item.",
+        "operationId": "campaign_pages_bulk_unpublish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Unpublish Pages",
+        "tags": [
+          "campaign-pages"
+        ]
+      }
+    },
+    "/api/admin/campaign-pages/bulk/withdraw": {
+      "post": {
+        "description": "Back to draft; only what the caller submitted. One result per item.",
+        "operationId": "campaign_pages_bulk_withdraw",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Withdraw Pages",
         "tags": [
           "campaign-pages"
         ]
@@ -15732,6 +16194,174 @@
           }
         ],
         "summary": "Create Collection",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/admin/collections/bulk/publish": {
+      "post": {
+        "description": "Owner only: drafts and unpublished ones go live. One result per item.",
+        "operationId": "collections_bulk_publish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Publish Collections",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/admin/collections/bulk/submit": {
+      "post": {
+        "description": "Drafts to pending approval. One result per item.",
+        "operationId": "collections_bulk_submit",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Submit Collections",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/admin/collections/bulk/unpublish": {
+      "post": {
+        "description": "Owner only: published ones come off the Storefront. One result per item.",
+        "operationId": "collections_bulk_unpublish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Unpublish Collections",
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/admin/collections/bulk/withdraw": {
+      "post": {
+        "description": "Back to draft; only what the caller submitted. One result per item.",
+        "operationId": "collections_bulk_withdraw",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkContentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkContentResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Withdraw Collections",
         "tags": [
           "collections"
         ]
@@ -21930,6 +22560,174 @@
           }
         ],
         "summary": "Create Page",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/bulk/publish": {
+      "post": {
+        "description": "Owner only: drafts and unpublished ones go live. One result per item.",
+        "operationId": "static_pages_bulk_publish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkStaticPageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkStaticPageResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Publish Static Pages",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/bulk/submit": {
+      "post": {
+        "description": "Drafts to pending approval. One result per item.",
+        "operationId": "static_pages_bulk_submit",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkStaticPageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkStaticPageResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Submit Static Pages",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/bulk/unpublish": {
+      "post": {
+        "description": "Owner only: published ones come off the Storefront. One result per item.",
+        "operationId": "static_pages_bulk_unpublish",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkStaticPageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkStaticPageResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Unpublish Static Pages",
+        "tags": [
+          "static pages"
+        ]
+      }
+    },
+    "/api/admin/static-pages/bulk/withdraw": {
+      "post": {
+        "description": "Back to draft; only what the caller submitted. One result per item.",
+        "operationId": "static_pages_bulk_withdraw",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkStaticPageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BulkStaticPageResult"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Bulk Withdraw Static Pages",
         "tags": [
           "static pages"
         ]

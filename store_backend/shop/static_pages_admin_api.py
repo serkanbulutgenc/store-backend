@@ -9,6 +9,7 @@ from typing import Literal
 from ninja import Router
 from ninja import Schema
 
+from store_backend.api import content_bulk
 from store_backend.api.permissions import requires
 from store_backend.services import static_pages
 from store_backend.staff.permissions import Perm
@@ -114,6 +115,63 @@ def create_page(request, data: StaticPageIn):
     """A new draft. Without `slug` its address is made from the title."""
     page = static_pages.create(request.auth, **data.model_dump())
     return 201, static_pages.view(page.key)
+
+
+# Before the `{id}` routes, which would otherwise take "bulk" for one.
+@router.post(
+    "/static-pages/bulk/submit",
+    auth=requires(Perm.EDIT_STATIC_PAGES),
+    operation_id="static_pages_bulk_submit",
+    response=list[content_bulk.BulkStaticPageResult],
+)
+def bulk_submit_static_pages(request, data: content_bulk.BulkStaticPageIn):
+    """Drafts to pending approval. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda key: static_pages.submit(request.auth, key),
+    )
+
+
+@router.post(
+    "/static-pages/bulk/withdraw",
+    auth=requires(Perm.EDIT_STATIC_PAGES),
+    operation_id="static_pages_bulk_withdraw",
+    response=list[content_bulk.BulkStaticPageResult],
+)
+def bulk_withdraw_static_pages(request, data: content_bulk.BulkStaticPageIn):
+    """Back to draft; only what the caller submitted. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda key: static_pages.withdraw(request.auth, key),
+    )
+
+
+@router.post(
+    "/static-pages/bulk/publish",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_bulk_publish",
+    response=list[content_bulk.BulkStaticPageResult],
+)
+def bulk_publish_static_pages(request, data: content_bulk.BulkStaticPageIn):
+    """Owner only: drafts and unpublished ones go live. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda key: static_pages.publish_page(request.auth, key),
+    )
+
+
+@router.post(
+    "/static-pages/bulk/unpublish",
+    auth=requires(Perm.MANAGE_STATIC_PAGES),
+    operation_id="static_pages_bulk_unpublish",
+    response=list[content_bulk.BulkStaticPageResult],
+)
+def bulk_unpublish_static_pages(request, data: content_bulk.BulkStaticPageIn):
+    """Owner only: published ones come off the Storefront. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda key: static_pages.unpublish(request.auth, key),
+    )
 
 
 @router.get(

@@ -67,13 +67,19 @@ OWNER_ONLY_OPERATIONS: dict[str, Perm] = {
     "collections_reject": Perm.MANAGE_COLLECTIONS,
     "collections_publish": Perm.MANAGE_COLLECTIONS,
     "collections_unpublish": Perm.MANAGE_COLLECTIONS,
+    "collections_bulk_publish": Perm.MANAGE_COLLECTIONS,
+    "collections_bulk_unpublish": Perm.MANAGE_COLLECTIONS,
     "collections_delete": Perm.DELETE_CATALOGUE,
     "contact_replies_approve": Perm.MANAGE_CONTACT,
     "contact_replies_reject": Perm.MANAGE_CONTACT,
     "banners_publish": Perm.MANAGE_BANNERS,
     "banners_unpublish": Perm.MANAGE_BANNERS,
+    "banners_bulk_publish": Perm.MANAGE_BANNERS,
+    "banners_bulk_unpublish": Perm.MANAGE_BANNERS,
     "campaign_pages_publish": Perm.MANAGE_CAMPAIGN_PAGES,
     "campaign_pages_unpublish": Perm.MANAGE_CAMPAIGN_PAGES,
+    "campaign_pages_bulk_publish": Perm.MANAGE_CAMPAIGN_PAGES,
+    "campaign_pages_bulk_unpublish": Perm.MANAGE_CAMPAIGN_PAGES,
     "campaign_pages_link_campaign": Perm.MANAGE_CAMPAIGN_PAGES,
     "campaigns_list": Perm.MANAGE_CAMPAIGNS,
     "campaigns_get": Perm.MANAGE_CAMPAIGNS,
@@ -116,6 +122,8 @@ OWNER_ONLY_OPERATIONS: dict[str, Perm] = {
     "static_pages_delete": Perm.MANAGE_STATIC_PAGES,
     "static_pages_publish": Perm.MANAGE_STATIC_PAGES,
     "static_pages_unpublish": Perm.MANAGE_STATIC_PAGES,
+    "static_pages_bulk_publish": Perm.MANAGE_STATIC_PAGES,
+    "static_pages_bulk_unpublish": Perm.MANAGE_STATIC_PAGES,
 }
 
 # Operations that need the Owner group itself rather than a named permission (a screen
