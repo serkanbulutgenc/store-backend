@@ -340,7 +340,40 @@ def update_thread(
 ) -> ContactThread:
     """Set the status and/or the assignee. Anyone with access to threads may; the
     assignee must be someone who has it too."""
+    _update(
+        actor,
+        thread_id,
+        status=status,
+        assignee_id=assignee_id,
+        clear_assignee=clear_assignee,
+    )
+    return thread(thread_id)
+
+
+@transaction.atomic
+def set_status_in_bulk(actor: User, thread_id: int, status: str) -> bool:
+    """One thread of a status batch; False when it was already there."""
+    return _update(actor, thread_id, status=status)
+
+
+@transaction.atomic
+def assign_to_me_in_bulk(actor: User, thread_id: int) -> bool:
+    """One thread of an "assign to me" batch, taking it over from anyone else; False
+    when it was already the actor's."""
+    return _update(actor, thread_id, assignee_id=actor.pk)
+
+
+def _update(
+    actor: User,
+    thread_id: int,
+    *,
+    status: str | None = None,
+    assignee_id: int | None = None,
+    clear_assignee: bool = False,
+) -> bool:
+    """Change and audit what differs; False when nothing did."""
     found = _locked_thread(thread_id)
+    old_status, old_assignee_id = found.status, found.assignee_id
     if status is not None:
         if status not in ContactThreadStatus.values:
             raise _invalid("status", "Bilinmeyen durum.")
@@ -352,8 +385,32 @@ def update_thread(
         if person is None or not person.has_perm(Perm.EDIT_CONTACT.permission_name):
             raise _invalid("assignee_id", "Bu kişiye yazışma atanamaz.")
         found.assignee = person
+    status_changed = found.status != old_status
+    assignee_changed = found.assignee_id != old_assignee_id
+    if not (status_changed or assignee_changed):
+        return False
     found.save()
-    return thread(thread_id)
+    if status_changed:
+        label = ContactThreadStatus(found.status).label
+        audit.record(
+            actor,
+            audit.Action.CONTACT_STATUS_CHANGED,
+            target=found,
+            summary=f"Durum: {label} (yazışma {found.pk})",
+            before={"status": old_status},
+            after={"status": found.status},
+        )
+    if assignee_changed:
+        verb = "Atama değişti" if found.assignee_id else "Atama kaldırıldı"
+        audit.record(
+            actor,
+            audit.Action.CONTACT_ASSIGNEE_CHANGED,
+            target=found,
+            summary=f"{verb} (yazışma {found.pk})",
+            before={"assignee_id": old_assignee_id},
+            after={"assignee_id": found.assignee_id},
+        )
+    return True
 
 
 def _clean_reply(body: str) -> str:

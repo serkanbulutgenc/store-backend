@@ -8,16 +8,19 @@ from __future__ import annotations
 
 from datetime import datetime  # noqa: TC003
 from http import HTTPStatus
+from typing import Literal
 
 from ninja import Field
 from ninja import Router
 from ninja import Schema
 from ninja.pagination import paginate
+from pydantic import field_validator
 
 from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
 from store_backend.api.permissions import requires_owner
 from store_backend.catalog.collections_api import PersonOut  # noqa: TC001
+from store_backend.services import bulk
 from store_backend.services import contact_threads
 from store_backend.staff.permissions import Perm
 
@@ -164,6 +167,29 @@ class ThreadPatch(Schema):
     assignee_id: int | None = None
 
 
+class BulkThreadIdsIn(Schema):
+    ids: list[int] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+
+    @field_validator("ids")
+    @classmethod
+    def distinct(cls, ids):
+        if len(set(ids)) != len(ids):
+            msg = "Aynı yazışma bir işlemde iki kez gönderilemez."
+            raise ValueError(msg)
+        return ids
+
+
+class BulkThreadStatusIn(BulkThreadIdsIn):
+    status: Literal["new", "in_progress", "answered"]
+
+
+class BulkThreadResult(Schema):
+    id: int
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
+
+
 class ReplyIn(Schema):
     body: str = Field(max_length=20000)
 
@@ -252,6 +278,48 @@ def list_threads(  # noqa: PLR0913, PLR0917
         date_from=date_from,
         date_to=date_to,
         has_pending_reply=has_pending_reply,
+    )
+
+
+def _bulk_results(ids: list[int], change) -> list[dict]:
+    """`change(pk)` is False for a thread already in the target state."""
+
+    def one(pk: int):
+        return None if change(pk) else bulk.SKIPPED
+
+    return [
+        {"id": pk, "outcome": outcome, "code": code, "message": message}
+        for pk, outcome, code, message in bulk.apply(ids, one)
+    ]
+
+
+# Before `/contact-threads/{thread_id}`, which would otherwise take "bulk" for an id.
+@router.post(
+    "/contact-threads/bulk/status",
+    auth=requires(Perm.EDIT_CONTACT),
+    operation_id="contact_threads_bulk_set_status",
+    response=list[BulkThreadResult],
+)
+def bulk_set_thread_status(request, data: BulkThreadStatusIn):
+    """One result per thread; one already in the status is skipped."""
+    return _bulk_results(
+        data.ids,
+        lambda pk: contact_threads.set_status_in_bulk(request.auth, pk, data.status),
+    )
+
+
+@router.post(
+    "/contact-threads/bulk/assign-to-me",
+    auth=requires(Perm.EDIT_CONTACT),
+    operation_id="contact_threads_bulk_assign_to_me",
+    response=list[BulkThreadResult],
+)
+def bulk_assign_threads_to_me(request, data: BulkThreadIdsIn):
+    """Assign each thread to the caller, taking it over from anyone else. One already
+    the caller's is skipped."""
+    return _bulk_results(
+        data.ids,
+        lambda pk: contact_threads.assign_to_me_in_bulk(request.auth, pk),
     )
 
 

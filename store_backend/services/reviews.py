@@ -240,43 +240,47 @@ def queue(status: str | None) -> QuerySet[Review]:
     )
 
 
-def _decide(actor: User, review_id: int, status: ReviewStatus, action: audit.Action):
+_DECISIONS = {
+    ReviewStatus.PUBLISHED: audit.Action.REVIEW_APPROVED,
+    ReviewStatus.REJECTED: audit.Action.REVIEW_REJECTED,
+}
+
+
+def _decide(actor: User, review_id: int, status: ReviewStatus) -> tuple[Review, bool]:
+    """Change and audit the status; False when the Review was already there."""
     with transaction.atomic():
         review = Review.objects.select_for_update().filter(pk=review_id).first()
         if review is None:
             raise NotFoundError
         before = review.status
+        if before == status:
+            return review, False
         review.status = status
         review.moderated_by = actor
         review.moderated_at = timezone.now()
         review.save()
         audit.record(
             actor,
-            action,
+            _DECISIONS[status],
             target=review,
             summary=f"{review.product.title}: {before} -> {status}",
             before={"status": before},
             after={"status": status},
         )
-    return review
+    return review, True
 
 
 def approve(actor: User, review_id: int) -> Review:
-    return _decide(
-        actor,
-        review_id,
-        ReviewStatus.PUBLISHED,
-        audit.Action.REVIEW_APPROVED,
-    )
+    return _decide(actor, review_id, ReviewStatus.PUBLISHED)[0]
 
 
 def reject(actor: User, review_id: int) -> Review:
-    return _decide(
-        actor,
-        review_id,
-        ReviewStatus.REJECTED,
-        audit.Action.REVIEW_REJECTED,
-    )
+    return _decide(actor, review_id, ReviewStatus.REJECTED)[0]
+
+
+def decide_in_bulk(actor: User, review_id: int, status: ReviewStatus) -> bool:
+    """One Review of an approve or reject batch; False when it was already there."""
+    return _decide(actor, review_id, status)[1]
 
 
 @transaction.atomic

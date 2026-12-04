@@ -110,6 +110,8 @@ class Action(StrEnum):
     CONTACT_REPLY_APPROVED = "contact_reply_approved"
     CONTACT_REPLY_REJECTED = "contact_reply_rejected"
     CONTACT_REPLY_SENT = "contact_reply_sent"
+    CONTACT_STATUS_CHANGED = "contact_status_changed"
+    CONTACT_ASSIGNEE_CHANGED = "contact_assignee_changed"
 
 
 def record(  # noqa: PLR0913
