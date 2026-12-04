@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from typing import Any
+from typing import Literal
 
 from django.db.models import Count
 from django.db.models import F
@@ -25,6 +26,7 @@ from ninja.pagination import paginate
 from oscar.apps.catalogue.models import Category
 from oscar.apps.catalogue.models import Product
 from oscar.apps.catalogue.models import ProductClass
+from pydantic import field_validator
 
 from store_backend.api.errors import UnprocessableError
 from store_backend.api.money import Money
@@ -38,6 +40,7 @@ from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import Supplier
 from store_backend.services import attributes
 from store_backend.services import brand_logo
+from store_backend.services import bulk
 from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import catalog_views as views
@@ -290,6 +293,26 @@ class ProductPatch(Schema):
 
 class StatusIn(Schema):
     status: ProductStatus
+
+
+class BulkStatusIn(Schema):
+    ids: list[int] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+    status: Literal["published", "draft"]
+
+    @field_validator("ids")
+    @classmethod
+    def distinct(cls, ids):
+        if len(set(ids)) != len(ids):
+            msg = "Aynı ürün bir işlemde iki kez gönderilemez."
+            raise ValueError(msg)
+        return ids
+
+
+class BulkProductResult(Schema):
+    id: int
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
 
 
 class VariantIn(Schema):
@@ -995,6 +1018,28 @@ def update_product(request, product_id: int, data: ProductPatch):
         data.model_dump(exclude_unset=True),
     )
     return views.product_dict(user, product)
+
+
+# Before `/products/{product_id}/...`, which would otherwise take "bulk" for an id.
+@router.post(
+    "/products/bulk/status",
+    auth=requires(Perm.MANAGE_PRODUCTS),
+    operation_id="catalog_bulk_set_product_status",
+    response=list[BulkProductResult],
+)
+def bulk_set_product_status(request, data: BulkStatusIn):
+    """Publish or return to draft. One result per Product; archived ones are refused."""
+    target = ProductStatus(data.status)
+
+    def change(pk: int):
+        if not catalog.change_status_in_bulk(request.auth, pk, target):
+            return bulk.SKIPPED
+        return None
+
+    return [
+        {"id": pk, "outcome": outcome, "code": code, "message": message}
+        for pk, outcome, code, message in bulk.apply(data.ids, change)
+    ]
 
 
 @router.post(

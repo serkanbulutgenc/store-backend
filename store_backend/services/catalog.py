@@ -802,12 +802,51 @@ def patch_product(actor: User, pk: int, patch: dict[str, object]) -> Product:
     return get_product(pk)
 
 
+STATUS_LABELS = {
+    ProductStatus.DRAFT: "taslak",
+    ProductStatus.PUBLISHED: "yayında",
+    ProductStatus.ARCHIVED: "arşivlendi",
+}
+
+
+@transaction.atomic
 def change_status(actor: User, pk: int, status: ProductStatus) -> Product:
     """Publish, return to draft or archive; archiving is Owner-only."""
-    product = get_product(pk)
-    catalog_policy.require_status_change_allowed(actor, product, status)
-    set_status(product, status)
+    _change_status(actor, get_product(pk), status)
     return get_product(pk)
+
+
+@transaction.atomic
+def change_status_in_bulk(actor: User, pk: int, status: ProductStatus) -> bool:
+    """One Product of a publish or draft batch; False when it was already there.
+
+    An archived Product is refused for everyone: unarchiving is done in the editor.
+    """
+    product = get_product(pk)
+    if product.profile.status == ProductStatus.ARCHIVED:
+        msg = "Arşivlenmiş ürün toplu işlemle değiştirilemez."
+        raise ConflictError(msg, code="archived")
+    return _change_status(actor, product, status)
+
+
+def _change_status(actor: User, product: Product, status: ProductStatus) -> bool:
+    """Change and audit the status; a repeat of the current one changes nothing."""
+    catalog_policy.require_status_change_allowed(actor, product, status)
+    # Locked, so two requests cannot both record the same change.
+    profile = ProductProfile.objects.select_for_update().get(product_id=product.pk)
+    before = profile.status
+    if before == status:
+        return False
+    set_status(product, status)
+    audit.record(
+        actor,
+        audit.Action.PRODUCT_STATUS_CHANGE,
+        target=product,
+        summary=f"{product.title}: {STATUS_LABELS[status]}",
+        before={"status": before},
+        after={"status": str(status)},
+    )
+    return True
 
 
 # --- brands, suppliers, colours, categories -----------------------------------
