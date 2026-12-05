@@ -112,6 +112,8 @@ def product_class_dict(pc: ProductClass, product_count: int | None = None) -> di
         "default_kdv_rate": pc.profile.default_kdv_rate,
         "is_hygiene": pc.profile.is_hygiene,
         "default_desi": pc.profile.default_desi,
+        "default_gender": pc.profile.default_gender or None,
+        "default_age_group": pc.profile.default_age_group or None,
         "product_count": product_count,
     }
 
@@ -173,6 +175,10 @@ def product_dict(user: Any, product: Product) -> dict:
         "kdv_rate": catalog.kdv_rate_for(product),
         "low_stock_threshold": profile.low_stock_threshold,
         "desi": profile.desi,
+        "gender": catalog.gender_for(product),
+        "gender_inherited": not profile.gender,
+        "age_group": catalog.age_group_for(product),
+        "age_group_inherited": not profile.age_group,
         "description": product.description or "",
         "size_guide": profile.size_guide or None,
         "fit_note": profile.fit_note,
