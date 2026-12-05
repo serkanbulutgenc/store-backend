@@ -128,8 +128,6 @@ def _clean_position(value: object) -> int:
 def _clean(changes: dict[str, Any], item: Banner | None) -> dict[str, Any]:
     """Validate the content given; the dates come back as ISO strings so the result
     survives the pending change's JSON round trip."""
-    if item is not None and item.slot == Banner.Slot.LAYOUT:
-        _refuse("slot", "Bu görsel Vitrin'e aittir; oradan değiştirin.")
     cleaned: dict[str, Any] = {}
 
     def current(field: str, default: Any = "") -> Any:
@@ -169,6 +167,8 @@ KIND = approval.register(
         fields=FIELDS,
         title=_title,
         clean=_clean,
+        # The layout Slot is the Vitrin's own (`services/homepage_images.py`).
+        scope=lambda: Banner.objects.exclude(slot=Banner.Slot.LAYOUT),
     ),
 )
 

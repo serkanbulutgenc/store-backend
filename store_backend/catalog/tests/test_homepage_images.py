@@ -89,7 +89,7 @@ def test_a_layout_image_is_not_a_slot_banner(boss):
     assert boss.get("/api/admin/banners").json() == []
     assert boss.get(f"/api/admin/banners/{made['id']}").status_code == 404
     edited = boss.patch(f"/api/admin/banners/{made['id']}", {"link": "/x"})
-    assert edited.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert edited.status_code == HTTPStatus.NOT_FOUND
     shown = Client().get("/api/store/banners").json()
     assert all(not cards for cards in shown.values())
     assert "layout" not in shown
