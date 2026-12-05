@@ -440,3 +440,61 @@ def test_the_admin_list_filters_by_slot_and_status(staff):
     ]
     assert staff.get(f"{ADMIN}?status=published").json() == []
     assert staff.get(f"{ADMIN}?status=nonsense").status_code == 422
+
+
+# -- the Vitrin's own images (store-infra#258) -----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("action", "status"),
+    [
+        ("submit", "draft"),
+        ("withdraw", "pending_approval"),
+        ("publish", "draft"),
+        ("publish", "unpublished"),
+        ("unpublish", "published"),
+    ],
+)
+def test_a_vitrin_image_cannot_be_moved_one_by_one_or_in_bulk(
+    boss,
+    owner,
+    action,
+    status,
+):
+    hidden = Banner.objects.create(
+        slot=Banner.Slot.LAYOUT,
+        status=status,
+        submitted_by=owner,
+    )
+
+    audited = AuditEntry.objects.count()
+
+    single = boss.post(f"{ADMIN}/{hidden.pk}/{action}")
+    bulk = boss.post(f"{ADMIN}/bulk/{action}", {"ids": [hidden.pk]})
+
+    assert single.status_code == HTTPStatus.NOT_FOUND, single.content
+    assert [r["code"] for r in bulk.json()] == ["not_found"]
+    hidden.refresh_from_db()
+    assert hidden.status == status
+    assert AuditEntry.objects.count() == audited
+
+
+@pytest.mark.parametrize(
+    ("action", "status"),
+    [
+        ("approve", "pending_approval"),
+        ("reject", "pending_approval"),
+        ("unpublish", "published"),
+    ],
+)
+def test_the_approval_queue_does_not_know_vitrin_images(boss, action, status):
+    hidden = Banner.objects.create(slot=Banner.Slot.LAYOUT, status=status)
+    url = f"/api/admin/approvals/banner/{hidden.pk}"
+
+    response = boss.post(f"{url}/{action}", {"reason": ""})
+
+    assert response.status_code == HTTPStatus.NOT_FOUND, response.content
+    assert boss.get("/api/admin/approvals").json()["count"] == 0
+    assert boss.get(url).status_code == HTTPStatus.NOT_FOUND
+    hidden.refresh_from_db()
+    assert hidden.status == status

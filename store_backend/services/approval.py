@@ -64,6 +64,12 @@ class Kind:
     # (item, actor) -> None, keeping the content that is going live in the kind's own
     # history instead of as an `ApprovedVersion`, and raising when it may not go live.
     save_version: Callable[[Any, Any], None] | None = None
+    # The rows the rule acts on, when some rows of `model` are not its business.
+    scope: Callable[[], Any] | None = None
+
+    def items(self) -> Any:
+        """Any other row is not found, so nothing is written to it."""
+        return self.scope() if self.scope else self.model.objects.all()
 
 
 _KINDS: dict[str, Kind] = {}
@@ -122,7 +128,7 @@ def jsonable(kind: Kind, item: Any) -> dict[str, Any]:
 
 
 def _locked(kind: Kind, item_id: int) -> Any:
-    item = kind.model.objects.select_for_update().filter(pk=item_id).first()
+    item = kind.items().select_for_update().filter(pk=item_id).first()
     if item is None:
         raise NotFoundError
     return item
@@ -440,7 +446,7 @@ def unpublish(actor: Any, kind: Kind, item_id: int) -> Any:
     """Published to unpublished: off the site, kept."""
     _require_manage(actor, kind)
     if kind.check_unpublish:
-        item = kind.model.objects.filter(pk=item_id).first()
+        item = kind.items().filter(pk=item_id).first()
         if item is not None:
             kind.check_unpublish(item)
     if _has_live_change(kind, item_id):
@@ -459,10 +465,12 @@ def unpublish(actor: Any, kind: Kind, item_id: int) -> Any:
 def _has_live_change(kind: Kind, item_id: int) -> bool:
     return (
         has_pending_change(kind, item_id)
-        and kind.model.objects.filter(
+        and kind.items()
+        .filter(
             pk=item_id,
             status=ApprovalStatus.PUBLISHED,
-        ).exists()
+        )
+        .exists()
     )
 
 

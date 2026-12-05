@@ -61,9 +61,13 @@ def _item(  # noqa: PLR0913
 def _generic_items() -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     for kind in approval.kinds():
-        for item in kind.model.objects.filter(
-            status=ApprovalStatus.PENDING,
-        ).select_related("submitted_by"):
+        for item in (
+            kind.items()
+            .filter(
+                status=ApprovalStatus.PENDING,
+            )
+            .select_related("submitted_by")
+        ):
             found.append(  # noqa: PERF401
                 _item(
                     key=kind.key,
@@ -80,7 +84,7 @@ def _generic_items() -> list[dict[str, Any]]:
                 content_type=ContentType.objects.get_for_model(kind.model),
             ).select_related("submitted_by"),
         )
-        live = kind.model.objects.in_bulk([c.object_id for c in changes])
+        live = kind.items().in_bulk([c.object_id for c in changes])
         for change in changes:
             target = live.get(change.object_id)
             if target is None:
@@ -179,7 +183,7 @@ def get(key: str, item_id: int) -> dict[str, Any]:
         pending = collection_admin._change_snapshot(change) if change else snap  # noqa: SLF001
     else:
         kind = approval.kind_for(key)
-        target = kind.model.objects.get(pk=item_id)
+        target = kind.items().get(pk=item_id)
         change = approval.pending_change(kind, item_id)
         live = approval.jsonable(kind, target) if change else None
         # jsonb does not keep key order, so follow the kind's own field order.
