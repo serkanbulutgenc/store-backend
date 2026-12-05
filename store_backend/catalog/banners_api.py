@@ -15,6 +15,7 @@ from ninja import Router
 from ninja import Schema
 from ninja.files import UploadedFile  # noqa: TC002
 
+from store_backend.api import content_bulk
 from store_backend.api.permissions import requires
 from store_backend.catalog.collections_api import CoverImageOut  # noqa: TC001
 from store_backend.catalog.collections_api import ImageAltIn  # noqa: TC001
@@ -132,6 +133,71 @@ def list_banners(request, status: str | None = None, slot: str | None = None):
 def create_banner(request, data: BannerIn):
     """A new draft."""
     return 201, banners.view(banners.create(request.auth, **data.model_dump()))
+
+
+# Before the `{id}` routes, which would otherwise take "bulk" for one.
+@router.post(
+    "/banners/bulk/submit",
+    auth=requires(Perm.EDIT_BANNERS),
+    operation_id="banners_bulk_submit",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_submit_banners(request, data: content_bulk.BulkContentIn):
+    """Drafts to pending approval. One result per item."""
+
+    def move(pk: int):
+        approval.submit(request.auth, banners.KIND, pk)
+        banners.get(pk)  # a layout Banner is not found, and its move rolled back
+
+    return content_bulk.run(data.ids, move)
+
+
+@router.post(
+    "/banners/bulk/withdraw",
+    auth=requires(Perm.EDIT_BANNERS),
+    operation_id="banners_bulk_withdraw",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_withdraw_banners(request, data: content_bulk.BulkContentIn):
+    """Back to draft; only what the caller submitted. One result per item."""
+
+    def move(pk: int):
+        approval.withdraw(request.auth, banners.KIND, pk)
+        banners.get(pk)  # a layout Banner is not found, and its move rolled back
+
+    return content_bulk.run(data.ids, move)
+
+
+@router.post(
+    "/banners/bulk/publish",
+    auth=requires(Perm.MANAGE_BANNERS),
+    operation_id="banners_bulk_publish",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_publish_banners(request, data: content_bulk.BulkContentIn):
+    """Owner only: drafts and unpublished ones go live. One result per item."""
+
+    def move(pk: int):
+        approval.publish(request.auth, banners.KIND, pk)
+        banners.get(pk)  # a layout Banner is not found, and its move rolled back
+
+    return content_bulk.run(data.ids, move)
+
+
+@router.post(
+    "/banners/bulk/unpublish",
+    auth=requires(Perm.MANAGE_BANNERS),
+    operation_id="banners_bulk_unpublish",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_unpublish_banners(request, data: content_bulk.BulkContentIn):
+    """Owner only: published ones come off the Storefront. One result per item."""
+
+    def move(pk: int):
+        approval.unpublish(request.auth, banners.KIND, pk)
+        banners.get(pk)  # a layout Banner is not found, and its move rolled back
+
+    return content_bulk.run(data.ids, move)
 
 
 @router.get(

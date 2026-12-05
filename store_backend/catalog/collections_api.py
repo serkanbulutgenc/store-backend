@@ -11,6 +11,7 @@ from ninja import Router
 from ninja import Schema
 from ninja.files import UploadedFile  # noqa: TC002
 
+from store_backend.api import content_bulk
 from store_backend.api.permissions import requires
 from store_backend.services import collection_admin
 from store_backend.staff.permissions import Perm
@@ -147,6 +148,63 @@ def list_collections(request, status: Status | None = None):
 def create_collection(request, data: CollectionIn):
     made = collection_admin.create(request.auth, **data.model_dump())
     return 201, collection_admin.view(made)
+
+
+# Before the `{id}` routes, which would otherwise take "bulk" for one.
+@router.post(
+    "/collections/bulk/submit",
+    auth=requires(Perm.EDIT_COLLECTIONS),
+    operation_id="collections_bulk_submit",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_submit_collections(request, data: content_bulk.BulkContentIn):
+    """Drafts to pending approval. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: collection_admin.submit(request.auth, pk),
+    )
+
+
+@router.post(
+    "/collections/bulk/withdraw",
+    auth=requires(Perm.EDIT_COLLECTIONS),
+    operation_id="collections_bulk_withdraw",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_withdraw_collections(request, data: content_bulk.BulkContentIn):
+    """Back to draft; only what the caller submitted. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: collection_admin.withdraw(request.auth, pk),
+    )
+
+
+@router.post(
+    "/collections/bulk/publish",
+    auth=requires(Perm.MANAGE_COLLECTIONS),
+    operation_id="collections_bulk_publish",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_publish_collections(request, data: content_bulk.BulkContentIn):
+    """Owner only: drafts and unpublished ones go live. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: collection_admin.publish(request.auth, pk),
+    )
+
+
+@router.post(
+    "/collections/bulk/unpublish",
+    auth=requires(Perm.MANAGE_COLLECTIONS),
+    operation_id="collections_bulk_unpublish",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_unpublish_collections(request, data: content_bulk.BulkContentIn):
+    """Owner only: published ones come off the Storefront. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: collection_admin.unpublish(request.auth, pk),
+    )
 
 
 @router.get(
