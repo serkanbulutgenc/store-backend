@@ -785,6 +785,14 @@ def ref(model: type, pk: int | None, field: str):
     return obj
 
 
+def existing[T](model: type[T], pk: int) -> T:
+    """The row with this id, or NotFoundError (a batch reports it against the item)."""
+    obj = model.objects.filter(pk=pk).first()
+    if obj is None:
+        raise NotFoundError
+    return obj
+
+
 def patch_product(actor: User, pk: int, patch: dict[str, object]) -> Product:
     """Update a Product from an API patch: `*_id` keys are resolved to objects and
     renamed; returns the Product reloaded with its new state.
@@ -802,12 +810,51 @@ def patch_product(actor: User, pk: int, patch: dict[str, object]) -> Product:
     return get_product(pk)
 
 
+STATUS_LABELS = {
+    ProductStatus.DRAFT: "taslak",
+    ProductStatus.PUBLISHED: "yayında",
+    ProductStatus.ARCHIVED: "arşivlendi",
+}
+
+
+@transaction.atomic
 def change_status(actor: User, pk: int, status: ProductStatus) -> Product:
     """Publish, return to draft or archive; archiving is Owner-only."""
-    product = get_product(pk)
-    catalog_policy.require_status_change_allowed(actor, product, status)
-    set_status(product, status)
+    _change_status(actor, get_product(pk), status)
     return get_product(pk)
+
+
+@transaction.atomic
+def change_status_in_bulk(actor: User, pk: int, status: ProductStatus) -> bool:
+    """One Product of a publish or draft batch; False when it was already there.
+
+    An archived Product is refused for everyone: unarchiving is done in the editor.
+    """
+    product = get_product(pk)
+    if product.profile.status == ProductStatus.ARCHIVED:
+        msg = "Arşivlenmiş ürün toplu işlemle değiştirilemez."
+        raise ConflictError(msg, code="archived")
+    return _change_status(actor, product, status)
+
+
+def _change_status(actor: User, product: Product, status: ProductStatus) -> bool:
+    """Change and audit the status; a repeat of the current one changes nothing."""
+    catalog_policy.require_status_change_allowed(actor, product, status)
+    # Locked, so two requests cannot both record the same change.
+    profile = ProductProfile.objects.select_for_update().get(product_id=product.pk)
+    before = profile.status
+    if before == status:
+        return False
+    set_status(product, status)
+    audit.record(
+        actor,
+        audit.Action.PRODUCT_STATUS_CHANGE,
+        target=product,
+        summary=f"{product.title}: {STATUS_LABELS[status]}",
+        before={"status": before},
+        after={"status": str(status)},
+    )
+    return True
 
 
 # --- brands, suppliers, colours, categories -----------------------------------
@@ -978,6 +1025,7 @@ def update_colour(
     name: str | None = None,
     hex_code: str | None = None,
     is_active: bool | None = None,
+    actor: User | None = None,
 ) -> Colour:
     """The SKU code is fixed once created, so existing SKUs stay valid."""
     _rename(colour, name)
@@ -986,9 +1034,32 @@ def update_colour(
             raise _invalid("hex_code", "Renk kodu #RRGGBB biçiminde olmalı.")
         colour.hex_code = hex_code.upper()
     if is_active is not None:
+        set_colour_active(actor, colour.pk, active=is_active)
         colour.is_active = is_active
     colour.save()
     return colour
+
+
+@transaction.atomic
+def set_colour_active(actor: User | None, pk: int, *, active: bool) -> bool:
+    """Turn a Colour on or off and audit it; False when it was already there."""
+    # Locked, so two requests cannot both record the same change.
+    colour = Colour.objects.select_for_update().filter(pk=pk).first()
+    if colour is None:
+        raise NotFoundError
+    if colour.is_active == active:
+        return False
+    colour.is_active = active
+    colour.save(update_fields=["is_active"])
+    audit.record(
+        actor,
+        audit.Action.COLOUR_ACTIVATED if active else audit.Action.COLOUR_DEACTIVATED,
+        target=colour,
+        summary=f"{colour.name}: {'aktif' if active else 'pasif'}",
+        before={"is_active": not active},
+        after={"is_active": active},
+    )
+    return True
 
 
 @transaction.atomic

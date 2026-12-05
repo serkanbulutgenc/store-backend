@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from typing import Any
+from typing import Literal
 
 from django.db.models import Count
 from django.db.models import F
@@ -25,6 +26,7 @@ from ninja.pagination import paginate
 from oscar.apps.catalogue.models import Category
 from oscar.apps.catalogue.models import Product
 from oscar.apps.catalogue.models import ProductClass
+from pydantic import field_validator
 
 from store_backend.api.errors import UnprocessableError
 from store_backend.api.money import Money
@@ -38,6 +40,7 @@ from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import Supplier
 from store_backend.services import attributes
 from store_backend.services import brand_logo
+from store_backend.services import bulk
 from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import catalog_views as views
@@ -51,6 +54,13 @@ from store_backend.staff.permissions import Perm
 router = Router(tags=["catalog"])
 
 PRODUCT_ORDERING = {"id", "title", "shelf_price", "status"}
+
+
+def _bulk_results(ids: list[int], action) -> list[dict]:
+    return [
+        {"id": pk, "outcome": outcome, "code": code, "message": message}
+        for pk, outcome, code, message in bulk.apply(ids, action)
+    ]
 
 
 # --- schemas ---------------------------------------------------------------
@@ -85,6 +95,45 @@ class ColourPatch(Schema):
     name: str | None = None
     hex_code: str | None = None
     is_active: bool | None = None
+
+
+class BulkColourActiveIn(Schema):
+    ids: list[int] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+    is_active: bool
+
+    @field_validator("ids")
+    @classmethod
+    def distinct(cls, ids):
+        if len(set(ids)) != len(ids):
+            msg = "Aynı renk bir işlemde iki kez gönderilemez."
+            raise ValueError(msg)
+        return ids
+
+
+class BulkColourResult(Schema):
+    id: int
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
+
+
+class BulkReferenceDeleteIn(Schema):
+    ids: list[int] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+
+    @field_validator("ids")
+    @classmethod
+    def distinct(cls, ids):
+        if len(set(ids)) != len(ids):
+            msg = "Aynı kayıt bir işlemde iki kez gönderilemez."
+            raise ValueError(msg)
+        return ids
+
+
+class BulkReferenceDeleteResult(Schema):
+    id: int
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
 
 
 class NameIn(Schema):
@@ -292,6 +341,26 @@ class StatusIn(Schema):
     status: ProductStatus
 
 
+class BulkStatusIn(Schema):
+    ids: list[int] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+    status: Literal["published", "draft"]
+
+    @field_validator("ids")
+    @classmethod
+    def distinct(cls, ids):
+        if len(set(ids)) != len(ids):
+            msg = "Aynı ürün bir işlemde iki kez gönderilemez."
+            raise ValueError(msg)
+        return ids
+
+
+class BulkProductResult(Schema):
+    id: int
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
+
+
 class VariantIn(Schema):
     colour_id: int
     size: str
@@ -458,6 +527,21 @@ def update_product_class(request, class_id: int, data: ProductClassPatch):
     return views.product_class_dict(pc, product_classes.product_count(pc.pk))
 
 
+@router.post(
+    "/product-classes/bulk/delete",
+    auth=requires(Perm.MANAGE_PRODUCT_CLASSES),
+    operation_id="catalog_bulk_delete_product_classes",
+    response=list[BulkReferenceDeleteResult],
+)
+def bulk_delete_product_classes(request, data: BulkReferenceDeleteIn):
+    """One result per Product class; one with Products is refused with the reason."""
+
+    def delete(pk: int):
+        product_classes.delete(request.auth, pk)
+
+    return _bulk_results(data.ids, delete)
+
+
 @router.get(
     "/product-classes/{class_id}/size-guide",
     auth=requires(Perm.MANAGE_PRODUCTS),
@@ -607,6 +691,38 @@ def create_colour(request, data: ColourIn):
     return 201, catalog.create_colour(data.name, data.hex_code)
 
 
+@router.post(
+    "/colours/bulk/active",
+    auth=requires(Perm.MANAGE_COLOURS),
+    operation_id="catalog_bulk_set_colour_active",
+    response=list[BulkColourResult],
+)
+def bulk_set_colour_active(request, data: BulkColourActiveIn):
+    """Activate or deactivate. One result per Colour; one already there is skipped."""
+
+    def change(pk: int):
+        if not catalog.set_colour_active(request.auth, pk, active=data.is_active):
+            return bulk.SKIPPED
+        return None
+
+    return _bulk_results(data.ids, change)
+
+
+@router.post(
+    "/colours/bulk/delete",
+    auth=requires(Perm.DELETE_CATALOGUE),
+    operation_id="catalog_bulk_delete_colours",
+    response=list[BulkReferenceDeleteResult],
+)
+def bulk_delete_colours(request, data: BulkReferenceDeleteIn):
+    """Owner only. One result per Colour; one in use is refused with the reason."""
+
+    def delete(pk: int):
+        catalog.delete_colour(request.auth, catalog.existing(Colour, pk))
+
+    return _bulk_results(data.ids, delete)
+
+
 @router.patch(
     "/colours/{colour_id}",
     auth=requires(Perm.MANAGE_COLOURS),
@@ -615,7 +731,8 @@ def create_colour(request, data: ColourIn):
 )
 def update_colour(request, colour_id: int, data: ColourPatch):
     colour = get_object_or_404(Colour, pk=colour_id)
-    return catalog.update_colour(colour, **data.model_dump(exclude_unset=True))
+    changes = data.model_dump(exclude_unset=True)
+    return catalog.update_colour(colour, actor=request.auth, **changes)
 
 
 @router.delete(
@@ -685,6 +802,21 @@ def delete_brand_logo(request, brand_id: int):
     return views.brand_dict(brand, catalog.brand_menu_item_counts())
 
 
+@router.post(
+    "/brands/bulk/delete",
+    auth=requires(Perm.DELETE_CATALOGUE),
+    operation_id="catalog_bulk_delete_brands",
+    response=list[BulkReferenceDeleteResult],
+)
+def bulk_delete_brands(request, data: BulkReferenceDeleteIn):
+    """Owner only. One result per Brand; one in use is refused with the reason."""
+
+    def delete(pk: int):
+        catalog.delete_brand(request.auth, catalog.existing(Brand, pk))
+
+    return _bulk_results(data.ids, delete)
+
+
 @router.delete(
     "/brands/{brand_id}",
     auth=requires(Perm.DELETE_CATALOGUE),
@@ -726,6 +858,21 @@ def create_supplier(request, data: SupplierIn):
 def update_supplier(request, supplier_id: int, data: SupplierPatch):
     supplier = get_object_or_404(Supplier, pk=supplier_id)
     return catalog.update_supplier(supplier, **data.model_dump(exclude_unset=True))
+
+
+@router.post(
+    "/suppliers/bulk/delete",
+    auth=requires(Perm.DELETE_CATALOGUE),
+    operation_id="catalog_bulk_delete_suppliers",
+    response=list[BulkReferenceDeleteResult],
+)
+def bulk_delete_suppliers(request, data: BulkReferenceDeleteIn):
+    """Owner only. One result per Supplier; one in use is refused with the reason."""
+
+    def delete(pk: int):
+        catalog.delete_supplier(request.auth, catalog.existing(Supplier, pk))
+
+    return _bulk_results(data.ids, delete)
 
 
 @router.delete(
@@ -995,6 +1142,28 @@ def update_product(request, product_id: int, data: ProductPatch):
         data.model_dump(exclude_unset=True),
     )
     return views.product_dict(user, product)
+
+
+# Before `/products/{product_id}/...`, which would otherwise take "bulk" for an id.
+@router.post(
+    "/products/bulk/status",
+    auth=requires(Perm.MANAGE_PRODUCTS),
+    operation_id="catalog_bulk_set_product_status",
+    response=list[BulkProductResult],
+)
+def bulk_set_product_status(request, data: BulkStatusIn):
+    """Publish or return to draft. One result per Product; archived ones are refused."""
+    target = ProductStatus(data.status)
+
+    def change(pk: int):
+        if not catalog.change_status_in_bulk(request.auth, pk, target):
+            return bulk.SKIPPED
+        return None
+
+    return [
+        {"id": pk, "outcome": outcome, "code": code, "message": message}
+        for pk, outcome, code, message in bulk.apply(data.ids, change)
+    ]
 
 
 @router.post(

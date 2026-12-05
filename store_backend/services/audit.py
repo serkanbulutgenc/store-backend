@@ -60,8 +60,11 @@ class Action(StrEnum):
     BRAND_DELETED = "brand_deleted"
     SUPPLIER_DELETED = "supplier_deleted"
     COLOUR_DELETED = "colour_deleted"
+    COLOUR_ACTIVATED = "colour_activated"
+    COLOUR_DEACTIVATED = "colour_deactivated"
     VARIANT_DELETED = "variant_deleted"
     PRODUCT_DELETED = "product_deleted"
+    PRODUCT_STATUS_CHANGE = "product_status_change"
     VOUCHER_CREATED = "voucher_created"
     VOUCHER_EDITED = "voucher_edited"
     VOUCHER_DEACTIVATED = "voucher_deactivated"
@@ -109,6 +112,8 @@ class Action(StrEnum):
     CONTACT_REPLY_APPROVED = "contact_reply_approved"
     CONTACT_REPLY_REJECTED = "contact_reply_rejected"
     CONTACT_REPLY_SENT = "contact_reply_sent"
+    CONTACT_STATUS_CHANGED = "contact_status_changed"
+    CONTACT_ASSIGNEE_CHANGED = "contact_assignee_changed"
 
 
 def record(  # noqa: PLR0913

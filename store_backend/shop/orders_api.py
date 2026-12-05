@@ -13,12 +13,14 @@ from ninja import Field
 from ninja import Router
 from ninja import Schema
 from ninja.pagination import paginate
+from pydantic import field_validator
 
 from store_backend.api.errors import UnprocessableError
 from store_backend.api.money import Money
 from store_backend.api.ordering import apply_ordering
 from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
+from store_backend.services import bulk
 from store_backend.services import invoicing
 from store_backend.services import order_ops
 from store_backend.services import payment
@@ -52,6 +54,11 @@ class OrderRow(Schema):
     email: str
     total: Money
     item_count: int
+    actions: list[str] = Field(description="The transitions legal right now.")
+
+    @staticmethod
+    def resolve_actions(obj) -> list[str]:
+        return order_ops.available_actions(obj)
 
     @staticmethod
     def resolve_placed_at(obj) -> datetime:
@@ -175,6 +182,11 @@ class ReturnRow(Schema):
     reason: ReturnReason
     requested_at: datetime
     item_count: int
+    actions: list[str] = Field(description="The review steps legal right now.")
+
+    @staticmethod
+    def resolve_actions(obj) -> list[str]:
+        return returns.available_actions(obj)
 
     @staticmethod
     def resolve_number(obj) -> str:
@@ -433,6 +445,91 @@ class OrderShipIn(Schema):
     tracking_number: str = Field(max_length=100)
 
 
+class OrderBulkPayItem(Schema):
+    number: str = Field(max_length=50)
+    amount: Decimal = Amount
+
+
+def _each_order_once(numbers: list[str]) -> None:
+    if len(set(numbers)) != len(numbers):
+        msg = "Aynı sipariş bir işlemde iki kez gönderilemez."
+        raise ValueError(msg)
+
+
+class OrderBulkPayIn(Schema):
+    items: list[OrderBulkPayItem] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+
+    @field_validator("items")
+    @classmethod
+    def distinct(cls, items):
+        _each_order_once([item.number for item in items])
+        return items
+
+
+class OrderBulkShipItem(Schema):
+    number: str = Field(max_length=50)
+    tracking_number: str = Field(max_length=100)
+
+
+class OrderBulkShipIn(Schema):
+    carrier: str = Field(max_length=100)
+    items: list[OrderBulkShipItem] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+
+    @field_validator("items")
+    @classmethod
+    def distinct(cls, items):
+        _each_order_once([item.number for item in items])
+        return items
+
+
+class OrderBulkIn(Schema):
+    numbers: list[str] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+
+    @field_validator("numbers")
+    @classmethod
+    def distinct(cls, numbers):
+        _each_order_once(numbers)
+        return numbers
+
+
+class OrderBulkResult(Schema):
+    number: str
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
+
+
+class ReturnBulkIn(Schema):
+    ids: list[int] = Field(min_length=1, max_length=bulk.MAX_ITEMS)
+
+    @field_validator("ids")
+    @classmethod
+    def distinct(cls, ids):
+        if len(set(ids)) != len(ids):
+            msg = "Aynı iade talebi bir işlemde iki kez gönderilemez."
+            raise ValueError(msg)
+        return ids
+
+
+class ReturnBulkResult(Schema):
+    id: int
+    outcome: bulk.Outcome
+    code: str | None = None
+    message: str | None = None
+
+
+def _bulk_results(items, number_of, action) -> list[dict]:
+    return [
+        {
+            "number": number_of(item),
+            "outcome": outcome,
+            "code": code,
+            "message": message,
+        }
+        for item, outcome, code, message in bulk.apply(items, action)
+    ]
+
+
 class OrderRefundIn(Schema):
     amount: Decimal = Amount
     method: RefundMethod
@@ -568,6 +665,84 @@ def list_returns(request, status: str | None = None):
     """Return requests across all Orders. Waiting requests come oldest first, any
     other filter (or none) newest first."""
     return returns.search(status=status)
+
+
+@router.post(
+    "/returns/bulk/approve",
+    auth=requires(Perm.MANAGE_ORDERS),
+    operation_id="returns_bulk_approve",
+    response=list[ReturnBulkResult],
+)
+def bulk_approve_returns(request, data: ReturnBulkIn):
+    """Accept the return requests, emailing each Shopper. One result per request."""
+    applied = bulk.apply(
+        data.ids,
+        lambda return_id: returns.approve_by_id(request.auth, return_id),
+    )
+    return [
+        {"id": return_id, "outcome": outcome, "code": code, "message": message}
+        for return_id, outcome, code, message in applied
+    ]
+
+
+# The bulk routes come before `/orders/{number}/...`, which would otherwise take "bulk"
+# for an Order number.
+
+
+@router.post(
+    "/orders/bulk/pay",
+    auth=requires(Perm.MARK_PAID),
+    operation_id="orders_bulk_mark_paid",
+    response=list[OrderBulkResult],
+)
+def bulk_mark_paid(request, data: OrderBulkPayIn):
+    """Record each Order's payment, paid now. One result per Order."""
+    now = timezone.now()
+    return _bulk_results(
+        data.items,
+        lambda item: item.number,
+        lambda item: order_ops.mark_paid(
+            request.auth,
+            item.number,
+            amount=item.amount,
+            paid_at=now,
+        ),
+    )
+
+
+@router.post(
+    "/orders/bulk/ship",
+    auth=requires(Perm.MANAGE_ORDERS),
+    operation_id="orders_bulk_ship",
+    response=list[OrderBulkResult],
+)
+def bulk_ship(request, data: OrderBulkShipIn):
+    """Ship with one carrier and a tracking number per Order. One result per Order."""
+    return _bulk_results(
+        data.items,
+        lambda item: item.number,
+        lambda item: order_ops.ship(
+            request.auth,
+            item.number,
+            carrier=data.carrier,
+            tracking_number=item.tracking_number,
+        ),
+    )
+
+
+@router.post(
+    "/orders/bulk/deliver",
+    auth=requires(Perm.MANAGE_ORDERS),
+    operation_id="orders_bulk_deliver",
+    response=list[OrderBulkResult],
+)
+def bulk_deliver(request, data: OrderBulkIn):
+    """Mark delivered; cash on delivery becomes paid. One result per Order."""
+    return _bulk_results(
+        data.numbers,
+        str,
+        lambda number: order_ops.deliver(request.auth, number),
+    )
 
 
 @router.get(

@@ -15,6 +15,7 @@ from ninja import Router
 from ninja import Schema
 from ninja.files import UploadedFile  # noqa: TC002
 
+from store_backend.api import content_bulk
 from store_backend.api.permissions import requires
 from store_backend.catalog.collections_api import CoverImageOut  # noqa: TC001
 from store_backend.catalog.collections_api import ImageAltIn  # noqa: TC001
@@ -131,6 +132,63 @@ def list_pages(request, status: str | None = None):
 def create_page(request, data: CampaignPageIn):
     """A new draft. Without `slug` it is made from the title."""
     return 201, _out(campaign_pages.create(request.auth, **data.model_dump()))
+
+
+# Before the `{id}` routes, which would otherwise take "bulk" for one.
+@router.post(
+    "/campaign-pages/bulk/submit",
+    auth=requires(Perm.EDIT_CAMPAIGN_PAGES),
+    operation_id="campaign_pages_bulk_submit",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_submit_pages(request, data: content_bulk.BulkContentIn):
+    """Drafts to pending approval. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.submit(request.auth, campaign_pages.KIND, pk),
+    )
+
+
+@router.post(
+    "/campaign-pages/bulk/withdraw",
+    auth=requires(Perm.EDIT_CAMPAIGN_PAGES),
+    operation_id="campaign_pages_bulk_withdraw",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_withdraw_pages(request, data: content_bulk.BulkContentIn):
+    """Back to draft; only what the caller submitted. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.withdraw(request.auth, campaign_pages.KIND, pk),
+    )
+
+
+@router.post(
+    "/campaign-pages/bulk/publish",
+    auth=requires(Perm.MANAGE_CAMPAIGN_PAGES),
+    operation_id="campaign_pages_bulk_publish",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_publish_pages(request, data: content_bulk.BulkContentIn):
+    """Owner only: drafts and unpublished ones go live. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.publish(request.auth, campaign_pages.KIND, pk),
+    )
+
+
+@router.post(
+    "/campaign-pages/bulk/unpublish",
+    auth=requires(Perm.MANAGE_CAMPAIGN_PAGES),
+    operation_id="campaign_pages_bulk_unpublish",
+    response=list[content_bulk.BulkContentResult],
+)
+def bulk_unpublish_pages(request, data: content_bulk.BulkContentIn):
+    """Owner only: published ones come off the Storefront. One result per item."""
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.unpublish(request.auth, campaign_pages.KIND, pk),
+    )
 
 
 @router.get(
