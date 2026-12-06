@@ -13,6 +13,7 @@ from store_backend.services import campaign_pricing
 from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import categories
+from store_backend.services import gtin
 from store_backend.services import media
 from store_backend.services import stock
 from store_backend.services import stock_alerts
@@ -137,6 +138,9 @@ def variant_dict(v: Product, waiting: int | None = None) -> dict:
         "product_id": v.parent_id,
         "sku": vp.sku,
         "barcode": vp.barcode,
+        "barcode_is_valid_gtin": (
+            None if not vp.barcode else gtin.is_valid_gtin(vp.barcode)
+        ),
         "colour": colour_dict(vp.colour),
         "size": vp.size,
         "price_override": vp.price_override,

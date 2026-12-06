@@ -12275,6 +12275,18 @@
             ],
             "title": "Barcode"
           },
+          "barcode_is_valid_gtin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without a barcode. A barcode that is not a valid GTIN is kept, but the Product feed will not send it.",
+            "title": "Barcode Is Valid Gtin"
+          },
           "colour": {
             "$ref": "#/components/schemas/ColourOut"
           },
@@ -12322,6 +12334,7 @@
           "product_id",
           "sku",
           "barcode",
+          "barcode_is_valid_gtin",
           "colour",
           "size",
           "price_override",
