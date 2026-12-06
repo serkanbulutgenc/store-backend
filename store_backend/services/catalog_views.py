@@ -13,6 +13,7 @@ from store_backend.services import campaign_pricing
 from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import categories
+from store_backend.services import google_taxonomy
 from store_backend.services import gtin
 from store_backend.services import media
 from store_backend.services import stock
@@ -58,6 +59,7 @@ def category_dict(
     c: Category,
     product_counts: dict[int, int] | None = None,
     menu_counts: dict[int, int] | None = None,
+    google_choices: dict[str, int] | None = None,
 ) -> dict:
     """`product_counts` and `menu_counts` (category id -> direct Products / Menu
     items) save a query per row when a whole list is built; a single Category counts
@@ -86,7 +88,23 @@ def category_dict(
         "description": p.description,
         "seo_title": p.seo_title,
         "seo_description": p.seo_description,
+        "google_category": google_category_dict(
+            categories.google_category_for(c, google_choices),
+        ),
         "image": category_image_dict(p),
+    }
+
+
+def google_category_dict(found: tuple[int, bool] | None) -> dict | None:
+    if found is None:
+        return None
+    ident, inherited = found
+    entry = google_taxonomy.get(ident)
+    # An ID the list no longer has is kept and shown by its number.
+    return {
+        "id": ident,
+        "path": entry.path if entry else f"{ident} (bilinmiyor)",
+        "inherited": inherited,
     }
 
 

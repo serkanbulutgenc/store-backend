@@ -3522,6 +3522,16 @@
             "title": "Description",
             "type": "string"
           },
+          "google_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoogleCategoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "home_order": {
             "title": "Home Order",
             "type": "integer"
@@ -3604,6 +3614,7 @@
           "description",
           "seo_title",
           "seo_description",
+          "google_category",
           "image"
         ],
         "title": "CategoryOut",
@@ -3621,6 +3632,17 @@
               }
             ],
             "title": "Description"
+          },
+          "google_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Category Id"
           },
           "home_order": {
             "anyOf": [
@@ -4659,6 +4681,48 @@
         ],
         "title": "Gender",
         "type": "string"
+      },
+      "GoogleCategoryChoiceOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path"
+        ],
+        "title": "GoogleCategoryChoiceOut",
+        "type": "object"
+      },
+      "GoogleCategoryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inherited": {
+            "description": "True when it comes from an ancestor, not the Category itself.",
+            "title": "Inherited",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "inherited"
+        ],
+        "title": "GoogleCategoryOut",
+        "type": "object"
       },
       "Group": {
         "description": "How Sales rows are bucketed. Weeks start on Monday.",
@@ -18206,6 +18270,49 @@
         "summary": "Accountant Csv",
         "tags": [
           "exports"
+        ]
+      }
+    },
+    "/api/admin/google-categories": {
+      "get": {
+        "description": "Google's product categories matching the typed words, at most 20.",
+        "operationId": "catalog_search_google_categories",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoogleCategoryChoiceOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Search Google Categories",
+        "tags": [
+          "catalog"
         ]
       }
     },
