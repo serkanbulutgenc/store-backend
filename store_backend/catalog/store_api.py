@@ -242,6 +242,9 @@ class PageVariantOut(Schema):
     sku: str
     colour: SwatchOut
     size: str
+    path: str = Field(
+        description="The product page with this colour and size chosen.",
+    )
     price: Money
     shelf_price: Money | None
     available: int

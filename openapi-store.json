@@ -2023,6 +2023,11 @@
             "title": "In Stock",
             "type": "boolean"
           },
+          "path": {
+            "description": "The product page with this colour and size chosen.",
+            "title": "Path",
+            "type": "string"
+          },
           "price": {
             "examples": [
               "349.90"
@@ -2071,6 +2076,7 @@
           "sku",
           "colour",
           "size",
+          "path",
           "price",
           "shelf_price",
           "available",

@@ -12,6 +12,8 @@ import re
 from decimal import Decimal
 from decimal import InvalidOperation
 from typing import TYPE_CHECKING
+from urllib.parse import quote
+from urllib.parse import urlencode
 
 from django.db import IntegrityError
 from django.db import transaction
@@ -310,6 +312,16 @@ def create_product(  # noqa: PLR0913
 def product_path(slug: str) -> str:
     """The Storefront page of the Product with this slug."""
     return f"/urun/{slug}"
+
+
+def variant_path(slug: str, colour_id: int, size: str) -> str:
+    """The product page opened with this colour and size chosen.
+
+    Colour is its ID and size its text, never the SKU, so editing a SKU or renaming a
+    colour leaves the link working. The canonical address stays `product_path`.
+    """
+    query = urlencode({"colour": colour_id, "size": size}, quote_via=quote)
+    return f"{product_path(slug)}?{query}"
 
 
 def kdv_rate_for(product: Product) -> Decimal:

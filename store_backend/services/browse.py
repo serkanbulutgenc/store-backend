@@ -51,6 +51,7 @@ from store_backend.catalog.models import VariantProfile
 from store_backend.catalog.sizes import SIZES
 from store_backend.services import attributes
 from store_backend.services import campaign_pricing
+from store_backend.services import catalog
 from store_backend.services import categories
 from store_backend.services import reviews
 from store_backend.services import search
@@ -734,6 +735,7 @@ def detail(slug: str) -> dict:
                     "hex_code": v["colour"].hex_code,
                 },
                 "size": v["size"],
+                "path": catalog.variant_path(profile.slug, v["colour"].pk, v["size"]),
                 "price": _variant_price(v, profile),
                 "shelf_price": _variant_shelf(v, profile)
                 if profile.campaign_pct
