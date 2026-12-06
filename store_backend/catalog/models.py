@@ -32,6 +32,22 @@ def money_field(**kwargs) -> models.DecimalField:
     return models.DecimalField(max_digits=10, decimal_places=2, **kwargs)
 
 
+class Gender(models.TextChoices):
+    """Who a Product is for. Fixed values the Product feed reads (ADR 0017)."""
+
+    MALE = "male", "Male"
+    FEMALE = "female", "Female"
+    UNISEX = "unisex", "Unisex"
+
+
+class AgeGroup(models.TextChoices):
+    NEWBORN = "newborn", "Newborn"
+    INFANT = "infant", "Infant"
+    TODDLER = "toddler", "Toddler"
+    KIDS = "kids", "Kids"
+    ADULT = "adult", "Adult"
+
+
 class ProductClassProfile(models.Model):
     """What a Product class fixes: size scheme, default KDV rate, hygiene flag."""
 
@@ -63,6 +79,8 @@ class ProductClassProfile(models.Model):
         blank=True,
         help_text="Markdown measuring reference shown beside the size picker.",
     )
+    default_gender = models.CharField(max_length=8, choices=Gender, blank=True)
+    default_age_group = models.CharField(max_length=8, choices=AgeGroup, blank=True)
 
     def __str__(self) -> str:
         return str(self.product_class)
@@ -187,6 +205,9 @@ class ProductProfile(models.Model):
         validators=[MinValueValidator(1)],
         help_text="Overrides the Product class default desi.",
     )
+    # Empty follows the Product class default.
+    gender = models.CharField(max_length=8, choices=Gender, blank=True)
+    age_group = models.CharField(max_length=8, choices=AgeGroup, blank=True)
     # Storefront search; maintained only by `services.search.reindex`.
     search_text = models.TextField(blank=True, editable=False)
     search_vector = SearchVectorField(null=True, editable=False)

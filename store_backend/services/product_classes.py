@@ -5,7 +5,8 @@ A class fixes its size scheme, default KDV rate, hygiene flag and default desi. 
 scheme is locked once any Product uses the class, so no Variant is left with a size its
 class no longer allows. A Product without its own KDV rate follows the class default, so
 changing the default first pins the old rate on those Products: the new rate applies to
-Products created afterwards only (order lines snapshot their rate anyway).
+Products created afterwards only (order lines snapshot their rate anyway). The default
+gender and age group are the opposite: a Product without its own follows the class.
 """
 
 from __future__ import annotations
@@ -33,7 +34,15 @@ if TYPE_CHECKING:
 
 MAX_KDV_RATE = Decimal(100)
 CENTS = Decimal("0.01")
-FIELDS = ("name", "size_scheme", "default_kdv_rate", "is_hygiene", "default_desi")
+FIELDS = (
+    "name",
+    "size_scheme",
+    "default_kdv_rate",
+    "is_hygiene",
+    "default_desi",
+    "default_gender",
+    "default_age_group",
+)
 
 
 def _invalid(field: str, message: str) -> UnprocessableError:
@@ -88,6 +97,8 @@ def _snapshot(pc: ProductClass) -> dict:
         "default_kdv_rate": str(p.default_kdv_rate),
         "is_hygiene": p.is_hygiene,
         "default_desi": p.default_desi,
+        "default_gender": p.default_gender or None,
+        "default_age_group": p.default_age_group or None,
     }
 
 
@@ -116,6 +127,8 @@ def create(  # noqa: PLR0913
     default_kdv_rate: object,
     is_hygiene: object = False,
     default_desi: object = 1,
+    default_gender: str | None = None,
+    default_age_group: str | None = None,
 ) -> ProductClass:
     clean = _name(name)
     _check_name_free(clean)
@@ -124,6 +137,8 @@ def create(  # noqa: PLR0913
         "default_kdv_rate": _kdv(default_kdv_rate),
         "is_hygiene": _bool(is_hygiene, "is_hygiene"),
         "default_desi": validate_desi(default_desi, "default_desi"),
+        "default_gender": default_gender or "",
+        "default_age_group": default_age_group or "",
     }
     try:
         with transaction.atomic():
@@ -180,6 +195,13 @@ def _apply(pc: ProductClass, profile: ProductClassProfile, changes: dict) -> Non
         profile.default_desi = validate_desi(changes["default_desi"], "default_desi")
 
 
+def _apply_audience(profile: ProductClassProfile, changes: dict) -> None:
+    """The default gender and age group; None removes one."""
+    for field in ("default_gender", "default_age_group"):
+        if field in changes:
+            setattr(profile, field, changes[field] or "")
+
+
 @transaction.atomic
 def update(actor: User, class_id: int, changes: dict) -> ProductClass:
     """Apply the given fields. A size scheme change is refused while Products exist."""
@@ -191,6 +213,7 @@ def update(actor: User, class_id: int, changes: dict) -> ProductClass:
     before = _snapshot(pc)
 
     _apply(pc, profile, changes)
+    _apply_audience(profile, changes)
     profile.save()
 
     after = _snapshot(pc)

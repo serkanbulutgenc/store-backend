@@ -33,8 +33,10 @@ from store_backend.api.money import Money
 from store_backend.api.ordering import apply_ordering
 from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
+from store_backend.catalog.models import AgeGroup
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import Gender
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import Supplier
@@ -227,6 +229,8 @@ class ProductClassOut(Schema):
     default_kdv_rate: Money
     is_hygiene: bool
     default_desi: int
+    default_gender: Gender | None
+    default_age_group: AgeGroup | None
     product_count: int | None = None
 
 
@@ -240,6 +244,8 @@ class ProductClassIn(Schema):
     default_kdv_rate: Decimal
     is_hygiene: bool = False
     default_desi: int = 1
+    default_gender: Gender | None = None
+    default_age_group: AgeGroup | None = None
 
 
 class ProductClassPatch(Schema):
@@ -248,6 +254,8 @@ class ProductClassPatch(Schema):
     default_kdv_rate: Decimal | None = None
     is_hygiene: bool | None = None
     default_desi: int | None = None
+    default_gender: Gender | None = None  # null removes the default
+    default_age_group: AgeGroup | None = None  # null removes the default
 
 
 class AttributeOptionOut(Schema):
@@ -310,6 +318,8 @@ class ProductIn(Schema):
     kdv_rate: Decimal | None = None
     low_stock_threshold: int | None = None
     desi: int | None = None
+    gender: Gender | None = None  # None follows the Product class
+    age_group: AgeGroup | None = None
     slug: str | None = None
     description: str = ""
     # Owner only:
@@ -327,6 +337,8 @@ class ProductPatch(Schema):
     kdv_rate: Decimal | None = None
     low_stock_threshold: int | None = None
     desi: int | None = None
+    gender: Gender | None = None  # null goes back to the Product class default
+    age_group: AgeGroup | None = None
     slug: str | None = None
     description: str | None = None
     size_guide: str | None = None  # the Product's override; null or empty removes it
@@ -461,6 +473,10 @@ class ProductOut(Schema):
     kdv_rate: Money
     low_stock_threshold: int
     desi: int | None
+    gender: Gender | None  # in effect: the override or the class default
+    gender_inherited: bool  # True when the Product has no override
+    age_group: AgeGroup | None
+    age_group_inherited: bool
     description: str
     size_guide: str | None  # the Product's own override, not the class's
     fit_note: str
@@ -522,7 +538,13 @@ def create_product_class(request, data: ProductClassIn):
     response=ProductClassOut,
 )
 def update_product_class(request, class_id: int, data: ProductClassPatch):
-    changes = {k: v for k, v in data.dict(exclude_unset=True).items() if v is not None}
+    # For the other fields a null means "unchanged"; for these it clears.
+    clearable = {"default_gender", "default_age_group"}
+    changes = {
+        k: v
+        for k, v in data.dict(exclude_unset=True).items()
+        if v is not None or k in clearable
+    }
     pc = product_classes.update(request.auth, class_id, changes)
     return views.product_class_dict(pc, product_classes.product_count(pc.pk))
 
@@ -1121,6 +1143,8 @@ def create_product(request, data: ProductIn):
         kdv_rate=data.kdv_rate,
         low_stock_threshold=data.low_stock_threshold,
         desi=data.desi,
+        gender=data.gender,
+        age_group=data.age_group,
         slug=data.slug,
         description=data.description,
     )

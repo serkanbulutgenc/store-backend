@@ -31,7 +31,7 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 
 **Variant**: One purchasable colour/size combination of a Product, with its own stock, **SKU** and optional barcode.
 
-**Product class**: A kind of Product (clothing, footwear, underwear, accessory) that fixes its size scheme, default KDV rate, hygiene flag and default desi. The Owner creates, edits and deletes classes; a class with Products cannot be deleted and its size scheme is locked. A changed default KDV rate applies to Products created afterwards only.
+**Product class**: A kind of Product (clothing, footwear, underwear, accessory) that fixes its size scheme, default KDV rate, hygiene flag, default desi and, optionally, default **gender** and **age group** (who a Product is for; a single Product may override either, and a changed default reaches every Product without an override). The Owner creates, edits and deletes classes; a class with Products cannot be deleted and its size scheme is locked. A changed default KDV rate applies to Products created afterwards only.
 
 **Size scheme**: The fixed list of sizes allowed for a Product class (letters, numbers, shoe sizes, bra sizes, one-size).
 
@@ -139,6 +139,12 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 **Hygiene product**: A Product whose Product class is flagged as not returnable once opened (for example underwear). Shown with a note on the product page and in the cart.
 
 **Store settings**: The single Owner-edited record holding the seller's legal identity (name, tax or MERSIS number, address, contact, designated return carrier, complaint contact).
+
+**Marketplace**: An outside shopping site, such as Trendyol or Hepsiburada, where Aura Tekstil sells as one seller among many, with this store holding the master catalogue. This store itself is not a marketplace. _Avoid_: B2B platform, pazaryeri (in code and docs).
+
+**Product feed**: A file the store publishes at a fixed address for an outside service, such as Google Merchant Center, to read on its own schedule, listing what is for sale, one entry per Variant. _Avoid_: export (that is a file a Dashboard user downloads), XML (alone).
+
+**Import source**: One origin of XML product files, such as a supplier, with its saved **mapping** (which fields, categories, colours and sizes in the file mean which of the store's). It states whether the file's stock is the shop's own or the supplier's; a supplier's stock is information only and never changes the shop's stock. Owner-only. _Avoid_: feed (that is the Product feed, which goes out), integration.
 
 **Phase 1**: First release. Payments by bank transfer and cash on delivery only.
 

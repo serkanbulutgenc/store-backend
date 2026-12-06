@@ -413,6 +413,17 @@
         "title": "AdminStaticPageVersion",
         "type": "object"
       },
+      "AgeGroup": {
+        "enum": [
+          "newborn",
+          "infant",
+          "toddler",
+          "kids",
+          "adult"
+        ],
+        "title": "AgeGroup",
+        "type": "string"
+      },
       "ApprovalsWaiting": {
         "properties": {
           "count": {
@@ -4639,6 +4650,16 @@
         "title": "FieldDiffOut",
         "type": "object"
       },
+      "Gender": {
+        "description": "Who a Product is for. Fixed values the Product feed reads (ADR 0017).",
+        "enum": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "title": "Gender",
+        "type": "string"
+      },
       "Group": {
         "description": "How Sales rows are bucketed. Weeks start on Monday.",
         "enum": [
@@ -8391,10 +8412,30 @@
       },
       "ProductClassIn": {
         "properties": {
+          "default_age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "default_desi": {
             "default": 1,
             "title": "Default Desi",
             "type": "integer"
+          },
+          "default_gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "default_kdv_rate": {
             "anyOf": [
@@ -8431,9 +8472,29 @@
       },
       "ProductClassOut": {
         "properties": {
+          "default_age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "default_desi": {
             "title": "Default Desi",
             "type": "integer"
+          },
+          "default_gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "default_kdv_rate": {
             "examples": [
@@ -8485,13 +8546,25 @@
           "sizes",
           "default_kdv_rate",
           "is_hygiene",
-          "default_desi"
+          "default_desi",
+          "default_gender",
+          "default_age_group"
         ],
         "title": "ProductClassOut",
         "type": "object"
       },
       "ProductClassPatch": {
         "properties": {
+          "default_age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "default_desi": {
             "anyOf": [
               {
@@ -8502,6 +8575,16 @@
               }
             ],
             "title": "Default Desi"
+          },
+          "default_gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "default_kdv_rate": {
             "anyOf": [
@@ -8677,6 +8760,16 @@
       },
       "ProductIn": {
         "properties": {
+          "age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brand_id": {
             "anyOf": [
               {
@@ -8722,6 +8815,16 @@
               }
             ],
             "title": "Desi"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kdv_rate": {
             "anyOf": [
@@ -8891,6 +8994,20 @@
       },
       "ProductOut": {
         "properties": {
+          "age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "age_group_inherited": {
+            "title": "Age Group Inherited",
+            "type": "boolean"
+          },
           "attribute_values": {
             "items": {
               "$ref": "#/components/schemas/AttributeValueIO"
@@ -8961,6 +9078,20 @@
           "fit_note": {
             "title": "Fit Note",
             "type": "string"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gender_inherited": {
+            "title": "Gender Inherited",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -9073,6 +9204,10 @@
           "kdv_rate",
           "low_stock_threshold",
           "desi",
+          "gender",
+          "gender_inherited",
+          "age_group",
+          "age_group_inherited",
           "description",
           "size_guide",
           "fit_note",
@@ -9084,6 +9219,16 @@
       },
       "ProductPatch": {
         "properties": {
+          "age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brand_id": {
             "anyOf": [
               {
@@ -9153,6 +9298,16 @@
               }
             ],
             "title": "Fit Note"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kdv_rate": {
             "anyOf": [
