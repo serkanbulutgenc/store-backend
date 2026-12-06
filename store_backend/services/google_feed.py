@@ -29,6 +29,8 @@ NAMESPACE = "http://base.google.com/ns/1.0"
 ONE_SIZE = "one_size"
 CURRENCY = "TRY"
 ADDITIONAL_IMAGES_MAX = 10  # Google takes up to ten
+FEED_PATH = "/feeds/google.xml"
+MIN_IMAGE_SIDE = 500  # Google's smallest image, enforced from 2027-01-31
 TITLE_MAX = 150  # Google's limit; a Product's title may be longer
 
 _MARKDOWN_RULES = (
@@ -84,6 +86,7 @@ def _reasons(profile: ProductProfile, photos: list[ProductPhoto]) -> list[str]:
     """Why a published Product is not in the feed; empty when it is."""
     product = profile.product
     checks = (
+        ("kept_out", profile.keep_out_of_google),
         ("no_brand", profile.brand_id is None),
         (
             "no_image",
@@ -102,6 +105,59 @@ def left_out() -> dict[int, list[str]]:
     photos = browse.photos_by_product([p.product_id for p in profiles])
     reasons = {p.product_id: _reasons(p, photos[p.product_id]) for p in profiles}
     return {pk: why for pk, why in reasons.items() if why}
+
+
+def _flags(variants: list[dict], photos: list[ProductPhoto]) -> list[dict]:
+    """Things to look at that do not take the Product out of the feed."""
+    invalid, unsent = [], []
+    for v in variants:
+        code = v["barcode"]
+        if not code:
+            continue
+        if not gtin.is_valid_gtin(code):
+            invalid.append(v["sku"])
+        elif not gtin.google_accepts(code):
+            unsent.append(v["sku"])
+    small = any(
+        p.status == ProductPhoto.Status.READY
+        and min(p.width, p.height) < MIN_IMAGE_SIDE
+        for p in photos
+    )
+    flags = [
+        {"code": "invalid_barcode", "skus": invalid},
+        {"code": "barcode_not_sent", "skus": unsent},
+        {"code": "small_image", "skus": []},
+    ]
+    return [f for f in flags if f["skus"] or (f["code"] == "small_image" and small)]
+
+
+def feed_url() -> str:
+    return settings.STOREFRONT_URL.rstrip("/") + FEED_PATH
+
+
+def listing() -> dict:
+    """What the Dashboard shows: the feed address and every published Product that is
+    left out (with its reasons) or flagged."""
+    profiles = _profiles()
+    parent_ids = [p.product_id for p in profiles]
+    variants = browse.variants_by_product(parent_ids)
+    photos = browse.photos_by_product(parent_ids)
+    rows = []
+    for profile in sorted(profiles, key=lambda p: p.product.title):
+        pk = profile.product_id
+        reasons = _reasons(profile, photos[pk])
+        flags = _flags(variants[pk], photos[pk])
+        if reasons or flags:
+            rows.append(
+                {
+                    "id": pk,
+                    "title": profile.product.title,
+                    "left_out": bool(reasons),
+                    "reasons": reasons,
+                    "flags": flags,
+                },
+            )
+    return {"feed_url": feed_url(), "products": rows}
 
 
 def _price(amount: Decimal) -> str:
