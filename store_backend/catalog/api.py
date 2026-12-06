@@ -434,6 +434,10 @@ class VariantOut(Schema):
     product_id: int
     sku: str
     barcode: str | None
+    barcode_is_valid_gtin: bool | None = Field(
+        description="Null without a barcode. A barcode that is not a valid GTIN is "
+        "kept, but the Product feed will not send it.",
+    )
     colour: ColourOut
     size: str
     price_override: Money | None
