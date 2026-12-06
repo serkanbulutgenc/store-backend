@@ -27,6 +27,7 @@ from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import CategoryProfile
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import google_taxonomy
 from store_backend.services import media
 from store_backend.shop.models import MenuItem
 
@@ -55,6 +56,7 @@ EDITABLE = frozenset(
         "image_alt",
         "show_on_home",
         "home_order",
+        "google_category_id",
     },
 )
 
@@ -148,6 +150,37 @@ def visible_ids_under(category: Category) -> list[int]:
     return ids
 
 
+# --- Google category ---------------------------------------------------------
+
+
+def google_category_choices() -> dict[str, int]:
+    """Each Category path -> its own Google category ID, for those that have one."""
+    return dict(
+        Category.objects.filter(profile__google_category_id__isnull=False).values_list(
+            "path",
+            "profile__google_category_id",
+        ),
+    )
+
+
+def google_category_for(
+    category: Category,
+    choices: dict[str, int] | None = None,
+) -> tuple[int, bool] | None:
+    """The Google category in effect: (ID, inherited), the nearest own choice going up.
+
+    `choices` (see `google_category_choices`) saves a query per Category when a whole
+    list is built.
+    """
+    if choices is None:
+        choices = google_category_choices()
+    for level in range(category.depth, 0, -1):
+        ident = choices.get(category.path[: level * Category.steplen])
+        if ident is not None:
+            return ident, level < category.depth
+    return None
+
+
 # --- editing ---------------------------------------------------------------
 
 
@@ -171,6 +204,12 @@ def update(category: Category, changes: dict[str, object]) -> Category:
     ):
         field = "home_order"
         msg = f"Sıra 0 ile {MAX_HOME_ORDER} arasında olmalı."
+        raise _invalid(field, msg)
+    if changes.get("google_category_id") is not None and not google_taxonomy.get(
+        changes["google_category_id"],
+    ):
+        field = "google_category_id"
+        msg = "Geçerli bir Google kategorisi seçin."
         raise _invalid(field, msg)
     for field, value in changes.items():
         if field in limits:

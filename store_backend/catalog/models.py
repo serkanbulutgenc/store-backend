@@ -403,6 +403,12 @@ class CategoryProfile(models.Model):
         default=0,
         help_text="Position in the homepage row; ties fall back to the name.",
     )
+    google_category_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Google's product category ID; subcategories without their own "
+        "take the nearest ancestor's.",
+    )
     image_original = models.CharField(max_length=255, blank=True)
     image_width = models.PositiveIntegerField(default=0)
     image_height = models.PositiveIntegerField(default=0)

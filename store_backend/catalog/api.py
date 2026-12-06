@@ -47,6 +47,7 @@ from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import catalog_views as views
 from store_backend.services import categories
+from store_backend.services import google_taxonomy
 from store_backend.services import media
 from store_backend.services import product_classes
 from store_backend.services import size_guides
@@ -177,6 +178,19 @@ class CategoryImageOut(Schema):
     error: str
 
 
+class GoogleCategoryOut(Schema):
+    id: int
+    path: str
+    inherited: bool = Field(
+        description="True when it comes from an ancestor, not the Category itself.",
+    )
+
+
+class GoogleCategoryChoiceOut(Schema):
+    id: int
+    path: str
+
+
 class CategoryOut(Schema):
     id: int
     name: str
@@ -193,6 +207,7 @@ class CategoryOut(Schema):
     description: str
     seo_title: str
     seo_description: str
+    google_category: GoogleCategoryOut | None
     image: CategoryImageOut | None
 
 
@@ -209,6 +224,7 @@ class CategoryPatch(Schema):
     show_on_home: bool | None = None
     home_order: int | None = None
     image_alt: str | None = None
+    google_category_id: int | None = None  # null removes the Category's own choice
 
 
 class CategoryReorderIn(Schema):
@@ -922,10 +938,22 @@ def delete_supplier(request, supplier_id: int):
 def list_categories(request):
     counts = categories.product_counts()
     menu_counts = categories.menu_item_counts()
+    google = categories.google_category_choices()
     return [
-        views.category_dict(c, counts, menu_counts)
+        views.category_dict(c, counts, menu_counts, google)
         for c in Category.objects.all().order_by("path")
     ]
+
+
+@router.get(
+    "/google-categories",
+    auth=requires(Perm.VIEW_PRODUCTS),
+    operation_id="catalog_search_google_categories",
+    response=list[GoogleCategoryChoiceOut],
+)
+def search_google_categories(request, q: str = ""):
+    """Google's product categories matching the typed words, at most 20."""
+    return [{"id": e.id, "path": e.path} for e in google_taxonomy.search(q)]
 
 
 @router.post(
