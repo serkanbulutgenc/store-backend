@@ -240,6 +240,9 @@ class PagePhotoOut(Schema):
 class PageVariantOut(Schema):
     id: int
     sku: str
+    gtin: str | None = Field(
+        description="The barcode, when a Product feed would send it as a GTIN.",
+    )
     colour: SwatchOut
     size: str
     path: str = Field(
@@ -259,6 +262,9 @@ class AttributeBlockOut(Schema):
 
 class ProductDetailOut(ProductCardOut):
     description: str
+    feed_group_id: str = Field(
+        description="The Product's grouping of Variants in the Product feed.",
+    )
     brand: BrandOut | None
     breadcrumbs: list[CrumbOut]
     is_hygiene: bool

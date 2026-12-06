@@ -53,6 +53,7 @@ from store_backend.services import attributes
 from store_backend.services import campaign_pricing
 from store_backend.services import catalog
 from store_backend.services import categories
+from store_backend.services import gtin
 from store_backend.services import reviews
 from store_backend.services import search
 from store_backend.services import size_guides
@@ -713,6 +714,7 @@ def detail(slug: str) -> dict:
     return {
         **card,
         "description": product.description or "",
+        "feed_group_id": catalog.feed_group_id(product.pk),
         "brand": (
             {
                 "id": profile.brand_id,
@@ -731,6 +733,7 @@ def detail(slug: str) -> dict:
             {
                 "id": v["id"],
                 "sku": v["sku"],
+                "gtin": gtin.google_value(v["barcode"]),
                 "colour": {
                     "id": v["colour"].pk,
                     "name": v["colour"].name,

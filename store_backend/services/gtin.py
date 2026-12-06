@@ -25,6 +25,11 @@ GOOGLE_LENGTHS = (12, 13, 14)
 GOOGLE_REFUSED_PREFIXES = ("02", "04", "2", "98", "99")
 
 
+def google_value(code: str | None) -> str | None:
+    """The barcode as the feed and the page's structured data send it, or None."""
+    return code if code and google_accepts(code) else None
+
+
 def google_accepts(code: str) -> bool:
     """A valid GTIN of a type Google takes (UPC-12, EAN-13, ITF-14) and not one of
     the prefixes it rejects. The rest is kept in the shop but not sent."""

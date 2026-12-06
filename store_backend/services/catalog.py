@@ -333,6 +333,11 @@ def kdv_rate_for(product: Product) -> Decimal:
     return parent.product_class.profile.default_kdv_rate
 
 
+def feed_group_id(parent_id: int) -> str:
+    """The Product feed's grouping of a Product's Variants; as permanent as its id."""
+    return f"p{parent_id}"
+
+
 def gender_for(product: Product) -> str | None:
     """Who it is for: the Product's own override or its class default, if any."""
     parent = product.parent or product

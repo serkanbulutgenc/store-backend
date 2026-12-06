@@ -51,11 +51,6 @@ def plain_text(markdown: str) -> str:
     return text.strip()
 
 
-def group_id(parent_id: int) -> str:
-    """The feed's grouping of a Product's Variants; as permanent as the Product's id."""
-    return f"p{parent_id}"
-
-
 def _absolute(url: str) -> str:
     if url.startswith(("http://", "https://")):
         return url
@@ -188,7 +183,7 @@ def entries() -> list[dict[str, str | list[str]]]:
         for v in variants[product.pk]:
             row = {
                 "id": v["feed_id"],
-                "item_group_id": group_id(product.pk),
+                "item_group_id": catalog.feed_group_id(product.pk),
                 "title": product.title[:TITLE_MAX],
                 "description": plain_text(product.description or ""),
                 "link": _absolute(
@@ -202,8 +197,8 @@ def entries() -> list[dict[str, str | list[str]]]:
             }
             if profile.campaign_pct:
                 row["sale_price"] = _price(browse.variant_price(v, profile))
-            if v["barcode"] and gtin.google_accepts(v["barcode"]):
-                row["gtin"] = v["barcode"]
+            if sendable := gtin.google_value(v["barcode"]):
+                row["gtin"] = sendable
             else:
                 row["identifier_exists"] = "no"
             images = _image_urls(photos[product.pk], v["colour"].pk)
