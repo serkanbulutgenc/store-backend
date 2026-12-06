@@ -5558,6 +5558,173 @@
         "title": "ImportRowOut",
         "type": "object"
       },
+      "ImportSourceIn": {
+        "properties": {
+          "group_field": {
+            "default": "",
+            "title": "Group Field",
+            "type": "string"
+          },
+          "item_path": {
+            "title": "Item Path",
+            "type": "string"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mapping",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shape": {
+            "title": "Shape",
+            "type": "string"
+          },
+          "variant_path": {
+            "default": "",
+            "title": "Variant Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "shape",
+          "item_path"
+        ],
+        "title": "ImportSourceIn",
+        "type": "object"
+      },
+      "ImportSourceOut": {
+        "properties": {
+          "group_field": {
+            "title": "Group Field",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_path": {
+            "title": "Item Path",
+            "type": "string"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mapping",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shape": {
+            "title": "Shape",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "variant_path": {
+            "title": "Variant Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shape",
+          "item_path",
+          "variant_path",
+          "group_field",
+          "mapping",
+          "updated_at"
+        ],
+        "title": "ImportSourceOut",
+        "type": "object"
+      },
+      "ImportSourcePatch": {
+        "properties": {
+          "group_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Field"
+          },
+          "item_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Path"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          },
+          "variant_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Path"
+          }
+        },
+        "title": "ImportSourcePatch",
+        "type": "object"
+      },
       "Input": {
         "properties": {
           "page": {
@@ -5575,6 +5742,34 @@
           }
         },
         "title": "Input",
+        "type": "object"
+      },
+      "InspectIn": {
+        "properties": {
+          "item_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Path"
+          },
+          "variant_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Path"
+          }
+        },
+        "title": "InspectIn",
         "type": "object"
       },
       "InviteIn": {
@@ -11943,6 +12138,42 @@
         "title": "StockOut",
         "type": "object"
       },
+      "StoreFieldOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "multiple": {
+            "title": "Multiple",
+            "type": "boolean"
+          },
+          "required_for": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required For",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "level",
+          "required_for",
+          "multiple"
+        ],
+        "title": "StoreFieldOut",
+        "type": "object"
+      },
       "SupplierIn": {
         "properties": {
           "code": {
@@ -12887,6 +13118,106 @@
           "percentage"
         ],
         "title": "WinningCampaignOut",
+        "type": "object"
+      },
+      "XmlElementOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "count"
+        ],
+        "title": "XmlElementOut",
+        "type": "object"
+      },
+      "XmlFieldOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "repeated": {
+            "title": "Repeated",
+            "type": "boolean"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "path",
+          "samples",
+          "repeated"
+        ],
+        "title": "XmlFieldOut",
+        "type": "object"
+      },
+      "XmlInspectionOut": {
+        "properties": {
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/XmlElementOut"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/XmlFieldOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "item_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Count"
+          },
+          "variant_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Count"
+          },
+          "variant_fields": {
+            "items": {
+              "$ref": "#/components/schemas/XmlFieldOut"
+            },
+            "title": "Variant Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "elements",
+          "item_count",
+          "fields",
+          "variant_count",
+          "variant_fields"
+        ],
+        "title": "XmlInspectionOut",
         "type": "object"
       },
       "ZoneOut": {
@@ -19102,6 +19433,285 @@
           }
         ],
         "summary": "Update Product Image",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources": {
+      "get": {
+        "operationId": "catalog_list_import_sources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ImportSourceOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Import Sources",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "post": {
+        "operationId": "catalog_create_import_source",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportSourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSourceOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Import Source",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/fields": {
+      "get": {
+        "description": "The store fields a source can map, and which are required for each shape.",
+        "operationId": "catalog_import_source_fields",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoreFieldOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Import Source Fields",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/inspect": {
+      "post": {
+        "description": "The elements of an XML file and, for the chosen product and variant element,\ntheir fields with sample values. Nothing is stored or imported.",
+        "operationId": "catalog_inspect_xml",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "item_path": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Item Path"
+                  },
+                  "variant_path": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Variant Path"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XmlInspectionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Inspect Xml",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}": {
+      "delete": {
+        "operationId": "catalog_delete_import_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Import Source",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "get": {
+        "operationId": "catalog_get_import_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSourceOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Import Source",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "patch": {
+        "operationId": "catalog_update_import_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportSourcePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSourceOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Update Import Source",
         "tags": [
           "catalog"
         ]
