@@ -410,13 +410,13 @@ def product_card(
     }
 
 
-def _variant_shelf(variant: dict, profile: ProductProfile) -> Decimal:
+def variant_shelf(variant: dict, profile: ProductProfile) -> Decimal:
     override = variant["price_override"]
     return override if override is not None else profile.shelf_price
 
 
-def _variant_price(variant: dict, profile: ProductProfile) -> Decimal:
-    shelf = _variant_shelf(variant, profile)
+def variant_price(variant: dict, profile: ProductProfile) -> Decimal:
+    shelf = variant_shelf(variant, profile)
     if not profile.campaign_pct:
         return shelf
     return campaign_pricing.discounted(shelf, profile.campaign_pct)
@@ -437,6 +437,8 @@ def variants_by_product(parent_ids: list[int]) -> dict[int, list[dict]]:
                 "colour": v.colour,
                 "size": v.size,
                 "sku": v.sku,
+                "feed_id": v.feed_id,
+                "barcode": v.barcode,
                 "available": max(v.available or 0, 0),
                 "price_override": v.price_override,
             },
@@ -736,8 +738,8 @@ def detail(slug: str) -> dict:
                 },
                 "size": v["size"],
                 "path": catalog.variant_path(profile.slug, v["colour"].pk, v["size"]),
-                "price": _variant_price(v, profile),
-                "shelf_price": _variant_shelf(v, profile)
+                "price": variant_price(v, profile),
+                "shelf_price": variant_shelf(v, profile)
                 if profile.campaign_pct
                 else None,
                 "available": v["available"],
