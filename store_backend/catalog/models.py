@@ -983,3 +983,32 @@ class HomepageLayout(ApprovalFields):
 
     def __str__(self) -> str:
         return "Homepage layout"
+
+
+class ImportSource(models.Model):
+    """A named origin of XML product files and how its fields map to store fields.
+
+    Nested files have a product element with a variant element inside; flat files have
+    one row per Variant, grouped into Products by `group_field`. Mapping paths are
+    relative to the product element (product fields) or the variant element, or the row
+    (variant fields): `title`, `images/image`, `@id`, `price/@currency`.
+    """
+
+    class Shape(models.TextChoices):
+        NESTED = "nested", "Nested"
+        FLAT = "flat", "Flat"
+
+    name = models.CharField(max_length=100, unique=True)
+    shape = models.CharField(max_length=8, choices=Shape)
+    item_path = models.CharField(max_length=500)
+    variant_path = models.CharField(max_length=500, blank=True)
+    group_field = models.CharField(max_length=200, blank=True)
+    mapping = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
