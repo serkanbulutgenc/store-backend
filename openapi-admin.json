@@ -4622,6 +4622,66 @@
         "title": "ExpiringTransfers",
         "type": "object"
       },
+      "FeedFlagOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "skus": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skus",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "skus"
+        ],
+        "title": "FeedFlagOut",
+        "type": "object"
+      },
+      "FeedRowOut": {
+        "properties": {
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/FeedFlagOut"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "left_out",
+          "reasons",
+          "flags"
+        ],
+        "title": "FeedRowOut",
+        "type": "object"
+      },
       "FeesOut": {
         "properties": {
           "cod": {
@@ -4722,6 +4782,27 @@
           "inherited"
         ],
         "title": "GoogleCategoryOut",
+        "type": "object"
+      },
+      "GoogleFeedOut": {
+        "properties": {
+          "feed_url": {
+            "title": "Feed Url",
+            "type": "string"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/FeedRowOut"
+            },
+            "title": "Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "feed_url",
+          "products"
+        ],
+        "title": "GoogleFeedOut",
         "type": "object"
       },
       "Group": {
@@ -9169,6 +9250,10 @@
             "title": "Kdv Rate",
             "type": "string"
           },
+          "keep_out_of_google": {
+            "title": "Keep Out Of Google",
+            "type": "boolean"
+          },
           "low_stock_threshold": {
             "title": "Low Stock Threshold",
             "type": "integer"
@@ -9272,6 +9357,7 @@
           "gender_inherited",
           "age_group",
           "age_group_inherited",
+          "keep_out_of_google",
           "description",
           "size_guide",
           "fit_note",
@@ -9386,6 +9472,17 @@
               }
             ],
             "title": "Kdv Rate"
+          },
+          "keep_out_of_google": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Out Of Google"
           },
           "low_stock_threshold": {
             "anyOf": [
@@ -18311,6 +18408,34 @@
           }
         ],
         "summary": "Search Google Categories",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/google-feed": {
+      "get": {
+        "description": "The feed address, and the published Products left out of it or flagged.",
+        "operationId": "catalog_google_feed",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleFeedOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Google Feed Listing",
         "tags": [
           "catalog"
         ]

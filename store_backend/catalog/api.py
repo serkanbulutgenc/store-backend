@@ -47,6 +47,7 @@ from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import catalog_views as views
 from store_backend.services import categories
+from store_backend.services import google_feed
 from store_backend.services import google_taxonomy
 from store_backend.services import media
 from store_backend.services import product_classes
@@ -355,6 +356,7 @@ class ProductPatch(Schema):
     desi: int | None = None
     gender: Gender | None = None  # null goes back to the Product class default
     age_group: AgeGroup | None = None
+    keep_out_of_google: bool | None = None
     slug: str | None = None
     description: str | None = None
     size_guide: str | None = None  # the Product's override; null or empty removes it
@@ -497,6 +499,7 @@ class ProductOut(Schema):
     gender_inherited: bool  # True when the Product has no override
     age_group: AgeGroup | None
     age_group_inherited: bool
+    keep_out_of_google: bool
     description: str
     size_guide: str | None  # the Product's own override, not the class's
     fit_note: str
@@ -1491,3 +1494,32 @@ def reorder_product_images(request, product_id: int, data: ImageOrderIn):
     product = catalog.get_product(product_id)
     media.reorder(request.auth, product, data.ids)
     return [views.image_dict(i) for i in _images(product)]
+
+
+class FeedFlagOut(Schema):
+    code: str
+    skus: list[str]  # the Variants concerned, if any
+
+
+class FeedRowOut(Schema):
+    id: int
+    title: str
+    left_out: bool
+    reasons: list[str]
+    flags: list[FeedFlagOut]
+
+
+class GoogleFeedOut(Schema):
+    feed_url: str
+    products: list[FeedRowOut]
+
+
+@router.get(
+    "/google-feed",
+    auth=requires(Perm.VIEW_PRODUCTS),
+    operation_id="catalog_google_feed",
+    response=GoogleFeedOut,
+)
+def google_feed_listing(request):
+    """The feed address, and the published Products left out of it or flagged."""
+    return google_feed.listing()

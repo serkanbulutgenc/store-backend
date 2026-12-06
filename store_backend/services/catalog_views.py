@@ -201,6 +201,7 @@ def product_dict(user: Any, product: Product) -> dict:
         "gender_inherited": not profile.gender,
         "age_group": catalog.age_group_for(product),
         "age_group_inherited": not profile.age_group,
+        "keep_out_of_google": profile.keep_out_of_google,
         "description": product.description or "",
         "size_guide": profile.size_guide or None,
         "fit_note": profile.fit_note,

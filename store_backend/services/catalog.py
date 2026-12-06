@@ -612,6 +612,7 @@ PRODUCT_FIELDS = frozenset(
         "desi",
         "gender",
         "age_group",
+        "keep_out_of_google",
         "slug",
         "description",
         "size_guide",
@@ -690,6 +691,8 @@ def update_product(  # noqa: C901, PLR0912, PLR0915
     for name in ("gender", "age_group"):
         if name in changes:
             setattr(profile, name, changes[name] or "")
+    if "keep_out_of_google" in changes:
+        profile.keep_out_of_google = bool(changes["keep_out_of_google"])
     if "size_guide" in changes:
         profile.size_guide = size_guides.clean(changes["size_guide"], "size_guide")
     if "fit_note" in changes:

@@ -209,6 +209,8 @@ class ProductProfile(models.Model):
     # Empty follows the Product class default.
     gender = models.CharField(max_length=8, choices=Gender, blank=True)
     age_group = models.CharField(max_length=8, choices=AgeGroup, blank=True)
+    # The Owner or Staff keeps the Product out of the Google Product feed.
+    keep_out_of_google = models.BooleanField(default=False)
     # Storefront search; maintained only by `services.search.reindex`.
     search_text = models.TextField(blank=True, editable=False)
     search_vector = SearchVectorField(null=True, editable=False)
