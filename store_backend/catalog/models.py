@@ -8,6 +8,7 @@ fields off them one-to-one, so Oscar's tables are never forked.
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -252,6 +253,11 @@ class SlugRedirect(models.Model):
         return f"{self.old_slug} -> {self.product_id}"
 
 
+def new_feed_id() -> str:
+    """A Product feed ID: random, so it can never collide with or reuse another."""
+    return uuid.uuid4().hex
+
+
 class VariantProfile(models.Model):
     """Colour x size of one Variant (an Oscar child Product)."""
 
@@ -269,6 +275,13 @@ class VariantProfile(models.Model):
     colour = models.ForeignKey(Colour, on_delete=models.PROTECT, related_name="+")
     size = models.CharField(max_length=16)
     sku = models.CharField(max_length=64, unique=True)
+    # The Variant's ID in the Product feed: set once, never edited (ADR 0016).
+    feed_id = models.CharField(
+        max_length=32,
+        unique=True,
+        editable=False,
+        default=new_feed_id,
+    )
     barcode = models.CharField(max_length=64, null=True, blank=True, unique=True)
     price_override = money_field(null=True, blank=True, help_text="KDV-inclusive.")
 
