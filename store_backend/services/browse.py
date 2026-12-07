@@ -51,7 +51,9 @@ from store_backend.catalog.models import VariantProfile
 from store_backend.catalog.sizes import SIZES
 from store_backend.services import attributes
 from store_backend.services import campaign_pricing
+from store_backend.services import catalog
 from store_backend.services import categories
+from store_backend.services import gtin
 from store_backend.services import reviews
 from store_backend.services import search
 from store_backend.services import size_guides
@@ -409,13 +411,13 @@ def product_card(
     }
 
 
-def _variant_shelf(variant: dict, profile: ProductProfile) -> Decimal:
+def variant_shelf(variant: dict, profile: ProductProfile) -> Decimal:
     override = variant["price_override"]
     return override if override is not None else profile.shelf_price
 
 
-def _variant_price(variant: dict, profile: ProductProfile) -> Decimal:
-    shelf = _variant_shelf(variant, profile)
+def variant_price(variant: dict, profile: ProductProfile) -> Decimal:
+    shelf = variant_shelf(variant, profile)
     if not profile.campaign_pct:
         return shelf
     return campaign_pricing.discounted(shelf, profile.campaign_pct)
@@ -436,6 +438,8 @@ def variants_by_product(parent_ids: list[int]) -> dict[int, list[dict]]:
                 "colour": v.colour,
                 "size": v.size,
                 "sku": v.sku,
+                "feed_id": v.feed_id,
+                "barcode": v.barcode,
                 "available": max(v.available or 0, 0),
                 "price_override": v.price_override,
             },
@@ -710,6 +714,7 @@ def detail(slug: str) -> dict:
     return {
         **card,
         "description": product.description or "",
+        "feed_group_id": catalog.feed_group_id(product.pk),
         "brand": (
             {
                 "id": profile.brand_id,
@@ -728,14 +733,16 @@ def detail(slug: str) -> dict:
             {
                 "id": v["id"],
                 "sku": v["sku"],
+                "gtin": gtin.google_value(v["barcode"]),
                 "colour": {
                     "id": v["colour"].pk,
                     "name": v["colour"].name,
                     "hex_code": v["colour"].hex_code,
                 },
                 "size": v["size"],
-                "price": _variant_price(v, profile),
-                "shelf_price": _variant_shelf(v, profile)
+                "path": catalog.variant_path(profile.slug, v["colour"].pk, v["size"]),
+                "price": variant_price(v, profile),
+                "shelf_price": variant_shelf(v, profile)
                 if profile.campaign_pct
                 else None,
                 "available": v["available"],

@@ -413,6 +413,17 @@
         "title": "AdminStaticPageVersion",
         "type": "object"
       },
+      "AgeGroup": {
+        "enum": [
+          "newborn",
+          "infant",
+          "toddler",
+          "kids",
+          "adult"
+        ],
+        "title": "AgeGroup",
+        "type": "string"
+      },
       "ApprovalsWaiting": {
         "properties": {
           "count": {
@@ -1802,6 +1813,27 @@
           "cost_price"
         ],
         "title": "BelowCostOut",
+        "type": "object"
+      },
+      "BrakeOut": {
+        "properties": {
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "tripped": {
+            "title": "Tripped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tripped",
+          "reasons"
+        ],
+        "title": "BrakeOut",
         "type": "object"
       },
       "BrandOut": {
@@ -3480,6 +3512,30 @@
         "title": "CategoryIn",
         "type": "object"
       },
+      "CategoryMatch": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "integer"
+          },
+          "product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Class"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "CategoryMatch",
+        "type": "object"
+      },
       "CategoryMoveIn": {
         "properties": {
           "parent_id": {
@@ -3510,6 +3566,16 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "google_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoogleCategoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "home_order": {
             "title": "Home Order",
@@ -3593,6 +3659,7 @@
           "description",
           "seo_title",
           "seo_description",
+          "google_category",
           "image"
         ],
         "title": "CategoryOut",
@@ -3610,6 +3677,17 @@
               }
             ],
             "title": "Description"
+          },
+          "google_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google Category Id"
           },
           "home_order": {
             "anyOf": [
@@ -4589,6 +4667,66 @@
         "title": "ExpiringTransfers",
         "type": "object"
       },
+      "FeedFlagOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "skus": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skus",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "skus"
+        ],
+        "title": "FeedFlagOut",
+        "type": "object"
+      },
+      "FeedRowOut": {
+        "properties": {
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/FeedFlagOut"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "left_out",
+          "reasons",
+          "flags"
+        ],
+        "title": "FeedRowOut",
+        "type": "object"
+      },
       "FeesOut": {
         "properties": {
           "cod": {
@@ -4637,6 +4775,134 @@
           "changed"
         ],
         "title": "FieldDiffOut",
+        "type": "object"
+      },
+      "FileValueOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count",
+          "matched"
+        ],
+        "title": "FileValueOut",
+        "type": "object"
+      },
+      "FileValuesOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "colours": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Sizes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "categories",
+          "colours",
+          "sizes"
+        ],
+        "title": "FileValuesOut",
+        "type": "object"
+      },
+      "Gender": {
+        "description": "Who a Product is for. Fixed values the Product feed reads (ADR 0017).",
+        "enum": [
+          "male",
+          "female",
+          "unisex"
+        ],
+        "title": "Gender",
+        "type": "string"
+      },
+      "GoogleCategoryChoiceOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path"
+        ],
+        "title": "GoogleCategoryChoiceOut",
+        "type": "object"
+      },
+      "GoogleCategoryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inherited": {
+            "description": "True when it comes from an ancestor, not the Category itself.",
+            "title": "Inherited",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "inherited"
+        ],
+        "title": "GoogleCategoryOut",
+        "type": "object"
+      },
+      "GoogleFeedOut": {
+        "properties": {
+          "feed_url": {
+            "title": "Feed Url",
+            "type": "string"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/FeedRowOut"
+            },
+            "title": "Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "feed_url",
+          "products"
+        ],
+        "title": "GoogleFeedOut",
         "type": "object"
       },
       "Group": {
@@ -4778,6 +5044,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ContactRepliesWaiting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "import_stops": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportStops"
               },
               {
                 "type": "null"
@@ -5392,6 +5668,659 @@
         "title": "ImportRowOut",
         "type": "object"
       },
+      "ImportRunOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingItemOut"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "photos_done": {
+            "title": "Photos Done",
+            "type": "integer"
+          },
+          "photos_total": {
+            "title": "Photos Total",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RunResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stopped_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stopped Reasons",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "trigger",
+          "waiting",
+          "done",
+          "total",
+          "photos_done",
+          "photos_total",
+          "stopped_reasons",
+          "missing",
+          "results",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "ImportRunOut",
+        "type": "object"
+      },
+      "ImportSourceIn": {
+        "properties": {
+          "category_matches": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CategoryMatch"
+            },
+            "title": "Category Matches",
+            "type": "object"
+          },
+          "colour_matches": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Colour Matches",
+            "type": "object"
+          },
+          "default_product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Class"
+          },
+          "fetch_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetch Every Hours"
+          },
+          "group_field": {
+            "default": "",
+            "title": "Group Field",
+            "type": "string"
+          },
+          "item_path": {
+            "title": "Item Path",
+            "type": "string"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mapping",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overwrite": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overwrite"
+          },
+          "price_markup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Markup"
+          },
+          "price_round": {
+            "default": 1,
+            "title": "Price Round",
+            "type": "integer"
+          },
+          "shape": {
+            "title": "Shape",
+            "type": "string"
+          },
+          "size_matches": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Size Matches",
+            "type": "object"
+          },
+          "stock_mode": {
+            "default": "theirs",
+            "title": "Stock Mode",
+            "type": "string"
+          },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          },
+          "variant_path": {
+            "default": "",
+            "title": "Variant Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "shape",
+          "item_path"
+        ],
+        "title": "ImportSourceIn",
+        "type": "object"
+      },
+      "ImportSourceOut": {
+        "properties": {
+          "category_matches": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CategoryMatch"
+            },
+            "title": "Category Matches",
+            "type": "object"
+          },
+          "colour_matches": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Colour Matches",
+            "type": "object"
+          },
+          "default_product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Class"
+          },
+          "fetch_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetch Every Hours"
+          },
+          "group_field": {
+            "title": "Group Field",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_path": {
+            "title": "Item Path",
+            "type": "string"
+          },
+          "last_scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scheduled At"
+          },
+          "last_scheduled_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linked_products": {
+            "title": "Linked Products",
+            "type": "integer"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mapping",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "overwrite": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Overwrite",
+            "type": "array"
+          },
+          "price_markup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Markup"
+          },
+          "price_round": {
+            "title": "Price Round",
+            "type": "integer"
+          },
+          "shape": {
+            "title": "Shape",
+            "type": "string"
+          },
+          "size_matches": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Size Matches",
+            "type": "object"
+          },
+          "stock_mode": {
+            "title": "Stock Mode",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "variant_path": {
+            "title": "Variant Path",
+            "type": "string"
+          },
+          "waiting_new": {
+            "title": "Waiting New",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shape",
+          "item_path",
+          "variant_path",
+          "group_field",
+          "mapping",
+          "category_matches",
+          "colour_matches",
+          "size_matches",
+          "stock_mode",
+          "price_markup",
+          "price_round",
+          "overwrite",
+          "url",
+          "fetch_every_hours",
+          "last_scheduled_at",
+          "last_scheduled_run",
+          "waiting_new",
+          "linked_products",
+          "updated_at"
+        ],
+        "title": "ImportSourceOut",
+        "type": "object"
+      },
+      "ImportSourcePatch": {
+        "properties": {
+          "category_matches": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CategoryMatch"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Matches"
+          },
+          "colour_matches": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour Matches"
+          },
+          "default_product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Class"
+          },
+          "fetch_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetch Every Hours"
+          },
+          "group_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Field"
+          },
+          "item_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Path"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "overwrite": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overwrite"
+          },
+          "price_markup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Markup"
+          },
+          "price_round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Round"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          },
+          "size_matches": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Matches"
+          },
+          "stock_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Mode"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "variant_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Path"
+          }
+        },
+        "title": "ImportSourcePatch",
+        "type": "object"
+      },
+      "ImportStopRow": {
+        "properties": {
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stopped_at": {
+            "format": "date-time",
+            "title": "Stopped At",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "source",
+          "run_id",
+          "status",
+          "trigger",
+          "reasons",
+          "stopped_at"
+        ],
+        "title": "ImportStopRow",
+        "type": "object"
+      },
+      "ImportStops": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportStopRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "rows"
+        ],
+        "title": "ImportStops",
+        "type": "object"
+      },
       "Input": {
         "properties": {
           "page": {
@@ -5409,6 +6338,34 @@
           }
         },
         "title": "Input",
+        "type": "object"
+      },
+      "InspectIn": {
+        "properties": {
+          "item_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Path"
+          },
+          "variant_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Path"
+          }
+        },
+        "title": "InspectIn",
         "type": "object"
       },
       "InviteIn": {
@@ -6497,6 +7454,24 @@
           "static_page"
         ],
         "title": "MenuTargetOut",
+        "type": "object"
+      },
+      "MissingItemOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title"
+        ],
+        "title": "MissingItemOut",
         "type": "object"
       },
       "NameIn": {
@@ -7641,6 +8616,29 @@
         "title": "OrderVoucherOut",
         "type": "object"
       },
+      "OverwritableOut": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "default"
+        ],
+        "title": "OverwritableOut",
+        "type": "object"
+      },
       "PagedAdminReviewOut": {
         "properties": {
           "items": {
@@ -8261,6 +9259,268 @@
         "title": "PictureBannerOut",
         "type": "object"
       },
+      "PlannedChangeOut": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "field",
+          "label",
+          "old",
+          "new",
+          "variant"
+        ],
+        "title": "PlannedChangeOut",
+        "type": "object"
+      },
+      "PlannedItemOut": {
+        "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "brand_is_new": {
+            "title": "Brand Is New",
+            "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "description_cut": {
+            "title": "Description Cut",
+            "type": "boolean"
+          },
+          "missing_variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Variants",
+            "type": "array"
+          },
+          "new_variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "New Variants",
+            "type": "array"
+          },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "product_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Class"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedVariantOut"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "status",
+          "reasons",
+          "category",
+          "product_class",
+          "price",
+          "brand",
+          "brand_is_new",
+          "description",
+          "description_cut",
+          "photo_count",
+          "variants",
+          "changes",
+          "new_variants",
+          "missing_variants"
+        ],
+        "title": "PlannedItemOut",
+        "type": "object"
+      },
+      "PlannedVariantOut": {
+        "properties": {
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barcode"
+          },
+          "barcode_exists": {
+            "title": "Barcode Exists",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "file_stock": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Stock"
+          },
+          "photos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          },
+          "stock_applies": {
+            "title": "Stock Applies",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "colour",
+          "size",
+          "barcode",
+          "barcode_exists",
+          "file_stock",
+          "stock_applies",
+          "price",
+          "photos"
+        ],
+        "title": "PlannedVariantOut",
+        "type": "object"
+      },
       "Preset": {
         "enum": [
           "today",
@@ -8271,6 +9531,75 @@
         ],
         "title": "Preset",
         "type": "string"
+      },
+      "PreviewCounts": {
+        "properties": {
+          "linked": {
+            "title": "Linked",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "update": {
+            "title": "Update",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "new",
+          "linked",
+          "update",
+          "unchanged",
+          "skipped"
+        ],
+        "title": "PreviewCounts",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "brake": {
+            "$ref": "#/components/schemas/BrakeOut"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PreviewCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingItemOut"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "values": {
+            "$ref": "#/components/schemas/FileValuesOut"
+          }
+        },
+        "required": [
+          "counts",
+          "values",
+          "missing",
+          "brake",
+          "items"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
       },
       "ProductCardOut": {
         "properties": {
@@ -8391,10 +9720,30 @@
       },
       "ProductClassIn": {
         "properties": {
+          "default_age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "default_desi": {
             "default": 1,
             "title": "Default Desi",
             "type": "integer"
+          },
+          "default_gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "default_kdv_rate": {
             "anyOf": [
@@ -8431,9 +9780,29 @@
       },
       "ProductClassOut": {
         "properties": {
+          "default_age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "default_desi": {
             "title": "Default Desi",
             "type": "integer"
+          },
+          "default_gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "default_kdv_rate": {
             "examples": [
@@ -8485,13 +9854,25 @@
           "sizes",
           "default_kdv_rate",
           "is_hygiene",
-          "default_desi"
+          "default_desi",
+          "default_gender",
+          "default_age_group"
         ],
         "title": "ProductClassOut",
         "type": "object"
       },
       "ProductClassPatch": {
         "properties": {
+          "default_age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "default_desi": {
             "anyOf": [
               {
@@ -8502,6 +9883,16 @@
               }
             ],
             "title": "Default Desi"
+          },
+          "default_gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "default_kdv_rate": {
             "anyOf": [
@@ -8677,6 +10068,16 @@
       },
       "ProductIn": {
         "properties": {
+          "age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brand_id": {
             "anyOf": [
               {
@@ -8722,6 +10123,16 @@
               }
             ],
             "title": "Desi"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kdv_rate": {
             "anyOf": [
@@ -8891,6 +10302,20 @@
       },
       "ProductOut": {
         "properties": {
+          "age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "age_group_inherited": {
+            "title": "Age Group Inherited",
+            "type": "boolean"
+          },
           "attribute_values": {
             "items": {
               "$ref": "#/components/schemas/AttributeValueIO"
@@ -8962,6 +10387,20 @@
             "title": "Fit Note",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gender_inherited": {
+            "title": "Gender Inherited",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -8973,6 +10412,10 @@
             "pattern": "^-?\\d+\\.\\d{2}$",
             "title": "Kdv Rate",
             "type": "string"
+          },
+          "keep_out_of_google": {
+            "title": "Keep Out Of Google",
+            "type": "boolean"
           },
           "low_stock_threshold": {
             "title": "Low Stock Threshold",
@@ -9073,6 +10516,11 @@
           "kdv_rate",
           "low_stock_threshold",
           "desi",
+          "gender",
+          "gender_inherited",
+          "age_group",
+          "age_group_inherited",
+          "keep_out_of_google",
           "description",
           "size_guide",
           "fit_note",
@@ -9084,6 +10532,16 @@
       },
       "ProductPatch": {
         "properties": {
+          "age_group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "brand_id": {
             "anyOf": [
               {
@@ -9154,6 +10612,16 @@
             ],
             "title": "Fit Note"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kdv_rate": {
             "anyOf": [
               {
@@ -9167,6 +10635,17 @@
               }
             ],
             "title": "Kdv Rate"
+          },
+          "keep_out_of_google": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Out Of Google"
           },
           "low_stock_threshold": {
             "anyOf": [
@@ -10657,6 +12136,117 @@
         "title": "RichTextSettings",
         "type": "object"
       },
+      "RunResultOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "photo_problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Photo Problems",
+            "type": "array"
+          },
+          "photos": {
+            "default": 0,
+            "title": "Photos",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Updated",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "outcome",
+          "reason"
+        ],
+        "title": "RunResultOut",
+        "type": "object"
+      },
+      "RunSummaryOut": {
+        "description": "One run without its item list: how it started, how it ended, what waits.",
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "trigger",
+          "waiting",
+          "reasons",
+          "counts",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "RunSummaryOut",
+        "type": "object"
+      },
       "SalesParams": {
         "properties": {
           "date_from": {
@@ -11627,6 +13217,42 @@
         "title": "StockOut",
         "type": "object"
       },
+      "StoreFieldOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "multiple": {
+            "title": "Multiple",
+            "type": "boolean"
+          },
+          "required_for": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required For",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "level",
+          "required_for",
+          "multiple"
+        ],
+        "title": "StoreFieldOut",
+        "type": "object"
+      },
       "SupplierIn": {
         "properties": {
           "code": {
@@ -12120,6 +13746,18 @@
             ],
             "title": "Barcode"
           },
+          "barcode_is_valid_gtin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without a barcode. A barcode that is not a valid GTIN is kept, but the Product feed will not send it.",
+            "title": "Barcode Is Valid Gtin"
+          },
           "colour": {
             "$ref": "#/components/schemas/ColourOut"
           },
@@ -12167,6 +13805,7 @@
           "product_id",
           "sku",
           "barcode",
+          "barcode_is_valid_gtin",
           "colour",
           "size",
           "price_override",
@@ -12558,6 +14197,106 @@
           "percentage"
         ],
         "title": "WinningCampaignOut",
+        "type": "object"
+      },
+      "XmlElementOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "count"
+        ],
+        "title": "XmlElementOut",
+        "type": "object"
+      },
+      "XmlFieldOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "repeated": {
+            "title": "Repeated",
+            "type": "boolean"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "path",
+          "samples",
+          "repeated"
+        ],
+        "title": "XmlFieldOut",
+        "type": "object"
+      },
+      "XmlInspectionOut": {
+        "properties": {
+          "elements": {
+            "items": {
+              "$ref": "#/components/schemas/XmlElementOut"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/XmlFieldOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "item_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Count"
+          },
+          "variant_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Count"
+          },
+          "variant_fields": {
+            "items": {
+              "$ref": "#/components/schemas/XmlFieldOut"
+            },
+            "title": "Variant Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "elements",
+          "item_count",
+          "fields",
+          "variant_count",
+          "variant_fields"
+        ],
+        "title": "XmlInspectionOut",
         "type": "object"
       },
       "ZoneOut": {
@@ -18041,6 +19780,77 @@
         ]
       }
     },
+    "/api/admin/google-categories": {
+      "get": {
+        "description": "Google's product categories matching the typed words, at most 20.",
+        "operationId": "catalog_search_google_categories",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GoogleCategoryChoiceOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Search Google Categories",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/google-feed": {
+      "get": {
+        "description": "The feed address, and the published Products left out of it or flagged.",
+        "operationId": "catalog_google_feed",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleFeedOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Google Feed Listing",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/admin/home": {
       "get": {
         "description": "Each list shows at most 20 rows and counts all of them.",
@@ -18702,6 +20512,638 @@
           }
         ],
         "summary": "Update Product Image",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources": {
+      "get": {
+        "operationId": "catalog_list_import_sources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ImportSourceOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Import Sources",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "post": {
+        "operationId": "catalog_create_import_source",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportSourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSourceOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Import Source",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/fields": {
+      "get": {
+        "description": "The store fields a source can map, and which are required for each shape.",
+        "operationId": "catalog_import_source_fields",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoreFieldOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Import Source Fields",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/inspect": {
+      "post": {
+        "description": "The elements of an XML file and, for the chosen product and variant element,\ntheir fields with sample values. Nothing is stored or imported.",
+        "operationId": "catalog_inspect_xml",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "item_path": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Item Path"
+                  },
+                  "variant_path": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Variant Path"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XmlInspectionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Inspect Xml",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/overwritable": {
+      "get": {
+        "description": "The fields a re-import can be allowed to overwrite, and the default ones.",
+        "operationId": "catalog_import_source_overwritable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OverwritableOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Import Source Overwritable",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}": {
+      "delete": {
+        "operationId": "catalog_delete_import_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Import Source",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "get": {
+        "operationId": "catalog_get_import_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSourceOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Import Source",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "patch": {
+        "operationId": "catalog_update_import_source",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportSourcePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSourceOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Update Import Source",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/fetch/preview": {
+      "post": {
+        "description": "The preview of the file read from the source's address. Writes nothing.",
+        "operationId": "catalog_preview_import_fetch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Preview Import Fetch",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/fetch/runs": {
+      "post": {
+        "description": "Read the file again from the source's address, then run it as an upload would.\n\nNothing carries over from the preview: the file is fetched and planned afresh, and a\nfailed fetch creates no run.",
+        "operationId": "catalog_start_import_run_fetch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "properties": {
+                  "codes": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Codes"
+                  }
+                },
+                "title": "FormParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Start Import Run Fetch",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/preview": {
+      "post": {
+        "description": "What an import of this file would do. Writes nothing.",
+        "operationId": "catalog_preview_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Preview Import",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/runs": {
+      "get": {
+        "description": "The source's latest runs, newest first, with how each ended.",
+        "operationId": "catalog_list_import_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummaryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Import Runs",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "post": {
+        "description": "Create the ticked items as drafts in the background; poll the run.",
+        "operationId": "catalog_start_import_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "codes": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Codes"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Start Import Run",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/runs/{run_id}": {
+      "get": {
+        "operationId": "catalog_get_import_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Import Run",
         "tags": [
           "catalog"
         ]

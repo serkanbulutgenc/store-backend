@@ -12,6 +12,8 @@ import re
 from decimal import Decimal
 from decimal import InvalidOperation
 from typing import TYPE_CHECKING
+from urllib.parse import quote
+from urllib.parse import urlencode
 
 from django.db import IntegrityError
 from django.db import transaction
@@ -243,6 +245,8 @@ def create_product(  # noqa: PLR0913
     kdv_rate: object | None = None,
     low_stock_threshold: int | None = None,
     desi: int | None = None,
+    gender: str | None = None,
+    age_group: str | None = None,
     slug: str | None = None,
     description: str = "",
     fit_note: str = "",
@@ -296,6 +300,8 @@ def create_product(  # noqa: PLR0913
         old_price=old,
         kdv_rate=rate,
         desi=desi,
+        gender=gender or "",
+        age_group=age_group or "",
         fit_note=note,
         **extra,
     )
@@ -308,6 +314,16 @@ def product_path(slug: str) -> str:
     return f"/urun/{slug}"
 
 
+def variant_path(slug: str, colour_id: int, size: str) -> str:
+    """The product page opened with this colour and size chosen.
+
+    Colour is its ID and size its text, never the SKU, so editing a SKU or renaming a
+    colour leaves the link working. The canonical address stays `product_path`.
+    """
+    query = urlencode({"colour": colour_id, "size": size}, quote_via=quote)
+    return f"{product_path(slug)}?{query}"
+
+
 def kdv_rate_for(product: Product) -> Decimal:
     """The KDV percentage: the Product's own override or its class default."""
     parent = product.parent or product
@@ -315,6 +331,26 @@ def kdv_rate_for(product: Product) -> Decimal:
     if profile.kdv_rate is not None:
         return profile.kdv_rate
     return parent.product_class.profile.default_kdv_rate
+
+
+def feed_group_id(parent_id: int) -> str:
+    """The Product feed's grouping of a Product's Variants; as permanent as its id."""
+    return f"p{parent_id}"
+
+
+def gender_for(product: Product) -> str | None:
+    """Who it is for: the Product's own override or its class default, if any."""
+    parent = product.parent or product
+    return parent.profile.gender or parent.product_class.profile.default_gender or None
+
+
+def age_group_for(product: Product) -> str | None:
+    parent = product.parent or product
+    return (
+        parent.profile.age_group
+        or parent.product_class.profile.default_age_group
+        or None
+    )
 
 
 def desi_for(product: Product) -> int:
@@ -579,6 +615,9 @@ PRODUCT_FIELDS = frozenset(
         "kdv_rate",
         "low_stock_threshold",
         "desi",
+        "gender",
+        "age_group",
+        "keep_out_of_google",
         "slug",
         "description",
         "size_guide",
@@ -654,6 +693,11 @@ def update_product(  # noqa: C901, PLR0912, PLR0915
     if "desi" in changes:
         value = changes["desi"]
         profile.desi = None if value is None else shipping_admin.validate_desi(value)
+    for name in ("gender", "age_group"):
+        if name in changes:
+            setattr(profile, name, changes[name] or "")
+    if "keep_out_of_google" in changes:
+        profile.keep_out_of_google = bool(changes["keep_out_of_google"])
     if "size_guide" in changes:
         profile.size_guide = size_guides.clean(changes["size_guide"], "size_guide")
     if "fit_note" in changes:

@@ -145,11 +145,10 @@ def create_banner(request, data: BannerIn):
 def bulk_submit_banners(request, data: content_bulk.BulkContentIn):
     """Drafts to pending approval. One result per item."""
 
-    def move(pk: int):
-        approval.submit(request.auth, banners.KIND, pk)
-        banners.get(pk)  # a layout Banner is not found, and its move rolled back
-
-    return content_bulk.run(data.ids, move)
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.submit(request.auth, banners.KIND, pk),
+    )
 
 
 @router.post(
@@ -161,11 +160,10 @@ def bulk_submit_banners(request, data: content_bulk.BulkContentIn):
 def bulk_withdraw_banners(request, data: content_bulk.BulkContentIn):
     """Back to draft; only what the caller submitted. One result per item."""
 
-    def move(pk: int):
-        approval.withdraw(request.auth, banners.KIND, pk)
-        banners.get(pk)  # a layout Banner is not found, and its move rolled back
-
-    return content_bulk.run(data.ids, move)
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.withdraw(request.auth, banners.KIND, pk),
+    )
 
 
 @router.post(
@@ -177,11 +175,10 @@ def bulk_withdraw_banners(request, data: content_bulk.BulkContentIn):
 def bulk_publish_banners(request, data: content_bulk.BulkContentIn):
     """Owner only: drafts and unpublished ones go live. One result per item."""
 
-    def move(pk: int):
-        approval.publish(request.auth, banners.KIND, pk)
-        banners.get(pk)  # a layout Banner is not found, and its move rolled back
-
-    return content_bulk.run(data.ids, move)
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.publish(request.auth, banners.KIND, pk),
+    )
 
 
 @router.post(
@@ -193,11 +190,10 @@ def bulk_publish_banners(request, data: content_bulk.BulkContentIn):
 def bulk_unpublish_banners(request, data: content_bulk.BulkContentIn):
     """Owner only: published ones come off the Storefront. One result per item."""
 
-    def move(pk: int):
-        approval.unpublish(request.auth, banners.KIND, pk)
-        banners.get(pk)  # a layout Banner is not found, and its move rolled back
-
-    return content_bulk.run(data.ids, move)
+    return content_bulk.run(
+        data.ids,
+        lambda pk: approval.unpublish(request.auth, banners.KIND, pk),
+    )
 
 
 @router.get(

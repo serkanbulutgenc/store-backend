@@ -15,6 +15,7 @@ from django.utils import timezone
 from oscar.apps.catalogue.models import Product
 from oscar.apps.order.models import Order
 
+from store_backend.catalog.models import ImportRun
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import approval_queue
@@ -152,6 +153,31 @@ def products_without_photos() -> dict:
     return _capped(rows, lambda p: {"product_id": p.pk, "title": p.title})
 
 
+def import_stops() -> dict:
+    """XML sources whose latest run was stopped by the brake or failed, and why."""
+    newer = ImportRun.objects.filter(source=OuterRef("source"), pk__gt=OuterRef("pk"))
+    rows = (
+        ImportRun.objects.filter(
+            status__in=(ImportRun.Status.STOPPED, ImportRun.Status.FAILED),
+        )
+        .exclude(Exists(newer))
+        .select_related("source")
+        .order_by("-finished_at", "-pk")
+    )
+    return _capped(
+        rows,
+        lambda r: {
+            "source_id": r.source_id,
+            "source": r.source.name,
+            "run_id": r.pk,
+            "status": r.status,
+            "trigger": r.trigger,
+            "reasons": r.stopped_reasons or ["İçe aktarma tamamlanamadı."],
+            "stopped_at": r.finished_at or r.created_at,
+        },
+    )
+
+
 def open_returns() -> dict:
     """Return requests waiting for Staff to approve or reject."""
     return _capped(
@@ -281,4 +307,6 @@ def build(user, *, now: datetime | None = None) -> dict:
             invoice_attention=invoice_attention(),
             products_without_photos=products_without_photos(),
         )
+    if user.has_perm(Perm.IMPORT_CATALOGUE.permission_name):
+        page["import_stops"] = import_stops()
     return page

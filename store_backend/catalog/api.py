@@ -33,8 +33,10 @@ from store_backend.api.money import Money
 from store_backend.api.ordering import apply_ordering
 from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
+from store_backend.catalog.models import AgeGroup
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import Gender
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import Supplier
@@ -45,6 +47,8 @@ from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import catalog_views as views
 from store_backend.services import categories
+from store_backend.services import google_feed
+from store_backend.services import google_taxonomy
 from store_backend.services import media
 from store_backend.services import product_classes
 from store_backend.services import size_guides
@@ -175,6 +179,19 @@ class CategoryImageOut(Schema):
     error: str
 
 
+class GoogleCategoryOut(Schema):
+    id: int
+    path: str
+    inherited: bool = Field(
+        description="True when it comes from an ancestor, not the Category itself.",
+    )
+
+
+class GoogleCategoryChoiceOut(Schema):
+    id: int
+    path: str
+
+
 class CategoryOut(Schema):
     id: int
     name: str
@@ -191,6 +208,7 @@ class CategoryOut(Schema):
     description: str
     seo_title: str
     seo_description: str
+    google_category: GoogleCategoryOut | None
     image: CategoryImageOut | None
 
 
@@ -207,6 +225,7 @@ class CategoryPatch(Schema):
     show_on_home: bool | None = None
     home_order: int | None = None
     image_alt: str | None = None
+    google_category_id: int | None = None  # null removes the Category's own choice
 
 
 class CategoryReorderIn(Schema):
@@ -227,6 +246,8 @@ class ProductClassOut(Schema):
     default_kdv_rate: Money
     is_hygiene: bool
     default_desi: int
+    default_gender: Gender | None
+    default_age_group: AgeGroup | None
     product_count: int | None = None
 
 
@@ -240,6 +261,8 @@ class ProductClassIn(Schema):
     default_kdv_rate: Decimal
     is_hygiene: bool = False
     default_desi: int = 1
+    default_gender: Gender | None = None
+    default_age_group: AgeGroup | None = None
 
 
 class ProductClassPatch(Schema):
@@ -248,6 +271,8 @@ class ProductClassPatch(Schema):
     default_kdv_rate: Decimal | None = None
     is_hygiene: bool | None = None
     default_desi: int | None = None
+    default_gender: Gender | None = None  # null removes the default
+    default_age_group: AgeGroup | None = None  # null removes the default
 
 
 class AttributeOptionOut(Schema):
@@ -310,6 +335,8 @@ class ProductIn(Schema):
     kdv_rate: Decimal | None = None
     low_stock_threshold: int | None = None
     desi: int | None = None
+    gender: Gender | None = None  # None follows the Product class
+    age_group: AgeGroup | None = None
     slug: str | None = None
     description: str = ""
     # Owner only:
@@ -327,6 +354,9 @@ class ProductPatch(Schema):
     kdv_rate: Decimal | None = None
     low_stock_threshold: int | None = None
     desi: int | None = None
+    gender: Gender | None = None  # null goes back to the Product class default
+    age_group: AgeGroup | None = None
+    keep_out_of_google: bool | None = None
     slug: str | None = None
     description: str | None = None
     size_guide: str | None = None  # the Product's override; null or empty removes it
@@ -422,6 +452,10 @@ class VariantOut(Schema):
     product_id: int
     sku: str
     barcode: str | None
+    barcode_is_valid_gtin: bool | None = Field(
+        description="Null without a barcode. A barcode that is not a valid GTIN is "
+        "kept, but the Product feed will not send it.",
+    )
     colour: ColourOut
     size: str
     price_override: Money | None
@@ -461,6 +495,11 @@ class ProductOut(Schema):
     kdv_rate: Money
     low_stock_threshold: int
     desi: int | None
+    gender: Gender | None  # in effect: the override or the class default
+    gender_inherited: bool  # True when the Product has no override
+    age_group: AgeGroup | None
+    age_group_inherited: bool
+    keep_out_of_google: bool
     description: str
     size_guide: str | None  # the Product's own override, not the class's
     fit_note: str
@@ -522,7 +561,13 @@ def create_product_class(request, data: ProductClassIn):
     response=ProductClassOut,
 )
 def update_product_class(request, class_id: int, data: ProductClassPatch):
-    changes = {k: v for k, v in data.dict(exclude_unset=True).items() if v is not None}
+    # For the other fields a null means "unchanged"; for these it clears.
+    clearable = {"default_gender", "default_age_group"}
+    changes = {
+        k: v
+        for k, v in data.dict(exclude_unset=True).items()
+        if v is not None or k in clearable
+    }
     pc = product_classes.update(request.auth, class_id, changes)
     return views.product_class_dict(pc, product_classes.product_count(pc.pk))
 
@@ -896,10 +941,22 @@ def delete_supplier(request, supplier_id: int):
 def list_categories(request):
     counts = categories.product_counts()
     menu_counts = categories.menu_item_counts()
+    google = categories.google_category_choices()
     return [
-        views.category_dict(c, counts, menu_counts)
+        views.category_dict(c, counts, menu_counts, google)
         for c in Category.objects.all().order_by("path")
     ]
+
+
+@router.get(
+    "/google-categories",
+    auth=requires(Perm.VIEW_PRODUCTS),
+    operation_id="catalog_search_google_categories",
+    response=list[GoogleCategoryChoiceOut],
+)
+def search_google_categories(request, q: str = ""):
+    """Google's product categories matching the typed words, at most 20."""
+    return [{"id": e.id, "path": e.path} for e in google_taxonomy.search(q)]
 
 
 @router.post(
@@ -1121,6 +1178,8 @@ def create_product(request, data: ProductIn):
         kdv_rate=data.kdv_rate,
         low_stock_threshold=data.low_stock_threshold,
         desi=data.desi,
+        gender=data.gender,
+        age_group=data.age_group,
         slug=data.slug,
         description=data.description,
     )
@@ -1435,3 +1494,32 @@ def reorder_product_images(request, product_id: int, data: ImageOrderIn):
     product = catalog.get_product(product_id)
     media.reorder(request.auth, product, data.ids)
     return [views.image_dict(i) for i in _images(product)]
+
+
+class FeedFlagOut(Schema):
+    code: str
+    skus: list[str]  # the Variants concerned, if any
+
+
+class FeedRowOut(Schema):
+    id: int
+    title: str
+    left_out: bool
+    reasons: list[str]
+    flags: list[FeedFlagOut]
+
+
+class GoogleFeedOut(Schema):
+    feed_url: str
+    products: list[FeedRowOut]
+
+
+@router.get(
+    "/google-feed",
+    auth=requires(Perm.VIEW_PRODUCTS),
+    operation_id="catalog_google_feed",
+    response=GoogleFeedOut,
+)
+def google_feed_listing(request):
+    """The feed address, and the published Products left out of it or flagged."""
+    return google_feed.listing()

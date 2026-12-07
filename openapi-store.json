@@ -2015,6 +2015,18 @@
           "colour": {
             "$ref": "#/components/schemas/SwatchOut"
           },
+          "gtin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The barcode, when a Product feed would send it as a GTIN.",
+            "title": "Gtin"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2022,6 +2034,11 @@
           "in_stock": {
             "title": "In Stock",
             "type": "boolean"
+          },
+          "path": {
+            "description": "The product page with this colour and size chosen.",
+            "title": "Path",
+            "type": "string"
           },
           "price": {
             "examples": [
@@ -2069,8 +2086,10 @@
         "required": [
           "id",
           "sku",
+          "gtin",
           "colour",
           "size",
+          "path",
           "price",
           "shelf_price",
           "available",
@@ -2422,6 +2441,11 @@
             "title": "Description",
             "type": "string"
           },
+          "feed_group_id": {
+            "description": "The Product's grouping of Variants in the Product feed.",
+            "title": "Feed Group Id",
+            "type": "string"
+          },
           "fit_note": {
             "title": "Fit Note",
             "type": "string"
@@ -2542,6 +2566,7 @@
           "rating_average",
           "rating_count",
           "description",
+          "feed_group_id",
           "brand",
           "breadcrumbs",
           "is_hygiene",

@@ -13,6 +13,8 @@ from store_backend.services import campaign_pricing
 from store_backend.services import catalog
 from store_backend.services import catalog_policy
 from store_backend.services import categories
+from store_backend.services import google_taxonomy
+from store_backend.services import gtin
 from store_backend.services import media
 from store_backend.services import stock
 from store_backend.services import stock_alerts
@@ -57,6 +59,7 @@ def category_dict(
     c: Category,
     product_counts: dict[int, int] | None = None,
     menu_counts: dict[int, int] | None = None,
+    google_choices: dict[str, int] | None = None,
 ) -> dict:
     """`product_counts` and `menu_counts` (category id -> direct Products / Menu
     items) save a query per row when a whole list is built; a single Category counts
@@ -85,7 +88,23 @@ def category_dict(
         "description": p.description,
         "seo_title": p.seo_title,
         "seo_description": p.seo_description,
+        "google_category": google_category_dict(
+            categories.google_category_for(c, google_choices),
+        ),
         "image": category_image_dict(p),
+    }
+
+
+def google_category_dict(found: tuple[int, bool] | None) -> dict | None:
+    if found is None:
+        return None
+    ident, inherited = found
+    entry = google_taxonomy.get(ident)
+    # An ID the list no longer has is kept and shown by its number.
+    return {
+        "id": ident,
+        "path": entry.path if entry else f"{ident} (bilinmiyor)",
+        "inherited": inherited,
     }
 
 
@@ -112,6 +131,8 @@ def product_class_dict(pc: ProductClass, product_count: int | None = None) -> di
         "default_kdv_rate": pc.profile.default_kdv_rate,
         "is_hygiene": pc.profile.is_hygiene,
         "default_desi": pc.profile.default_desi,
+        "default_gender": pc.profile.default_gender or None,
+        "default_age_group": pc.profile.default_age_group or None,
         "product_count": product_count,
     }
 
@@ -135,6 +156,9 @@ def variant_dict(v: Product, waiting: int | None = None) -> dict:
         "product_id": v.parent_id,
         "sku": vp.sku,
         "barcode": vp.barcode,
+        "barcode_is_valid_gtin": (
+            None if not vp.barcode else gtin.is_valid_gtin(vp.barcode)
+        ),
         "colour": colour_dict(vp.colour),
         "size": vp.size,
         "price_override": vp.price_override,
@@ -173,6 +197,11 @@ def product_dict(user: Any, product: Product) -> dict:
         "kdv_rate": catalog.kdv_rate_for(product),
         "low_stock_threshold": profile.low_stock_threshold,
         "desi": profile.desi,
+        "gender": catalog.gender_for(product),
+        "gender_inherited": not profile.gender,
+        "age_group": catalog.age_group_for(product),
+        "age_group_inherited": not profile.age_group,
+        "keep_out_of_google": profile.keep_out_of_google,
         "description": product.description or "",
         "size_guide": profile.size_guide or None,
         "fit_note": profile.fit_note,

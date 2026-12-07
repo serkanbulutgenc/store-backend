@@ -8,6 +8,7 @@ fields off them one-to-one, so Oscar's tables are never forked.
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -30,6 +31,22 @@ DEFAULT_LOW_STOCK_THRESHOLD = 2
 
 def money_field(**kwargs) -> models.DecimalField:
     return models.DecimalField(max_digits=10, decimal_places=2, **kwargs)
+
+
+class Gender(models.TextChoices):
+    """Who a Product is for. Fixed values the Product feed reads (ADR 0017)."""
+
+    MALE = "male", "Male"
+    FEMALE = "female", "Female"
+    UNISEX = "unisex", "Unisex"
+
+
+class AgeGroup(models.TextChoices):
+    NEWBORN = "newborn", "Newborn"
+    INFANT = "infant", "Infant"
+    TODDLER = "toddler", "Toddler"
+    KIDS = "kids", "Kids"
+    ADULT = "adult", "Adult"
 
 
 class ProductClassProfile(models.Model):
@@ -63,6 +80,8 @@ class ProductClassProfile(models.Model):
         blank=True,
         help_text="Markdown measuring reference shown beside the size picker.",
     )
+    default_gender = models.CharField(max_length=8, choices=Gender, blank=True)
+    default_age_group = models.CharField(max_length=8, choices=AgeGroup, blank=True)
 
     def __str__(self) -> str:
         return str(self.product_class)
@@ -187,6 +206,11 @@ class ProductProfile(models.Model):
         validators=[MinValueValidator(1)],
         help_text="Overrides the Product class default desi.",
     )
+    # Empty follows the Product class default.
+    gender = models.CharField(max_length=8, choices=Gender, blank=True)
+    age_group = models.CharField(max_length=8, choices=AgeGroup, blank=True)
+    # The Owner or Staff keeps the Product out of the Google Product feed.
+    keep_out_of_google = models.BooleanField(default=False)
     # Storefront search; maintained only by `services.search.reindex`.
     search_text = models.TextField(blank=True, editable=False)
     search_vector = SearchVectorField(null=True, editable=False)
@@ -231,6 +255,11 @@ class SlugRedirect(models.Model):
         return f"{self.old_slug} -> {self.product_id}"
 
 
+def new_feed_id() -> str:
+    """A Product feed ID: random, so it can never collide with or reuse another."""
+    return uuid.uuid4().hex
+
+
 class VariantProfile(models.Model):
     """Colour x size of one Variant (an Oscar child Product)."""
 
@@ -248,6 +277,13 @@ class VariantProfile(models.Model):
     colour = models.ForeignKey(Colour, on_delete=models.PROTECT, related_name="+")
     size = models.CharField(max_length=16)
     sku = models.CharField(max_length=64, unique=True)
+    # The Variant's ID in the Product feed: set once, never edited (ADR 0016).
+    feed_id = models.CharField(
+        max_length=32,
+        unique=True,
+        editable=False,
+        default=new_feed_id,
+    )
     barcode = models.CharField(max_length=64, null=True, blank=True, unique=True)
     price_override = money_field(null=True, blank=True, help_text="KDV-inclusive.")
 
@@ -381,6 +417,12 @@ class CategoryProfile(models.Model):
     home_order = models.PositiveIntegerField(
         default=0,
         help_text="Position in the homepage row; ties fall back to the name.",
+    )
+    google_category_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Google's product category ID; subcategories without their own "
+        "take the nearest ancestor's.",
     )
     image_original = models.CharField(max_length=255, blank=True)
     image_width = models.PositiveIntegerField(default=0)
@@ -941,3 +983,203 @@ class HomepageLayout(ApprovalFields):
 
     def __str__(self) -> str:
         return "Homepage layout"
+
+
+def default_overwrite() -> list[str]:
+    """What a re-import may overwrite unless the Owner says otherwise."""
+    return ["cost_price", "stock"]
+
+
+class ImportSource(models.Model):
+    """A named origin of XML product files and how its fields map to store fields.
+
+    Nested files have a product element with a variant element inside; flat files have
+    one row per Variant, grouped into Products by `group_field`. Mapping paths are
+    relative to the product element (product fields) or the variant element, or the row
+    (variant fields): `title`, `images/image`, `@id`, `price/@currency`.
+    """
+
+    class Shape(models.TextChoices):
+        NESTED = "nested", "Nested"
+        FLAT = "flat", "Flat"
+
+    name = models.CharField(max_length=100, unique=True)
+    shape = models.CharField(max_length=8, choices=Shape)
+    item_path = models.CharField(max_length=500)
+    variant_path = models.CharField(max_length=500, blank=True)
+    group_field = models.CharField(max_length=200, blank=True)
+    mapping = models.JSONField(default=dict)
+    # How the file's own values map to the store's, saved with the source:
+    # Category: file value -> store Category id and Product class id (or none, for
+    # the source default). Colour: file value -> Colour id. Size: file value -> size.
+    category_matches = models.JSONField(default=dict, blank=True)
+    colour_matches = models.JSONField(default=dict, blank=True)
+    size_matches = models.JSONField(default=dict, blank=True)
+
+    class StockMode(models.TextChoices):
+        THEIRS = "theirs", "Their stock (shown only)"
+        MINE = "mine", "My stock (replaces the shop's)"
+
+    stock_mode = models.CharField(
+        max_length=8,
+        choices=StockMode,
+        default=StockMode.THEIRS,
+    )
+    # The price rule: the file's price, or the file's price x markup, rounded to
+    # `price_round` lira (1, 5 or 10).
+    price_markup = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    price_round = models.PositiveSmallIntegerField(default=1)
+    # Where the file can be fetched from. The link carries its own token, so it is
+    # private to the Owner and never logged or put in a message.
+    url = models.CharField(max_length=2000, blank=True)
+
+    # Fetch the address on its own every this many hours; empty is off, and a source
+    # with no address is never fetched.
+    fetch_every_hours = models.PositiveSmallIntegerField(null=True, blank=True)
+    # When the last scheduled fetch started (set by the sweep, never from outside).
+    last_scheduled_at = models.DateTimeField(null=True, blank=True)
+    # Fields a re-import may overwrite: see `services.import_sources.OVERWRITABLE`.
+    overwrite = models.JSONField(default=default_overwrite, blank=True)
+    default_product_class = models.ForeignKey(
+        "catalogue.ProductClass",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ImportedItem(models.Model):
+    """A Product this source brought in (or linked), under the source's own code."""
+
+    source = models.ForeignKey(
+        ImportSource,
+        on_delete=models.CASCADE,
+        related_name="imported_items",
+    )
+    code = models.CharField(max_length=200)
+    product = models.ForeignKey(
+        "catalogue.Product",
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "code"],
+                name="catalog_imported_item_code_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_id}:{self.code}"
+
+
+class ImportedVariant(models.Model):
+    """A Variant this source brought in (or linked by barcode), under its own code."""
+
+    source = models.ForeignKey(
+        ImportSource,
+        on_delete=models.CASCADE,
+        related_name="imported_variants",
+    )
+    code = models.CharField(max_length=200)
+    variant = models.ForeignKey(
+        "catalogue.Product",
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "code"],
+                name="catalog_imported_variant_code_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_id}:{self.code}"
+
+
+class ImportRun(models.Model):
+    """One apply of ticked items from a file: queued, run in chunks, then reported."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+        STOPPED = "stopped", "Stopped by the safety brake"
+
+    source = models.ForeignKey(
+        ImportSource,
+        on_delete=models.CASCADE,
+        related_name="runs",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    status = models.CharField(max_length=8, choices=Status, default=Status.QUEUED)
+
+    class Trigger(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        SCHEDULED = "scheduled", "Scheduled"
+
+    # Who started it: a person (an upload or "fetch now") or the schedule.
+    trigger = models.CharField(max_length=9, choices=Trigger, default=Trigger.MANUAL)
+    # New items a scheduled run left for review: it applies updates only.
+    waiting = models.PositiveIntegerField(default=0)
+    # The ticked items, planned: dropped when the run finishes.
+    payload = models.JSONField(default=list)
+    done = models.PositiveIntegerField(default=0)
+    total = models.PositiveIntegerField(default=0)
+    # One entry per item: {"code", "title", "outcome": created|skipped, "reason"}.
+    results = models.JSONField(default=list)
+    # Photos to download once their Products exist: {"code", "product_id", "url",
+    # "colour_id" | None}, worked through from `photo_offset`; dropped with the payload.
+    photo_jobs = models.JSONField(default=list)
+    photo_offset = models.PositiveIntegerField(default=0)
+    # Why the safety brake applied nothing, or why a scheduled fetch failed (empty when
+    # neither happened), and the known items
+    # the file did not have: {"code", "title"}.
+    stopped_reasons = models.JSONField(default=list)
+    missing = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Run {self.pk} ({self.status})"
+
+    @property
+    def photos_total(self) -> int:
+        """Photos to fetch for this run (equal to those done once it has finished)."""
+        if self.status == self.Status.DONE:
+            return self.photo_offset
+        return len(self.photo_jobs)
+
+    @property
+    def photos_done(self) -> int:
+        return self.photo_offset
