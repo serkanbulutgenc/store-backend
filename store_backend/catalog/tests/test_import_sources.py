@@ -366,3 +366,62 @@ def test_the_owner_saves_my_stock_and_a_markup_with_rounding(owner_api):
 def test_stock_and_price_rules_are_checked(owner_api, body, key):
     saved = create(owner_api, nested()).json()
     refused(owner_api.patch(f"{URL}/{saved['id']}", body), key)
+
+
+# --- what a re-import may overwrite -------------------------------------------------
+
+
+def test_a_new_source_overwrites_cost_price_and_stock_only(owner_api):
+    saved = create(owner_api, nested()).json()
+    assert sorted(saved["overwrite"]) == ["cost_price", "stock"]
+
+
+def test_the_owner_chooses_which_fields_a_re_import_may_overwrite(owner_api):
+    saved = create(owner_api, nested()).json()
+    body = {"overwrite": ["price", "title", "cost_price"]}
+    assert owner_api.patch(f"{URL}/{saved['id']}", body).status_code == HTTPStatus.OK
+    again = owner_api.get(f"{URL}/{saved['id']}").json()
+    assert sorted(again["overwrite"]) == ["cost_price", "price", "title"]
+    # Saving other things leaves the choice alone.
+    owner_api.patch(f"{URL}/{saved['id']}", {"name": "Başka ad"})
+    assert sorted(owner_api.get(f"{URL}/{saved['id']}").json()["overwrite"]) == [
+        "cost_price",
+        "price",
+        "title",
+    ]
+
+
+def test_nothing_may_be_overwritten_when_the_list_is_empty(owner_api):
+    saved = create(owner_api, nested()).json()
+    owner_api.patch(f"{URL}/{saved['id']}", {"overwrite": []})
+    assert owner_api.get(f"{URL}/{saved['id']}").json()["overwrite"] == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [["category"], ["photos"], ["barcode"], ["nope"], ["price", "x"]],
+)
+def test_only_the_fields_that_can_be_overwritten_are_accepted(owner_api, bad):
+    saved = create(owner_api, nested()).json()
+    refused(owner_api.patch(f"{URL}/{saved['id']}", {"overwrite": bad}), "overwrite")
+    assert sorted(owner_api.get(f"{URL}/{saved['id']}").json()["overwrite"]) == [
+        "cost_price",
+        "stock",
+    ]
+
+
+def test_the_overwritable_fields_are_listed_with_their_labels(owner_api):
+    rows = {f["key"]: f for f in owner_api.get(f"{URL}/overwritable").json()}
+    assert list(rows) == [
+        "cost_price",
+        "price",
+        "stock",
+        "title",
+        "description",
+        "brand",
+        "gender",
+        "age_group",
+    ]
+    assert rows["cost_price"]["default"] is True
+    assert rows["stock"]["default"] is True
+    assert rows["price"]["default"] is False

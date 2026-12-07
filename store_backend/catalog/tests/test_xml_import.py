@@ -1,4 +1,4 @@
-# ruff: noqa: EM101
+# ruff: noqa: EM101, E501, PLR2004
 """XML import: matching a file's values, the preview, and creating draft Products."""
 
 from __future__ import annotations
@@ -109,7 +109,13 @@ def preview(api, source, data=xml_samples.NESTED):
 
 def test_the_preview_lists_new_items_with_what_they_would_become(owner_api, store):
     body, items = preview(owner_api, make_source(store))
-    assert body["counts"] == {"new": 2, "linked": 0, "known": 0, "skipped": 0}
+    assert body["counts"] == {
+        "new": 2,
+        "linked": 0,
+        "update": 0,
+        "unchanged": 0,
+        "skipped": 0,
+    }
     first = items["P1"]
     assert first["status"] == "new"
     assert first["title"] == "Yazlık Elbise"
@@ -162,7 +168,7 @@ def test_an_item_with_an_unmatched_category_is_skipped_with_the_reason(
 ):
     source = make_source(store, category_matches={})
     body, items = preview(owner_api, source)
-    assert body["counts"]["skipped"] == 2  # noqa: PLR2004
+    assert body["counts"]["skipped"] == 2
     assert items["P1"]["status"] == "skipped"
     assert "Kadın > Elbise" in items["P1"]["reasons"][0]
 
@@ -424,7 +430,7 @@ def test_my_stock_sets_stock_through_the_audited_path(owner_api, store):
     variant = draft("Yazlık Elbise").children.get(
         variant_profile__barcode="4006381333931",
     )
-    assert variant.stockrecords.get().num_in_stock == 5  # noqa: PLR2004
+    assert variant.stockrecords.get().num_in_stock == 5
     entries = AuditEntry.objects.filter(action=audit.Action.STOCK_ADJUSTMENT.value)
     assert entries.count() == 1  # the file's other variant has 0: nothing to record
 
@@ -558,7 +564,7 @@ def photos_of(title):
 def test_the_preview_counts_each_items_photos(owner_api, store):
     raw = with_variant_image(xml_samples.NESTED)
     _, items = preview(owner_api, photo_source(store), raw)
-    assert items["P1"]["photo_count"] == 3  # noqa: PLR2004
+    assert items["P1"]["photo_count"] == 3
     assert items["P2"]["photo_count"] == 0
 
 
@@ -567,7 +573,7 @@ def test_photos_are_downloaded_and_stored_by_the_store(owner_api, store, web):
     run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
     assert run["status"] == "done"
     photos = photos_of("Yazlık Elbise")
-    assert len(photos) == 2  # noqa: PLR2004
+    assert len(photos) == 2
     assert [p.is_primary for p in photos] == [True, False]
     assert all(p.colour is None for p in photos)  # shared by every colour
     assert all(p.original.startswith("products/") for p in photos)  # never a link
@@ -626,7 +632,7 @@ def test_a_download_that_is_not_an_image_is_reported(owner_api, store, web):
     source = make_source(store)
     run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
     assert run["results"][0]["outcome"] == "created"
-    assert len(run["results"][0]["photo_problems"]) == 2  # noqa: PLR2004
+    assert len(run["results"][0]["photo_problems"]) == 2
     assert photos_of("Yazlık Elbise") == []
 
 
@@ -649,7 +655,7 @@ def test_photos_beyond_the_limit_are_reported(owner_api, store, web):
     source = make_source(store)
     run = run_of(owner_api, source, start(owner_api, source, ["P1"], raw)["id"])
     assert len(photos_of("Yazlık Elbise")) == media.MAX_IMAGES
-    assert len(run["results"][0]["photo_problems"]) == 2  # noqa: PLR2004
+    assert len(run["results"][0]["photo_problems"]) == 2
 
 
 def test_a_linked_item_downloads_nothing(owner_api, store, web):
@@ -681,7 +687,7 @@ def test_photos_are_done_in_chunks_and_the_run_waits_for_them(
     run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
     assert run["status"] == "done"
     assert (run["photos_done"], run["photos_total"]) == (2, 2)
-    assert len(photos_of("Yazlık Elbise")) == 2  # noqa: PLR2004
+    assert len(photos_of("Yazlık Elbise")) == 2
     assert ImportRun.objects.get(pk=run["id"]).photo_jobs == []
 
 
@@ -700,3 +706,622 @@ def test_an_item_that_failed_to_be_created_has_no_photos_fetched(
     run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
     assert run["results"][0]["outcome"] == "failed"
     assert web.calls == []
+
+
+# --- the cost price and the first import ------------------------------------------------
+
+
+def test_the_cost_price_is_the_file_price_and_the_selling_price_follows_the_rule(
+    owner_api,
+    store,
+):
+    source = make_source(store, price_markup=Decimal("1.5"))
+    start(owner_api, source, ["P1"])
+    profile = draft("Yazlık Elbise").profile
+    assert profile.cost_price == Decimal("199.90")
+    assert profile.shelf_price == Decimal("300.00")
+
+
+# --- re-importing a newer file ----------------------------------------------------------
+
+
+def first_import(api, source, codes=("P1", "P2")):
+    run = run_of(api, source, start(api, source, list(codes))["id"])
+    assert run["status"] == "done"
+    return run
+
+
+def edit(raw: bytes | str, old: str, new: str) -> bytes:
+    data = raw.encode() if isinstance(raw, str) else raw
+    assert old.encode() in data, old
+    return data.replace(old.encode(), new.encode(), 1)
+
+
+def reimport(api, source, raw):
+    return preview(api, source, raw)
+
+
+def change_of(item, field, variant=None):
+    found = [
+        c for c in item["changes"] if c["field"] == field and c["variant"] == variant
+    ]
+    assert len(found) <= 1
+    return found[0] if found else None
+
+
+def test_the_same_file_again_changes_nothing(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    body, items = reimport(owner_api, source, xml_samples.NESTED)
+    assert (items["P1"]["status"], items["P2"]["status"]) == ("unchanged", "unchanged")
+    assert items["P1"]["changes"] == []
+    assert body["missing"] == []
+    assert body["brake"] == {"tripped": False, "reasons": []}
+    assert body["counts"]["unchanged"] == 2
+
+
+def test_a_new_cost_price_in_the_file_is_an_update_by_default(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "update"
+    assert change_of(items["P1"], "cost_price") == {
+        "field": "cost_price",
+        "label": "Maliyet fiyatı",
+        "variant": None,
+        "old": "199.90",
+        "new": "210.00",
+    }
+    assert change_of(items["P1"], "price") is None  # selling price is off by default
+    assert items["P2"]["status"] == "unchanged"
+
+
+def test_the_selling_price_changes_only_when_enabled_and_follows_the_rule(
+    owner_api,
+    store,
+):
+    source = make_source(store, price_markup=Decimal("1.5"))
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    _, items = reimport(owner_api, source, raw)
+    assert change_of(items["P1"], "price") is None
+    source.overwrite = ["cost_price", "price"]
+    source.save()
+    _, items = reimport(owner_api, source, raw)
+    assert change_of(items["P1"], "price") == {
+        "field": "price",
+        "label": "Satış fiyatı",
+        "variant": None,
+        "old": "300.00",
+        "new": "315.00",
+    }
+
+
+@pytest.mark.parametrize(
+    ("field", "old", "new", "expected"),
+    [
+        (
+            "title",
+            "<title>Yazlık Elbise</title>",
+            "<title>Yaz Elbisesi</title>",
+            "Yaz Elbisesi",
+        ),
+        ("brand", "<brand>Moda</brand>", "<brand>Şık</brand>", "Şık"),
+        ("gender", "<gender>female</gender>", "<gender>unisex</gender>", "unisex"),
+        (
+            "age_group",
+            "<agegroup>adult</agegroup>",
+            "<agegroup>kids</agegroup>",
+            "kids",
+        ),
+    ],
+)
+def test_other_fields_change_only_when_the_source_may_overwrite_them(  # noqa: PLR0913, PLR0917
+    owner_api,
+    store,
+    field,
+    old,
+    new,
+    expected,
+):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, old, new)
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "unchanged"  # not in the default overwrite list
+    source.overwrite = [field]
+    source.save()
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "update"
+    assert change_of(items["P1"], field)["new"] == expected
+
+
+def test_a_value_the_file_leaves_out_never_clears_what_the_shop_has(owner_api, store):
+    source = make_source(
+        store,
+        overwrite=[
+            "title",
+            "brand",
+            "description",
+            "gender",
+            "age_group",
+            "cost_price",
+        ],
+    )
+    first_import(owner_api, source)
+    raw = xml_samples.NESTED
+    for tag in ("title", "brand", "description", "gender", "agegroup"):
+        raw = re.sub(
+            rf"<{tag}>.*?</{tag}>".encode(),
+            b"",
+            raw,
+            count=1,
+            flags=re.S,
+        )
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "unchanged"
+    assert items["P1"]["changes"] == []
+
+
+def test_a_brand_that_differs_only_in_case_is_not_a_change(owner_api, store):
+    source = make_source(store, overwrite=["brand"])
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "<brand>Moda</brand>", "<brand>MODA</brand>")
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "unchanged"
+
+
+def test_a_changed_description_is_compared_after_conversion(owner_api, store):
+    source = make_source(store, overwrite=["description"])
+    first_import(owner_api, source)
+    _, items = reimport(owner_api, source, xml_samples.NESTED)
+    assert items["P1"]["status"] == "unchanged"  # the same HTML is the same Markdown
+    raw = edit(xml_samples.NESTED, "Hafif <b>kumaş</b>", "Ağır <i>kumaş</i>")
+    _, items = reimport(owner_api, source, raw)
+    assert change_of(items["P1"], "description")["new"] == "Ağır *kumaş*"
+
+
+def test_my_stock_follows_the_file_for_each_known_variant(owner_api, store):
+    source = make_source(store, stock_mode="mine")
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "<stock>5</stock>", "<stock>8</stock>")
+    _, items = reimport(owner_api, source, raw)
+    assert change_of(items["P1"], "stock", "P1-K-M") == {
+        "field": "stock",
+        "label": "Stok",
+        "variant": "P1-K-M",
+        "old": "5",
+        "new": "8",
+    }
+    assert change_of(items["P1"], "stock", "P1-K-L") is None
+
+
+def test_my_stock_compares_with_what_is_on_the_shelf_now(owner_api, store):
+    source = make_source(store, stock_mode="mine")
+    first_import(owner_api, source)
+    variant = draft("Yazlık Elbise").children.get(
+        variant_profile__barcode="4006381333931",
+    )
+    record = variant.stockrecords.get()
+    record.num_in_stock = 3  # sold in the shop since
+    record.save()
+    _, items = reimport(owner_api, source, xml_samples.NESTED)
+    assert change_of(items["P1"], "stock", "P1-K-M")["old"] == "3"
+    assert change_of(items["P1"], "stock", "P1-K-M")["new"] == "5"
+
+
+def test_their_stock_never_shows_as_a_change(owner_api, store):
+    source = make_source(store, stock_mode="theirs", overwrite=["stock", "cost_price"])
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "<stock>5</stock>", "<stock>8</stock>")
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "unchanged"
+    assert change_of(items["P1"], "stock", "P1-K-M") is None
+
+
+def test_stock_is_left_alone_when_the_source_may_not_overwrite_it(owner_api, store):
+    source = make_source(store, stock_mode="mine", overwrite=["cost_price"])
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "<stock>5</stock>", "<stock>8</stock>")
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "unchanged"
+
+
+def test_known_items_that_are_not_in_the_file_are_listed_as_missing(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = re.sub(
+        rb'<product id="P2">.*?</product>',
+        b"",
+        xml_samples.NESTED,
+        flags=re.S,
+    )
+    body, items = reimport(owner_api, source, raw)
+    assert body["missing"] == [{"code": "P2", "title": "Keten Gömlek"}]
+    assert "P2" not in items
+    assert items["P1"]["status"] == "unchanged"
+
+
+def test_a_variant_that_is_new_or_gone_is_listed_not_acted_on(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, 'sku="P1-K-L"', 'sku="P1-K-XL"')
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["new_variants"] == ["P1-K-XL"]
+    assert items["P1"]["missing_variants"] == ["P1-K-L"]
+    assert items["P1"]["status"] == "unchanged"
+
+
+def test_a_new_item_in_a_newer_file_stays_new_beside_the_known_ones(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source, ["P1"])
+    body, items = reimport(owner_api, source, xml_samples.NESTED)
+    assert (items["P1"]["status"], items["P2"]["status"]) == ("unchanged", "new")
+    assert body["missing"] == []
+
+
+def test_a_known_item_whose_price_cannot_be_read_is_skipped_with_the_reason(
+    owner_api,
+    store,
+):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, ">199.90<", ">pahalı<")
+    _, items = reimport(owner_api, source, raw)
+    assert items["P1"]["status"] == "skipped"
+    assert "fiyat" in items["P1"]["reasons"][0].lower()
+
+
+def test_a_known_item_does_not_need_its_matches_any_more(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    source.category_matches = {}
+    source.colour_matches = {}
+    source.save()
+    _, items = reimport(owner_api, source, xml_samples.NESTED)
+    assert items["P1"]["status"] == "unchanged"
+
+
+# --- the brake in the preview ----------------------------------------------------------
+
+
+def test_an_empty_file_trips_the_brake(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = b"<catalog><products></products></catalog>"
+    body, _ = reimport(owner_api, source, raw)
+    assert body["brake"]["tripped"] is True
+    assert "boş" in body["brake"]["reasons"][0]
+    assert [m["code"] for m in body["missing"]] == ["P1", "P2"]
+
+
+def test_too_many_missing_items_trip_the_brake(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = re.sub(
+        rb'<product id="P2">.*?</product>',
+        b"",
+        xml_samples.NESTED,
+        flags=re.S,
+    )
+    body, _ = reimport(owner_api, source, raw)
+    assert body["brake"]["tripped"] is True  # 1 of 2 known items is 50%
+    assert any("%30" in r for r in body["brake"]["reasons"])
+
+
+def test_a_halved_cost_price_trips_the_brake(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "90.00")
+    body, _ = reimport(owner_api, source, raw)
+    assert body["brake"]["tripped"] is True
+    assert any("P1" in r and "maliyet" in r for r in body["brake"]["reasons"])
+
+
+def test_a_price_that_is_not_written_cannot_trip_the_brake(owner_api, store):
+    source = make_source(store, overwrite=["stock"])
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "10.00")
+    body, items = reimport(owner_api, source, raw)
+    assert body["brake"]["tripped"] is False
+    assert items["P1"]["status"] == "unchanged"
+
+
+def test_a_selling_price_halved_by_the_file_trips_the_brake_when_it_is_written(
+    owner_api,
+    store,
+):
+    source = make_source(store, overwrite=["price"])
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "90.00")
+    body, _ = reimport(owner_api, source, raw)
+    assert body["brake"]["tripped"] is True
+    assert any("satış" in r for r in body["brake"]["reasons"])
+
+
+def test_a_first_import_of_an_empty_file_is_not_a_re_import(owner_api, store):
+    body, _ = reimport(owner_api, make_source(store), b"<catalog><products/></catalog>")
+    assert body["brake"]["tripped"] is False
+
+
+# --- applying a re-import ----------------------------------------------------------------
+
+
+def update_run(api, source, raw, codes):
+    run = start(api, source, codes, raw)
+    return run_of(api, source, run["id"])
+
+
+def on_hand(variant_barcode):
+    variant = Product.objects.get(variant_profile__barcode=variant_barcode)
+    return variant.stockrecords.get().num_in_stock
+
+
+def entries(action):
+    return AuditEntry.objects.filter(action=action.value)
+
+
+def test_a_known_items_cost_price_is_updated_and_the_change_is_audited(
+    owner_api,
+    store,
+):
+    source = make_source(store, price_markup=Decimal("1.5"))
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    run = update_run(owner_api, source, raw, ["P1"])
+    assert run["status"] == "done"
+    assert outcomes(run) == {"P1": "updated"}
+    assert run["results"][0]["updated"] == ["Maliyet fiyatı"]
+    profile = draft("Yazlık Elbise").profile
+    assert profile.cost_price == Decimal("210.00")
+    assert profile.shelf_price == Decimal("300.00")  # selling price is not overwritten
+    assert entries(audit.Action.PRICE_CHANGE).count() == 1
+
+
+def test_the_selling_price_follows_the_source_rule_when_enabled(owner_api, store):
+    source = make_source(
+        store,
+        price_markup=Decimal("1.5"),
+        overwrite=["cost_price", "price"],
+    )
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    update_run(owner_api, source, raw, ["P1"])
+    profile = draft("Yazlık Elbise").profile
+    assert (profile.cost_price, profile.shelf_price) == (
+        Decimal("210.00"),
+        Decimal("315.00"),
+    )
+
+
+def test_a_published_product_is_updated_and_stays_published(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    product = draft("Yazlık Elbise")
+    product.profile.status = "published"
+    product.profile.save()
+    Product.objects.filter(pk=product.pk).update(is_public=True)
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    update_run(owner_api, source, raw, ["P1"])
+    product.refresh_from_db()
+    assert product.profile.cost_price == Decimal("210.00")
+    assert product.profile.status == "published"
+    assert product.is_public is True
+
+
+def test_the_other_overwritable_fields_are_written(owner_api, store):
+    source = make_source(
+        store,
+        overwrite=["title", "description", "brand", "gender", "age_group"],
+    )
+    first_import(owner_api, source)
+    raw = xml_samples.NESTED.decode()
+    for old, new in [
+        ("<title>Yazlık Elbise</title>", "<title>Yaz Elbisesi</title>"),
+        ("Hafif <b>kumaş</b>", "Ağır <i>kumaş</i>"),
+        ("<brand>Moda</brand>", "<brand>Şık</brand>"),
+        ("<gender>female</gender>", "<gender>unisex</gender>"),
+        ("<agegroup>adult</agegroup>", "<agegroup>kids</agegroup>"),
+    ]:
+        raw = raw.replace(old, new)
+    run = update_run(owner_api, source, raw.encode(), ["P1"])
+    assert outcomes(run) == {"P1": "updated"}
+    product = Product.objects.get(title="Yaz Elbisesi", structure=Product.PARENT)
+    assert product.description == "Ağır *kumaş*"
+    assert product.profile.brand.name == "Şık"
+    assert (product.profile.gender, product.profile.age_group) == ("unisex", "kids")
+
+
+def test_my_stock_is_set_to_the_files_number_through_the_audited_path(owner_api, store):
+    source = make_source(store, stock_mode="mine")
+    first_import(owner_api, source)
+    before = entries(audit.Action.STOCK_ADJUSTMENT).count()
+    raw = edit(xml_samples.NESTED, "<stock>5</stock>", "<stock>8</stock>")
+    run = update_run(owner_api, source, raw, ["P1"])
+    assert on_hand("4006381333931") == 8
+    assert run["results"][0]["updated"] == ["Stok (P1-K-M)"]
+    assert entries(audit.Action.STOCK_ADJUSTMENT).count() == before + 1
+
+
+def test_my_stock_replaces_what_the_shop_has_even_after_sales(owner_api, store):
+    source = make_source(store, stock_mode="mine")
+    first_import(owner_api, source)
+    variant = Product.objects.get(variant_profile__barcode="4006381333931")
+    record = variant.stockrecords.get()
+    record.num_in_stock = 3  # sold in the shop since
+    record.save()
+    update_run(owner_api, source, xml_samples.NESTED, ["P1"])
+    assert on_hand("4006381333931") == 5
+
+
+def test_their_stock_is_never_written_by_a_re_import(owner_api, store):
+    source = make_source(store, stock_mode="theirs", overwrite=["stock", "cost_price"])
+    first_import(owner_api, source)
+    raw = edit(xml_samples.NESTED, "<stock>5</stock>", "<stock>8</stock>")
+    raw = edit(raw, "199.90", "210.00")
+    update_run(owner_api, source, raw, ["P1"])
+    assert on_hand("4006381333931") == 0
+    assert draft("Yazlık Elbise").profile.cost_price == Decimal("210.00")
+
+
+def test_only_the_ticked_updates_are_applied_and_new_items_wait_to_be_ticked(
+    owner_api,
+    store,
+):
+    source = make_source(store)
+    first_import(owner_api, source, ["P1"])
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    run = update_run(owner_api, source, raw, [])  # nothing ticked
+    assert run["total"] == 0
+    assert draft("Yazlık Elbise").profile.cost_price == Decimal("199.90")
+    assert not Product.objects.filter(title="Keten Gömlek").exists()
+    run = update_run(owner_api, source, raw, ["P2"])  # only the new one
+    assert outcomes(run) == {"P2": "created"}
+    assert draft("Yazlık Elbise").profile.cost_price == Decimal("199.90")
+
+
+def test_an_unchanged_item_that_is_ticked_is_listed_as_not_taken(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    run = update_run(owner_api, source, xml_samples.NESTED, ["P1"])
+    assert outcomes(run) == {"P1": "skipped"}
+    assert "Değişiklik yok" in run["results"][0]["reason"]
+
+
+def test_items_missing_from_the_file_are_listed_and_left_exactly_as_they_are(
+    owner_api,
+    store,
+):
+    source = make_source(store, stock_mode="mine")
+    first_import(owner_api, source)
+    product = draft("Keten Gömlek")
+    product.profile.status = "published"
+    product.profile.save()
+    raw = re.sub(
+        rb'<product id="P2">.*?</product>',
+        b"",
+        xml_samples.NESTED,
+        flags=re.S,
+    )
+    raw = edit(raw, "199.90", "210.00")
+    run = update_run(owner_api, source, raw, ["P1"])
+    assert run["missing"] == [{"code": "P2", "title": "Keten Gömlek"}]
+    product.refresh_from_db()
+    assert product.profile.status == "published"  # not unpublished
+    variant = product.children.get()
+    assert variant.stockrecords.get().num_in_stock == 2  # not zeroed
+
+
+def test_one_failing_update_is_listed_and_the_others_still_apply(
+    owner_api,
+    store,
+    monkeypatch,
+):
+    source = make_source(store)
+    first_import(owner_api, source)
+    real = catalog.update_product
+
+    def fail_for_the_dress(actor, product, **changes):
+        if product.title == "Yazlık Elbise":
+            msg = "Eski fiyat satış fiyatından yüksek olmalı."
+            raise catalog.UnprocessableError(msg)
+        return real(actor, product, **changes)
+
+    monkeypatch.setattr(catalog, "update_product", fail_for_the_dress)
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    raw = edit(raw, "149.50", "160.00")
+    run = update_run(owner_api, source, raw, ["P1", "P2"])
+    assert outcomes(run) == {"P1": "failed", "P2": "updated"}
+    assert draft("Yazlık Elbise").profile.cost_price == Decimal("199.90")
+    assert draft("Keten Gömlek").profile.cost_price == Decimal("160.00")
+
+
+# --- the brake stops a run ---------------------------------------------------------------
+
+
+def test_a_tripped_brake_applies_nothing_and_records_why(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source, ["P1"])
+    raw = edit(xml_samples.NESTED, "199.90", "90.00")  # the cost price more than halves
+    run = update_run(owner_api, source, raw, ["P1", "P2"])  # P2 is new and ticked too
+    assert run["status"] == "stopped"
+    assert any("maliyet" in reason for reason in run["stopped_reasons"])
+    assert run["results"] == []
+    assert draft("Yazlık Elbise").profile.cost_price == Decimal("199.90")
+    assert not Product.objects.filter(title="Keten Gömlek").exists()
+    assert ImportRun.objects.get(pk=run["id"]).finished_at is not None
+
+
+def test_an_empty_file_stops_a_re_import_and_changes_nothing(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    run = update_run(owner_api, source, b"<catalog><products/></catalog>", [])
+    assert run["status"] == "stopped"
+    assert "boş" in run["stopped_reasons"][0]
+    assert draft("Yazlık Elbise").profile.cost_price == Decimal("199.90")
+
+
+def test_a_stopped_run_is_audited(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    update_run(owner_api, source, b"<catalog><products/></catalog>", [])
+    last = entries(audit.Action.CATALOGUE_IMPORT).order_by("-pk").first()
+    assert "durduruldu" in last.summary
+
+
+def test_a_good_file_after_a_stopped_one_is_applied_normally(owner_api, store):
+    source = make_source(store)
+    first_import(owner_api, source)
+    update_run(owner_api, source, b"<catalog><products/></catalog>", [])
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    run = update_run(owner_api, source, raw, ["P1"])
+    assert run["status"] == "done"
+    assert draft("Yazlık Elbise").profile.cost_price == Decimal("210.00")
+
+
+# --- the Dashboard says why a run was stopped -------------------------------------------
+
+HOME = "/api/admin/home"
+
+
+def stop_a_run(api, source):
+    first_import(api, source)
+    return update_run(api, source, b"<catalog><products/></catalog>", [])
+
+
+def test_a_stopped_run_shows_on_the_owners_home_with_its_reasons(owner_api, store):
+    source = make_source(store)
+    run = stop_a_run(owner_api, source)
+    stops = owner_api.get(HOME).json()["import_stops"]
+    assert stops["count"] == 1
+    row = stops["rows"][0]
+    assert (row["source_id"], row["source"], row["run_id"]) == (
+        source.pk,
+        "Tedarikçi A",
+        run["id"],
+    )
+    assert "boş" in row["reasons"][0]
+
+
+def test_a_later_run_of_the_same_source_clears_it(owner_api, store):
+    source = make_source(store)
+    stop_a_run(owner_api, source)
+    raw = edit(xml_samples.NESTED, "199.90", "210.00")
+    update_run(owner_api, source, raw, ["P1"])
+    assert owner_api.get(HOME).json()["import_stops"]["rows"] == []
+
+
+def test_each_source_keeps_its_own_stop(owner_api, store):
+    first = make_source(store)
+    stop_a_run(owner_api, first)
+    other = make_source(store, name="Başka kaynak")
+    update_run(owner_api, other, xml_samples.NESTED, ["P1"])
+    stops = owner_api.get(HOME).json()["import_stops"]
+    assert [r["source"] for r in stops["rows"]] == ["Tedarikçi A"]
+
+
+def test_a_user_who_cannot_import_does_not_see_it(owner_api, api_for, store):
+    stop_a_run(owner_api, make_source(store))
+    staff_api = api_for(staff_member("Staff"))
+    assert staff_api.get(HOME).json().get("import_stops") is None

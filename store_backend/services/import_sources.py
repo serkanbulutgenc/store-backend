@@ -66,6 +66,28 @@ FIELDS = (
 )
 KEYS = {f.key: f for f in FIELDS}
 
+
+@dataclass(frozen=True)
+class Overwritable:
+    key: str
+    label: str
+    default: bool
+
+
+# What a re-import may be allowed to overwrite. Category, photos, barcode, colour and
+# size are not offered: moving a product is the Owner's call, the rest identify it.
+OVERWRITABLE = (
+    Overwritable("cost_price", "Maliyet fiyatı", default=True),
+    Overwritable("price", "Satış fiyatı (kaynağın fiyat kuralıyla)", default=False),
+    Overwritable("stock", 'Stok (yalnızca "benim stoğum" kaynaklarında)', default=True),
+    Overwritable("title", "Ürün adı", default=False),
+    Overwritable("description", "Açıklama", default=False),
+    Overwritable("brand", "Marka", default=False),
+    Overwritable("gender", "Cinsiyet", default=False),
+    Overwritable("age_group", "Yaş grubu", default=False),
+)
+OVERWRITE_KEYS = [o.key for o in OVERWRITABLE]
+
 _NAME = r"[^\W\d][\w.:-]*"  # an XML name: not starting with a digit, dot or hyphen
 _FIELD_PATH = re.compile(rf"^(?:{_NAME}(?:/{_NAME})*(?:/@{_NAME})?|@{_NAME})$")
 _ELEMENT_PATH = re.compile(rf"^(?:/{_NAME})+$")
@@ -144,7 +166,18 @@ def _clean_rules(data: dict) -> dict:
     rounding = data.get("price_round", 1)
     if rounding not in ROUNDINGS:
         raise _bad("price_round", "Yuvarlama 1, 5 ya da 10 TL olabilir.")
-    return {"stock_mode": mode, "price_markup": markup, "price_round": rounding}
+    overwrite = data.get("overwrite")
+    if overwrite is None:
+        overwrite = [o.key for o in OVERWRITABLE if o.default]
+    unknown = [k for k in overwrite if k not in OVERWRITE_KEYS]
+    if unknown or len(set(overwrite)) != len(overwrite):
+        raise _bad("overwrite", "Üzerine yazılabilecek alanları listeden seçin.")
+    return {
+        "stock_mode": mode,
+        "price_markup": markup,
+        "price_round": rounding,
+        "overwrite": [k for k in OVERWRITE_KEYS if k in overwrite],
+    }
 
 
 def _value(raw: object, field: str) -> str:
@@ -254,6 +287,7 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         "stock_mode": source.stock_mode,
         "price_markup": source.price_markup,
         "price_round": source.price_round,
+        "overwrite": source.overwrite,
     }
     values = clean({**current, **changes})
     _check_name_free(values["name"], ignore=source.pk)

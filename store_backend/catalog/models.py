@@ -985,6 +985,11 @@ class HomepageLayout(ApprovalFields):
         return "Homepage layout"
 
 
+def default_overwrite() -> list[str]:
+    """What a re-import may overwrite unless the Owner says otherwise."""
+    return ["cost_price", "stock"]
+
+
 class ImportSource(models.Model):
     """A named origin of XML product files and how its fields map to store fields.
 
@@ -1029,6 +1034,8 @@ class ImportSource(models.Model):
         blank=True,
     )
     price_round = models.PositiveSmallIntegerField(default=1)
+    # Fields a re-import may overwrite: see `services.import_sources.OVERWRITABLE`.
+    overwrite = models.JSONField(default=default_overwrite, blank=True)
     default_product_class = models.ForeignKey(
         "catalogue.ProductClass",
         null=True,
@@ -1110,6 +1117,7 @@ class ImportRun(models.Model):
         RUNNING = "running", "Running"
         DONE = "done", "Done"
         FAILED = "failed", "Failed"
+        STOPPED = "stopped", "Stopped by the safety brake"
 
     source = models.ForeignKey(
         ImportSource,
@@ -1133,6 +1141,10 @@ class ImportRun(models.Model):
     # "colour_id" | None}, worked through from `photo_offset`; dropped with the payload.
     photo_jobs = models.JSONField(default=list)
     photo_offset = models.PositiveIntegerField(default=0)
+    # Why the safety brake applied nothing (empty when it did not), and the known items
+    # the file did not have: {"code", "title"}.
+    stopped_reasons = models.JSONField(default=list)
+    missing = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 

@@ -55,8 +55,15 @@ BUDGET_SECONDS = 40  # a chunk stops after this long; the global soft limit is 6
 
 
 def start(actor: User, source: ImportSource, raw: bytes, codes: list[str]) -> ImportRun:
-    """Plan the file, keep what was ticked and create the run (nothing made yet)."""
+    """Plan the file, keep what was ticked and create the run (nothing made yet).
+
+    When the safety brake trips, the run is stopped on the spot: nothing is applied, not
+    even what was ticked, and the reasons are kept on the run for the Dashboard.
+    """
     planned = xml_import.plan(source, raw)
+    missing = [asdict(m) for m in planned.missing]
+    if planned.brake.tripped:
+        return _stopped(actor, source, planned, len(set(codes)))
     by_code = {item.code: item for item in planned.items}
     ticked = list(dict.fromkeys(codes))
     results = []
@@ -65,7 +72,7 @@ def start(actor: User, source: ImportSource, raw: bytes, codes: list[str]) -> Im
         item = by_code.get(code)
         if item is None:
             results.append(_result(code, "", "skipped", "Kod dosyada yok."))
-        elif item.status in (xml_import.NEW, xml_import.LINKED):
+        elif item.status in (xml_import.NEW, xml_import.LINKED, xml_import.UPDATE):
             payload.append(asdict(item))
         else:
             reason = " ".join(item.reasons) or "Alınamaz."
@@ -77,8 +84,34 @@ def start(actor: User, source: ImportSource, raw: bytes, codes: list[str]) -> Im
         total=len(ticked),
         done=len(results),
         results=results,
+        missing=missing,
     )
     transaction.on_commit(lambda: _enqueue(run.pk))
+    return run
+
+
+def _stopped(
+    actor: User,
+    source: ImportSource,
+    planned: xml_import.Plan,
+    ticked: int,
+) -> ImportRun:
+    run = ImportRun.objects.create(
+        source=source,
+        created_by=actor,
+        status=ImportRun.Status.STOPPED,
+        total=ticked,
+        stopped_reasons=planned.brake.reasons,
+        missing=[asdict(m) for m in planned.missing],
+        finished_at=timezone.now(),
+    )
+    audit.record(
+        actor,
+        audit.Action.CATALOGUE_IMPORT,
+        target=("catalogue_import", source.name),
+        summary=f"XML içe aktarma durduruldu: {source.name}",
+        after={"source": source.name, "reasons": planned.brake.reasons},
+    )
     return run
 
 
@@ -104,6 +137,7 @@ def _result(code: str, title: str, outcome: str, reason: str = "") -> dict:
         "reason": reason,
         "photos": 0,  # stored so far
         "photo_problems": [],
+        "updated": [],  # what an update changed
     }
 
 
@@ -150,7 +184,9 @@ def _finish(run: ImportRun) -> None:
         target=("catalogue_import", run.source.name),
         summary=(
             f"XML içe aktarma: {run.source.name} "
-            f"({counts.get('created', 0)} yeni, {counts.get('linked', 0)} bağlanan, "
+            f"({counts.get('created', 0)} yeni, "
+            f"{counts.get('updated', 0)} güncellenen, "
+            f"{counts.get('linked', 0)} bağlanan, "
             f"{counts.get('skipped', 0) + counts.get('failed', 0)} alınmayan ürün)"
         ),
         after={"source": run.source.name, **counts},
@@ -169,7 +205,18 @@ def _apply_item(run: ImportRun, item: dict) -> tuple[dict, list[dict]]:
         logger.exception("XML import: item %s failed", item["code"])
         failed = _result(item["code"], item["title"], "failed", "Beklenmeyen bir hata.")
         return failed, []
-    return _result(item["code"], item["title"], outcome), jobs
+    result = _result(item["code"], item["title"], outcome)
+    if outcome == "updated":
+        result["updated"] = [_label(c) for c in item["changes"]]
+    return result, jobs
+
+
+def _label(change: dict) -> str:
+    return (
+        f"{change['label']} ({change['variant']})"
+        if change["variant"]
+        else change["label"]
+    )
 
 
 def _download_photos(run: ImportRun, deadline: float) -> None:
@@ -235,6 +282,8 @@ def _brand(name: str | None) -> Brand | None:
 def _create(run: ImportRun, item: dict) -> tuple[str, list[dict]]:
     """Create or link the item; also the photo jobs for a Product that was created."""
     source = run.source
+    if item["status"] == xml_import.UPDATE:
+        return _update(run, item), []
     if item["status"] == xml_import.LINKED:
         return _link(source, item), []
     product = catalog.create_product(
@@ -242,6 +291,7 @@ def _create(run: ImportRun, item: dict) -> tuple[str, list[dict]]:
         product_class=ProductClass.objects.get(pk=item["product_class_id"]),
         category=Category.objects.get(pk=item["category_id"]),
         shelf_price=Decimal(item["price"]),
+        cost_price=Decimal(item["file_price"]),
         brand=_brand(item["brand"]),
         description=item["description"],
         gender=item["gender"] or None,
@@ -301,3 +351,47 @@ def _link(source: ImportSource, item: dict) -> str:
         parent = parent or profile.parent
     ImportedItem.objects.create(source=source, code=item["code"], product=parent)
     return "linked"
+
+
+_PLAIN = {"cost_price": "cost_price", "price": "shelf_price"}
+
+
+def _update(run: ImportRun, item: dict) -> str:
+    """Write a known item's planned changes: Product fields, then each variant's stock.
+
+    A published Product is updated like any other and keeps its status. Prices go
+    through `update_product`, so a price change is audited like one made by hand.
+    """
+    changes: dict[str, object] = {}
+    for change in item["changes"]:
+        name, new = change["field"], change["new"]
+        if name in _PLAIN:
+            changes[_PLAIN[name]] = Decimal(new)
+        elif name == "brand":
+            changes["brand"] = _brand(new)
+        elif name != "stock":
+            changes[name] = new
+    if changes:
+        product = Product.objects.get(pk=item["product_id"])
+        catalog.update_product(run.created_by, product, **changes)
+    for change in item["changes"]:
+        if change["field"] == "stock":
+            _set_stock(run, change["variant"], int(change["new"]))
+    return "updated"
+
+
+def _set_stock(run: ImportRun, code: str, wanted: int) -> None:
+    """Put the file's number on the shelf, whatever the shop has now."""
+    link = ImportedVariant.objects.select_related("variant").get(
+        source=run.source,
+        code=code,
+    )
+    variant = link.variant
+    delta = wanted - stock.records_for([variant.pk])[variant.pk].num_in_stock
+    if delta:
+        stock.adjust(
+            run.created_by,
+            variant,
+            delta=delta,
+            reason=f"XML içe aktarma: {run.source.name}",
+        )
