@@ -120,6 +120,7 @@ OWNER_ONLY_OPERATIONS: dict[str, Perm] = {
     "catalog_start_import_run": Perm.IMPORT_CATALOGUE,
     "catalog_start_import_run_fetch": Perm.IMPORT_CATALOGUE,
     "catalog_get_import_run": Perm.IMPORT_CATALOGUE,
+    "catalog_list_import_runs": Perm.IMPORT_CATALOGUE,
     "settings_get": Perm.MANAGE_SETTINGS,
     "settings_update": Perm.MANAGE_SETTINGS,
     "account_deletions_list": Perm.MANAGE_ACCOUNT_DELETIONS,

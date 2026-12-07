@@ -5731,11 +5731,21 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "status",
+          "trigger",
+          "waiting",
           "done",
           "total",
           "photos_done",
@@ -5775,6 +5785,11 @@
               }
             ],
             "title": "Default Product Class"
+          },
+          "fetch_schedule": {
+            "default": "off",
+            "title": "Fetch Schedule",
+            "type": "string"
           },
           "group_field": {
             "default": "",
@@ -5891,6 +5906,10 @@
             ],
             "title": "Default Product Class"
           },
+          "fetch_schedule": {
+            "title": "Fetch Schedule",
+            "type": "string"
+          },
           "group_field": {
             "title": "Group Field",
             "type": "string"
@@ -5902,6 +5921,28 @@
           "item_path": {
             "title": "Item Path",
             "type": "string"
+          },
+          "last_scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scheduled At"
+          },
+          "last_scheduled_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mapping": {
             "additionalProperties": {
@@ -5963,6 +6004,10 @@
           "variant_path": {
             "title": "Variant Path",
             "type": "string"
+          },
+          "waiting_new": {
+            "title": "Waiting New",
+            "type": "integer"
           }
         },
         "required": [
@@ -5981,6 +6026,10 @@
           "price_round",
           "overwrite",
           "url",
+          "fetch_schedule",
+          "last_scheduled_at",
+          "last_scheduled_run",
+          "waiting_new",
           "updated_at"
         ],
         "title": "ImportSourceOut",
@@ -6026,6 +6075,17 @@
               }
             ],
             "title": "Default Product Class"
+          },
+          "fetch_schedule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetch Schedule"
           },
           "group_field": {
             "anyOf": [
@@ -6196,9 +6256,17 @@
             "title": "Source Id",
             "type": "integer"
           },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
           "stopped_at": {
             "format": "date-time",
             "title": "Stopped At",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
             "type": "string"
           }
         },
@@ -6206,6 +6274,8 @@
           "source_id",
           "source",
           "run_id",
+          "status",
+          "trigger",
           "reasons",
           "stopped_at"
         ],
@@ -12093,6 +12163,70 @@
           "reason"
         ],
         "title": "RunResultOut",
+        "type": "object"
+      },
+      "RunSummaryOut": {
+        "description": "One run without its item list: how it started, how it ended, what waits.",
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "trigger",
+          "waiting",
+          "reasons",
+          "counts",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "RunSummaryOut",
         "type": "object"
       },
       "SalesParams": {
@@ -20839,6 +20973,46 @@
       }
     },
     "/api/admin/import-sources/{source_id}/runs": {
+      "get": {
+        "description": "The source's latest runs, newest first, with how each ended.",
+        "operationId": "catalog_list_import_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummaryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Import Runs",
+        "tags": [
+          "catalog"
+        ]
+      },
       "post": {
         "description": "Create the ticked items as drafts in the background; poll the run.",
         "operationId": "catalog_start_import_run",

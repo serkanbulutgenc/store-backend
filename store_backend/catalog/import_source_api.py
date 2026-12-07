@@ -96,6 +96,7 @@ class ImportSourceIn(Schema):
     price_round: int = 1
     overwrite: list[str] | None = None  # None: the defaults
     url: str = ""
+    fetch_schedule: str = "off"
 
 
 class ImportSourcePatch(Schema):
@@ -114,6 +115,24 @@ class ImportSourcePatch(Schema):
     price_round: int | None = None
     overwrite: list[str] | None = None
     url: str | None = None
+    fetch_schedule: str | None = None
+
+
+class RunSummaryOut(Schema):
+    """One run without its item list: how it started, how it ended, what waits."""
+
+    id: int
+    status: str  # queued, running, done, failed or stopped
+    trigger: str  # manual or scheduled
+    waiting: int
+    reasons: list[str] = Field(alias="stopped_reasons")  # stopped or failed: why
+    counts: dict[str, int]
+    created_at: datetime
+    finished_at: datetime | None
+
+    @staticmethod
+    def resolve_counts(obj) -> dict[str, int]:
+        return import_sources.run_counts(obj)
 
 
 class ImportSourceOut(Schema):
@@ -133,7 +152,19 @@ class ImportSourceOut(Schema):
     price_round: int
     overwrite: list[str]
     url: str  # private to the Owner: it carries its own token
+    fetch_schedule: str
+    last_scheduled_at: datetime | None
+    last_scheduled_run: RunSummaryOut | None
+    waiting_new: int  # new items the last scheduled fetch left for review
     updated_at: datetime
+
+    @staticmethod
+    def resolve_last_scheduled_run(obj):
+        return import_sources.last_scheduled_run(obj)
+
+    @staticmethod
+    def resolve_waiting_new(obj) -> int:
+        return import_sources.waiting_new(obj)
 
 
 @router.get(
@@ -343,7 +374,9 @@ class RunResultOut(Schema):
 
 class ImportRunOut(Schema):
     id: int
-    status: str  # queued, running, done or failed
+    status: str  # queued, running, done, failed or stopped
+    trigger: str  # manual or scheduled
+    waiting: int  # new items a scheduled run left for review
     done: int
     total: int
     photos_done: int
@@ -392,6 +425,21 @@ def start_import_run_fetch(
     source = get_object_or_404(ImportSource, pk=source_id)
     raw = import_sources.fetch_file(source)
     return 202, xml_import_apply.start(request.user, source, raw, codes or [])
+
+
+RUN_LIST = 20
+
+
+@router.get(
+    "/import-sources/{source_id}/runs",
+    auth=requires(Perm.IMPORT_CATALOGUE),
+    operation_id="catalog_list_import_runs",
+    response=list[RunSummaryOut],
+)
+def list_import_runs(request, source_id: int):
+    """The source's latest runs, newest first, with how each ended."""
+    source = get_object_or_404(ImportSource, pk=source_id)
+    return list(source.runs.all()[:RUN_LIST])
 
 
 @router.get(

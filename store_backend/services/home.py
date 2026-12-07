@@ -154,10 +154,12 @@ def products_without_photos() -> dict:
 
 
 def import_stops() -> dict:
-    """XML sources whose latest run the safety brake stopped, and why."""
+    """XML sources whose latest run was stopped by the brake or failed, and why."""
     newer = ImportRun.objects.filter(source=OuterRef("source"), pk__gt=OuterRef("pk"))
     rows = (
-        ImportRun.objects.filter(status=ImportRun.Status.STOPPED)
+        ImportRun.objects.filter(
+            status__in=(ImportRun.Status.STOPPED, ImportRun.Status.FAILED),
+        )
         .exclude(Exists(newer))
         .select_related("source")
         .order_by("-finished_at", "-pk")
@@ -168,8 +170,10 @@ def import_stops() -> dict:
             "source_id": r.source_id,
             "source": r.source.name,
             "run_id": r.pk,
-            "reasons": r.stopped_reasons,
-            "stopped_at": r.finished_at,
+            "status": r.status,
+            "trigger": r.trigger,
+            "reasons": r.stopped_reasons or ["İçe aktarma tamamlanamadı."],
+            "stopped_at": r.finished_at or r.created_at,
         },
     )
 
