@@ -4,7 +4,7 @@ Status: handoff-ready, assembled from the closed tickets of the wayfinding map (
 
 ## 1. Product
 
-An online store for Aura Tekstil, a physical women's clothing, underwear, shoes and accessories shop in Mersin. Turkish-only, TRY, prices shown KDV-inclusive. One **Storefront** for Shoppers and one **Dashboard** for 1-5 Staff (an Owner plus Staff). Stock is shared with the physical shop and adjusted by hand. Phase 1 payments: bank transfer and cash on delivery only. Suppliers and brands are internal attributes; this is not a marketplace.
+An online store for Aura Tekstil, a physical women's clothing, underwear, shoes and accessories shop in Mersin. Turkish-only, TRY, prices shown KDV-inclusive. One **Storefront** for Shoppers and one **Dashboard** for 1-5 Staff (an Owner plus Staff). Stock is shared with the physical shop and adjusted by hand. Phase 1 payments: bank transfer and cash on delivery only. Brands are internal attributes; this is not a marketplace.
 
 Source tickets: [map](../wayfinder/map.md) (Destination, Notes).
 
@@ -55,19 +55,19 @@ Layout and density: compact (13px, monochrome, 32px rows) ([prototype](../wayfin
 - **Orders:** list and detail; mark paid; cancel with reason; ship with carrier and tracking; deliver; return; refund; sent-message log with resend; invoice record; Order invoice sheet. Staff may edit an Order's shipping address and phone only while new or preparing; Staff may correct the email (resends the order email) and add buyer tax number and company title on request; all audited.
 - **Products:** with Variants, prices, status and photos ([catalog model](../wayfinder/tickets/05-catalog-model.md), [media](../wayfinder/tickets/15-media-storage.md)).
 - **Stock:** manual adjustments with reason; low-stock list.
-- **Catalog data:** Categories, Brands, Suppliers, Colour list.
+- **Catalog data:** Categories, Brands, Colour list.
 - **Customers:** read-only.
 - **Settings:** shipping fee and threshold, COD fee, KDV rate for shipping and COD lines, low-stock default, bank details, notification recipients, homepage banner, seller identity (name, tax or MERSIS number, address, contact, return carrier, complaint contact).
 - **Staff users:** invite by email, deactivate only.
 - Out: reports, discounts, CMS pages, label printing, messaging inbox.
 
-**Roles.** Two fixed groups, Owner and Staff, not editable in the UI; every endpoint checks a named permission. Owner-only: Settings, Staff users, Colour list, cost price and Supplier data, archive/unarchive, recording refunds, cancelling paid Orders, account-deletion requests, the accountant export. Staff: everything else including marking paid. Owner needs TOTP 2FA; optional for Staff. Business-event audit log (mark paid, cancel, refund, ship, stock adjustment, price change, user and role change, settings change, login, photo upload and delete, invoice edits, export runs).
+**Roles.** Two fixed groups, Owner and Staff, not editable in the UI; every endpoint checks a named permission. Owner-only: Settings, Staff users, Colour list, cost price, archive/unarchive, recording refunds, cancelling paid Orders, account-deletion requests, the accountant export. Staff: everything else including marking paid. Owner needs TOTP 2FA; optional for Staff. Business-event audit log (mark paid, cancel, refund, ship, stock adjustment, price change, user and role change, settings change, login, photo upload and delete, invoice edits, export runs).
 
 **Photos.** Upload from desktop or phone camera, per-file progress, drag to reorder, primary image, colour tag per photo, generated alt text. JPEG, PNG, WebP, up to 15 MB, 12 per Product, 800 px minimum long edge. A Product cannot be published without a photo, and the last photo of a published Product cannot be deleted. No bulk import.
 
 ## 5. Catalog rules (summary of [catalog model](../wayfinder/tickets/05-catalog-model.md))
 
-One Product per model with colour x size Variants; fixed size lists per Product class; one shared Owner-managed Colour list; two-level categories; optional Brand; one Supplier per Product with cost price; KDV-inclusive shelf price on the Product (Variant may override), KDV rate from the Product class (10% clothing, footwear, underwear; 20% default; accessories per Product pending accountant); auto-generated editable SKU plus optional barcode; draft, published, archived; low-stock threshold default 2.
+One Product per model with colour x size Variants; fixed size lists per Product class; one shared Owner-managed Colour list; two-level categories; optional Brand; cost price per Product; KDV-inclusive shelf price on the Product (Variant may override), KDV rate from the Product class (10% clothing, footwear, underwear; 20% default; accessories per Product pending accountant); auto-generated editable SKU plus optional barcode; draft, published, archived; low-stock threshold default 2.
 
 ## 6. Invoicing ([invoicing](../wayfinder/tickets/18-invoicing-wiring.md))
 

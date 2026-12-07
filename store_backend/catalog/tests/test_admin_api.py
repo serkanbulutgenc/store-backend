@@ -15,7 +15,7 @@ from store_backend.staff.tests.conftest import staff_member
 pytestmark = pytest.mark.django_db
 
 BASE = "/api/admin"
-OWNER_FIELDS = {"cost_price", "supplier", "supplier_code"}
+OWNER_FIELDS = {"cost_price"}
 
 
 @pytest.fixture
@@ -32,20 +32,17 @@ def staff_api(api_for):
 def seed():
     cat = catalog.create_category("Giyim")
     sub = catalog.create_category("Elbise", parent=cat)
-    supplier = catalog.create_supplier("Tedarik A.Ş.", "TED1")
     colour = catalog.create_colour("Siyah", "#000000")
     product = catalog.create_product(
         title="Elbise",
         product_class=ProductClass.objects.get(name="Giyim"),
         category=sub,
         shelf_price="199.90",
-        supplier=supplier,
-        supplier_code="E-100",
         cost_price="90.00",
     )
     variant = catalog.create_variant(product, colour=colour, size="M", stock=5)
     return {
-        "cat": cat, "sub": sub, "supplier": supplier, "colour": colour,
+        "cat": cat, "sub": sub, "colour": colour,
         "product": product, "variant": variant,
     }  # fmt: skip
 
@@ -60,17 +57,20 @@ def new_product_body(seed, **extra):
     }
 
 
-# --- acceptance: Staff cannot see cost price or Supplier data ------------------
+# --- acceptance: Staff cannot see cost price -----------------------------------
 
 
-def test_owner_sees_cost_price_and_supplier(owner_api, seed):
+def test_owner_sees_cost_price_and_there_are_no_supplier_fields(owner_api, seed):
     body = owner_api.get(f"{BASE}/products/{seed['product'].pk}").json()
     assert body["cost_price"] == "90.00"
-    assert body["supplier"]["code"] == "TED1"
-    assert body["supplier_code"] == "E-100"
+    assert not {"supplier", "supplier_code"} & body.keys()
 
 
-def test_staff_response_omits_cost_price_and_supplier_fields(staff_api, seed):
+def test_there_is_no_supplier_endpoint(owner_api):
+    assert owner_api.get(f"{BASE}/suppliers").status_code == HTTPStatus.NOT_FOUND
+
+
+def test_staff_response_omits_cost_price(staff_api, seed):
     response = staff_api.get(f"{BASE}/products/{seed['product'].pk}")
     assert response.status_code == HTTPStatus.OK
     body = response.json()
@@ -78,7 +78,6 @@ def test_staff_response_omits_cost_price_and_supplier_fields(staff_api, seed):
     assert body["shelf_price"] == "199.90"
     assert body["variants"][0]["sku"].startswith("AUR-")
     assert "90.00" not in response.content.decode()
-    assert "TED1" not in response.content.decode()
 
 
 def test_staff_create_response_omits_owner_fields(staff_api, seed):
@@ -88,9 +87,9 @@ def test_staff_create_response_omits_owner_fields(staff_api, seed):
 
 
 def test_staff_cannot_send_owner_fields(staff_api, seed):
-    for extra in ({"cost_price": "10.00"}, {"supplier_id": seed["supplier"].pk}):
-        response = staff_api.post(f"{BASE}/products", new_product_body(seed, **extra))
-        assert response.status_code == HTTPStatus.FORBIDDEN
+    body = new_product_body(seed, cost_price="10.00")
+    response = staff_api.post(f"{BASE}/products", body)
+    assert response.status_code == HTTPStatus.FORBIDDEN
     response = staff_api.client.patch(
         f"{BASE}/products/{seed['product'].pk}",
         {"cost_price": "1.00"},
@@ -100,12 +99,7 @@ def test_staff_cannot_send_owner_fields(staff_api, seed):
     assert response.status_code == HTTPStatus.FORBIDDEN
 
 
-def test_staff_cannot_use_supplier_and_colour_management(staff_api, seed):
-    assert staff_api.get(f"{BASE}/suppliers").status_code == HTTPStatus.FORBIDDEN
-    assert (
-        staff_api.post(f"{BASE}/suppliers", {"name": "X", "code": "X"}).status_code
-        == HTTPStatus.FORBIDDEN
-    )
+def test_staff_cannot_use_colour_management(staff_api, seed):
     assert (
         staff_api.post(
             f"{BASE}/colours",
@@ -214,15 +208,14 @@ def test_patch_product_changes_price_and_audits(staff_api, seed):
     assert AuditEntry.objects.filter(action=audit.Action.PRICE_CHANGE).count() == 1
 
 
-def test_owner_can_set_supplier_and_cost_price(owner_api, seed):
+def test_owner_can_set_cost_price(owner_api, seed):
     response = owner_api.client.patch(
         f"{BASE}/products/{seed['product'].pk}",
-        {"cost_price": "95.50", "supplier_code": "E-200"},
+        {"cost_price": "95.50"},
         content_type="application/json",
         headers=owner_api.headers,
     )
     assert response.json()["cost_price"] == "95.50"
-    assert response.json()["supplier_code"] == "E-200"
 
 
 def test_unknown_reference_ids_are_422(staff_api, seed):
@@ -253,7 +246,7 @@ def test_update_variant_sku(staff_api, seed):
 # --- reference data -----------------------------------------------------------------
 
 
-def test_owner_manages_colours_and_suppliers(owner_api):
+def test_owner_manages_colours(owner_api):
     colour = owner_api.post(f"{BASE}/colours", {"name": "Mor", "hex_code": "#800080"})
     assert colour.status_code == HTTPStatus.CREATED
     assert colour.json()["code"] == "MOR"
@@ -264,10 +257,6 @@ def test_owner_manages_colours_and_suppliers(owner_api):
         headers=owner_api.headers,
     )
     assert patched.json()["is_active"] is False
-    supplier = owner_api.post(f"{BASE}/suppliers", {"name": "A", "code": "A1"})
-    assert supplier.status_code == HTTPStatus.CREATED
-    dup = owner_api.post(f"{BASE}/suppliers", {"name": "B", "code": "a1"})
-    assert dup.status_code == HTTPStatus.CONFLICT
 
 
 def test_staff_manage_categories_and_brands(staff_api, seed):
@@ -297,7 +286,6 @@ def test_every_catalog_endpoint_declares_a_permission(client):
     for path in (
         "/products",
         "/colours",
-        "/suppliers",
         "/brands",
         "/categories",
         "/stock/low",

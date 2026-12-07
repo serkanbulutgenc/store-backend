@@ -15,9 +15,9 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 - **Customer**: A Shopper with an account (email and password).
 
 **Dashboard user**: A person who works in the Dashboard. Holds exactly one of two roles: **Owner** or **Staff**.
-- **Owner**: The role with unrestricted access to the financial and structural core of the business: Settings, Dashboard users, the Colour list, cost prices and Supplier data, archiving, refunds, cancelling paid Orders, account deletion requests, and all Revenue data.
+- **Owner**: The role with unrestricted access to the financial and structural core of the business: Settings, Dashboard users, the Colour list, cost prices, archiving, refunds, cancelling paid Orders, account deletion requests, and all Revenue data.
 - **Staff**: The everyday role, limited to execution: processing Orders (including marking them paid), managing Products and stock. Sees each Order's own amounts, never Revenue data, and cannot take Owner-only actions.
-- **Revenue data**: Anything that aggregates money across Orders (sales totals, trends, exports such as the accountant CSV) and anything that reveals margin (cost prices, Supplier data). A single Order's amounts are not Revenue data, because executing that Order needs them (for example the cash to collect on delivery).
+- **Revenue data**: Anything that aggregates money across Orders (sales totals, trends, exports such as the accountant CSV) and anything that reveals margin (cost prices). A single Order's amounts are not Revenue data, because executing that Order needs them (for example the cash to collect on delivery).
 - **Destructive action**: An action that sends money out or removes something for good: archiving a Product, recording a refund, cancelling a paid Order, handling an account deletion request. Owner-only. So is every hard delete (see [ADR 0005](docs/adr/0005-deletes-are-owner-only-and-refused-while-referenced.md)). Mistakes that can be corrected by editing, such as a wrong stock count or price, are not destructive; the Audit log is their safety net. Marking an Order paid only records money that has arrived, so Staff may do it, though Staff cannot undo it.
 - **Invitation**: An Owner's email invite through which a new Dashboard user sets a password. Dashboard users are deactivated, never deleted.
 
@@ -45,7 +45,7 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 
 **Brand**: The maker label of a Product (e.g. a clothing label). Optional.
 
-**Supplier**: A company Aura Tekstil buys stock from. Internal only; Suppliers never sell on the Storefront. A Product has one Supplier, with a supplier code and cost price.
+**Supplier**: A company Aura Tekstil buys stock from. Not recorded on Products: where a Product came from is known only through an **Import source**. A Product keeps its cost price.
 
 **SKU**: Unique, auto-generated (editable) code identifying a Variant.
 

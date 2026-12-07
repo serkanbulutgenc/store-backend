@@ -17,7 +17,7 @@ Production services on one VPS (2 vCPU, 4 GB, 40 GB SSD minimum, EU region): `ca
 **Oscar as an engine** ([Oscar fit](../wayfinder/research/01-oscar-fit.md), [spike](../wayfinder/tickets/12-spike-headless-oscar-and-ssr-cookies.md)):
 - Oscar's own URLs, templates and dashboard are not used. Every `oscar.apps.dashboard.*` app is dropped and a subclass of `oscar.apps.dashboard.apps.DashboardConfig` with a no-op `ready()` is registered (Oscar's `Shop.ready()` and the `dashboard_tags` module need the `dashboard` app label). `oscar.config.Shop` stays.
 - Settings needed: `from oscar.defaults import *`, the Oscar app list, `django.contrib.flatpages`, `widget_tweaks`, `haystack` with the simple backend, `treebeard`, `django_tables2`, and `BasketMiddleware`. `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` must include the frontend origin.
-- Stored Oscar price is tax-exclusive; a custom pricing strategy returns the KDV-inclusive shelf price with the rate from the Product class. Partner is a fulfilment concept, so Brand and Supplier are custom models. Offline payments (bank transfer, COD) are custom Source and Transaction records.
+- Stored Oscar price is tax-exclusive; a custom pricing strategy returns the KDV-inclusive shelf price with the rate from the Product class. Partner is a fulfilment concept, so Brand is a custom model. Offline payments (bank transfer, COD) are custom Source and Transaction records.
 
 **Service layer** ([API boundary](../wayfinder/tickets/08-api-boundary.md)):
 - Ninja handlers parse, call a service and map to a schema. Services own business rules (place order, reserve stock, mark paid, price and KDV, SKU generation, invoice flags) and wrap Oscar's `OrderCreator`, strategies and models, one transaction per use case. Schemas are hand-written, never generated from Oscar models.
@@ -31,7 +31,7 @@ Production services on one VPS (2 vCPU, 4 GB, 40 GB SSD minimum, EU region): `ca
 - Oscar guest-checkout settings are enabled (off by default); basket cookie lifetime 14 days, `Secure` in production.
 - Two fixed groups, Owner and Staff, seeded by migration. `GET /api/admin/me` returns the permission list. Owner-only fields (cost price) are omitted from responses for Staff. Owner has TOTP 2FA (allauth MFA); Staff optional; Staff invited by email, deactivated never deleted.
 
-**Domain additions beyond Oscar** (see `/GLOSSARY.md`): Brand, Supplier, Colour list, Size scheme per Product class, Variant colour and size, Product image (Product, optional Colour, sort order, primary, alt text), Store settings singleton, Legal page version identifiers, Consent record, Pre-information snapshot, per-line KDV snapshot, invoice record (number, date, status, credit-note number and date), buyer tax number and company title on the Order, outbox Message log, Audit log, low-stock threshold, hygiene flag on Product class, slug redirect table.
+**Domain additions beyond Oscar** (see `/GLOSSARY.md`): Brand, Colour list, Size scheme per Product class, Variant colour and size, Product image (Product, optional Colour, sort order, primary, alt text), Store settings singleton, Legal page version identifiers, Consent record, Pre-information snapshot, per-line KDV snapshot, invoice record (number, date, status, credit-note number and date), buyer tax number and company title on the Order, outbox Message log, Audit log, low-stock threshold, hygiene flag on Product class, slug redirect table.
 
 **Order state** ([order lifecycle](../wayfinder/tickets/06-order-lifecycle-payments.md)): fulfilment status via Oscar's order pipeline; payment status derived from payment Source and Transaction records. Stock is reserved at placement and consumed on shipping; Celery beat sends the 24 h reminder and runs the 48 h auto-cancel that releases stock.
 
@@ -93,7 +93,7 @@ Each is an acceptance check on the first ticket that touches it; the fallback is
 Slices that can be ticketed independently, in dependency order:
 1. Scaffold the three repos, CI, `store-infra` Compose, health endpoint, and the Playwright smoke harness.
 2. Backend foundation: Oscar-as-engine settings and the dashboard shim, custom user, allauth app mode, the token bridge, error envelope, the two Ninja APIs and spec export.
-3. Catalog model, KDV pricing strategy, Colour list, Brand and Supplier, SKUs, stock; admin Product screens; media upload and processing.
+3. Catalog model, KDV pricing strategy, Colour list, Brand, SKUs, stock; admin Product screens; media upload and processing.
 4. Storefront browsing, search, filters, SEO, sitemap.
 5. Basket, guest checkout, consent records, snapshots, order placement, bank-transfer and COD flows, order tracking.
 6. Accounts, address book, claiming.

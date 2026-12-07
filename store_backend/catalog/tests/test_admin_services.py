@@ -170,15 +170,11 @@ def test_publish_checks_can_veto_publishing(product, variant):
 # --- catalog data -------------------------------------------------------------
 
 
-def test_brand_supplier_colour_rules():
+def test_brand_and_colour_rules():
     brand = catalog.create_brand("Marka")
     with pytest.raises(ConflictError):
         catalog.create_brand("marka")
     catalog.update_brand(brand, name="Marka 2")
-    supplier = catalog.create_supplier("Tedarik A.Ş.", "TED1")
-    with pytest.raises(ConflictError):
-        catalog.create_supplier("Başka", "ted1")
-    catalog.update_supplier(supplier, code="TED2")
     colour = catalog.create_colour("Kırmızı", "#ff0000")
     code = colour.code
     catalog.update_colour(colour, name="Koyu Kırmızı", is_active=False)

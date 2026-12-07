@@ -11,7 +11,7 @@ updates price and stock instead of duplicating.
 Columns (header names are case-insensitive; `,` `;` or tab separated, UTF-8):
 
     product_name*, category*, product_class*, colour*, size*, shelf_price_try*,
-    quantity*, brand, supplier, sku, kdv_class, description, notes
+    quantity*, brand, sku, kdv_class, description, notes
 
 `quantity` is the on-hand count to end up with; the difference goes through
 `stock.adjust`, so it is audited. `kdv_class` is empty for the Product class default
@@ -21,10 +21,10 @@ Markdown Description (at most 5000 characters; a Product's rows that fill it in 
 agree). A blank or missing description never clears an existing one: edit it in the
 Dashboard instead. `fit_note` is the Product's one-line Fit note (at most 120
 characters, rows of one Product must agree); empty or missing leaves it as it is. Size
-guides are not importable: a `size_guide` column is ignored. `notes` is ignored. Brands,
-suppliers and categories that do not exist (every missing ancestor too) are created
-on confirm; colours are never created (a colour needs a swatch), sizes must be in the
-class's scheme, and Products are created as drafts.
+guides are not importable: a `size_guide` column is ignored. `notes` is ignored, and so
+is the `supplier` column of older files. Brands and categories that do not exist (every
+missing ancestor too) are created on confirm; colours are never created (a colour needs
+a swatch), sizes must be in the class's scheme, and Products are created as drafts.
 """
 
 from __future__ import annotations
@@ -46,7 +46,6 @@ from oscar.apps.catalogue.models import ProductClass
 from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
-from store_backend.catalog.models import Supplier
 from store_backend.catalog.models import VariantProfile
 from store_backend.catalog.sizes import sizes_for
 from store_backend.services import audit
@@ -70,7 +69,7 @@ REQUIRED = (
     "shelf_price_try",
     "quantity",
 )
-OPTIONAL = ("brand", "supplier", "sku", "kdv_class", "description", "fit_note", "notes")
+OPTIONAL = ("brand", "sku", "kdv_class", "description", "fit_note", "notes")
 MAX_KDV = Decimal(100)
 MAX_ERRORS_SHOWN = 20
 MAX_IMPORT_CATEGORY_DEPTH = catalog.MAX_CATEGORY_DEPTH
@@ -94,7 +93,6 @@ class Line:
     price: Decimal
     quantity: int
     brand: str
-    supplier: str
     sku: str
     kdv: Decimal | None
     description: str | None = None  # None: the file has no description column
@@ -112,7 +110,6 @@ class ProductPlan:
     price: Decimal
     kdv: Decimal | None
     brand: str
-    supplier: str
     description: str | None = None
     fit_note: str = ""
     product: Product | None = None  # the matched existing Product
@@ -125,7 +122,6 @@ class Plan:
     products: list[ProductPlan] = field(default_factory=list)
     errors: list[RowError] = field(default_factory=list)
     new_brands: list[str] = field(default_factory=list)
-    new_suppliers: list[str] = field(default_factory=list)
     new_categories: list[str] = field(default_factory=list)
 
     @property
@@ -236,7 +232,6 @@ class _Catalogue:
     classes: dict[str, ProductClass]
     colours: dict[str, Colour]
     brands: set[str]
-    suppliers: set[str]
     by_path: dict[tuple[str, ...], Category]
 
     @classmethod
@@ -255,7 +250,6 @@ class _Catalogue:
             },
             colours={_key(c.name): c for c in Colour.objects.all()},
             brands={_key(b.name) for b in Brand.objects.all()},
-            suppliers={_key(s.name) for s in Supplier.objects.all()},
             by_path=by_path,
         )
 
@@ -347,7 +341,6 @@ def _parse_line(  # noqa: C901, PLR0912
         price=price,  # type: ignore[arg-type]
         quantity=quantity,  # type: ignore[arg-type]
         brand=get("brand"),
-        supplier=get("supplier"),
         sku=get("sku"),
         kdv=kdv,
         description=description,
@@ -369,7 +362,6 @@ def _group(lines: list[Line], errors: list[RowError]) -> list[ProductPlan]:
                 price=ln.price,
                 kdv=ln.kdv,
                 brand=ln.brand,
-                supplier=ln.supplier,
             )
         elif ln.pclass.pk != plan.pclass.pk:
             errors.append(
@@ -381,7 +373,6 @@ def _group(lines: list[Line], errors: list[RowError]) -> list[ProductPlan]:
             )
             continue
         plan.brand = plan.brand or ln.brand
-        plan.supplier = plan.supplier or ln.supplier
         if ln.description and ln.description.strip():
             if plan.description and plan.description != ln.description:
                 errors.append(
@@ -598,13 +589,10 @@ def build_plan(raw: bytes) -> Plan:
 
 def _collect_new(plan: Plan, cat: _Catalogue) -> None:
     brands: dict[str, str] = {}
-    suppliers: dict[str, str] = {}
     categories: dict[tuple[str, ...], str] = {}
     for p in plan.products:
         if p.brand and _key(p.brand) not in cat.brands:
             brands.setdefault(_key(p.brand), p.brand)
-        if p.supplier and _key(p.supplier) not in cat.suppliers:
-            suppliers.setdefault(_key(p.supplier), p.supplier)
         for depth in range(1, len(p.category) + 1):
             path = p.category[:depth]
             if cat.category(path) is None:
@@ -613,30 +601,17 @@ def _collect_new(plan: Plan, cat: _Catalogue) -> None:
                     " > ".join(path),
                 )
     plan.new_brands = list(brands.values())
-    plan.new_suppliers = list(suppliers.values())
     plan.new_categories = list(categories.values())
 
 
 # --- applying --------------------------------------------------------------------
 
 
-def _supplier_code(name: str) -> str:
-    base = re.sub(r"[^A-Z0-9]", "", catalog.slugify_tr(name).upper())[:6] or "TED"
-    code, n = base, 1
-    while Supplier.objects.filter(code__iexact=code).exists():
-        n += 1
-        code = f"{base}{n}"
-    return code
-
-
-def _ensure_parents(plan: Plan) -> tuple[dict, dict, dict]:
+def _ensure_parents(plan: Plan) -> tuple[dict, dict]:
     brands = {_key(b.name): b for b in Brand.objects.all()}
-    suppliers = {_key(s.name): s for s in Supplier.objects.all()}
     cat = _Catalogue.load()
     for name in plan.new_brands:
         brands[_key(name)] = catalog.create_brand(name)
-    for name in plan.new_suppliers:
-        suppliers[_key(name)] = catalog.create_supplier(name, _supplier_code(name))
     categories: dict[tuple[str, ...], Category] = {}
     for p in plan.products:
         parent = None
@@ -648,16 +623,16 @@ def _ensure_parents(plan: Plan) -> tuple[dict, dict, dict]:
                 node = catalog.create_category(path[-1], parent=parent)
             categories[marker] = node
             parent = node
-    return brands, suppliers, categories
+    return brands, categories
 
 
 def _apply_product(
     actor: User,
     p: ProductPlan,
-    refs: tuple[dict, dict, dict],
+    refs: tuple[dict, dict],
     reason: str,
 ) -> None:
-    brands, suppliers, categories = refs
+    brands, categories = refs
     if p.product is None:
         p.product = catalog.create_product(
             title=p.name,
@@ -665,7 +640,6 @@ def _apply_product(
             category=categories[tuple(_key(x) for x in p.category)],
             shelf_price=p.price,
             brand=brands.get(_key(p.brand)),
-            supplier=suppliers.get(_key(p.supplier)),
             kdv_rate=p.kdv,
             description=p.description or "",
             fit_note=p.fit_note,

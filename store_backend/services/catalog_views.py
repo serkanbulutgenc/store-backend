@@ -183,7 +183,6 @@ def product_dict(user: Any, product: Product) -> dict:
         .prefetch_related("stockrecords")
         .order_by("variant_profile__colour__name", "pk")
     )
-    supplier = profile.supplier
     payload: dict[str, Any] = {
         "id": product.pk,
         "title": product.title,
@@ -208,10 +207,6 @@ def product_dict(user: Any, product: Product) -> dict:
         "variants": variant_dicts(variants),
         "attribute_values": attributes.values_for(product),
         "cost_price": profile.cost_price,
-        "supplier": None
-        if supplier is None
-        else {"id": supplier.pk, "name": supplier.name, "code": supplier.code},
-        "supplier_code": profile.supplier_code,
         "menu_item_count": catalog.product_menu_items(product),
         "campaign": campaign_pricing.winner_dict(
             campaign_pricing.winners([product.pk]).get(product.pk),
