@@ -95,6 +95,7 @@ class ImportSourceIn(Schema):
     price_markup: Decimal | None = None
     price_round: int = 1
     overwrite: list[str] | None = None  # None: the defaults
+    url: str = ""
 
 
 class ImportSourcePatch(Schema):
@@ -112,6 +113,7 @@ class ImportSourcePatch(Schema):
     price_markup: Decimal | None = None
     price_round: int | None = None
     overwrite: list[str] | None = None
+    url: str | None = None
 
 
 class ImportSourceOut(Schema):
@@ -130,6 +132,7 @@ class ImportSourceOut(Schema):
     price_markup: Decimal | None
     price_round: int
     overwrite: list[str]
+    url: str  # private to the Owner: it carries its own token
     updated_at: datetime
 
 
@@ -302,7 +305,11 @@ class PreviewOut(Schema):
 def preview_import(request, source_id: int, file: File[UploadedFile]):
     """What an import of this file would do. Writes nothing."""
     source = get_object_or_404(ImportSource, pk=source_id)
-    planned = xml_import.plan(source, file.read(xml_inspect.MAX_BYTES + 1))
+    return _preview(source, file.read(xml_inspect.MAX_BYTES + 1))
+
+
+def _preview(source: ImportSource, raw: bytes) -> dict:
+    planned = xml_import.plan(source, raw)
     return {
         "counts": planned.counts(),
         "values": planned.values,
@@ -310,6 +317,18 @@ def preview_import(request, source_id: int, file: File[UploadedFile]):
         "brake": {"tripped": planned.brake.tripped, "reasons": planned.brake.reasons},
         "items": planned.items,
     }
+
+
+@router.post(
+    "/import-sources/{source_id}/fetch/preview",
+    auth=requires(Perm.IMPORT_CATALOGUE),
+    operation_id="catalog_preview_import_fetch",
+    response=PreviewOut,
+)
+def preview_import_fetch(request, source_id: int):
+    """The preview of the file read from the source's address. Writes nothing."""
+    source = get_object_or_404(ImportSource, pk=source_id)
+    return _preview(source, import_sources.fetch_file(source))
 
 
 class RunResultOut(Schema):
@@ -351,6 +370,27 @@ def start_import_run(
     """Create the ticked items as drafts in the background; poll the run."""
     source = get_object_or_404(ImportSource, pk=source_id)
     raw = file.read(xml_inspect.MAX_BYTES + 1)
+    return 202, xml_import_apply.start(request.user, source, raw, codes or [])
+
+
+@router.post(
+    "/import-sources/{source_id}/fetch/runs",
+    auth=requires(Perm.IMPORT_CATALOGUE),
+    operation_id="catalog_start_import_run_fetch",
+    response={202: ImportRunOut},
+)
+def start_import_run_fetch(
+    request,
+    source_id: int,
+    codes: Form[list[str] | None] = None,
+):
+    """Read the file again from the source's address, then run it as an upload would.
+
+    Nothing carries over from the preview: the file is fetched and planned afresh, and a
+    failed fetch creates no run.
+    """
+    source = get_object_or_404(ImportSource, pk=source_id)
+    raw = import_sources.fetch_file(source)
     return 202, xml_import_apply.start(request.user, source, raw, codes or [])
 
 

@@ -5845,6 +5845,11 @@
             "title": "Stock Mode",
             "type": "string"
           },
+          "url": {
+            "default": "",
+            "title": "Url",
+            "type": "string"
+          },
           "variant_path": {
             "default": "",
             "title": "Variant Path",
@@ -5951,6 +5956,10 @@
             "title": "Updated At",
             "type": "string"
           },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
           "variant_path": {
             "title": "Variant Path",
             "type": "string"
@@ -5971,6 +5980,7 @@
           "price_markup",
           "price_round",
           "overwrite",
+          "url",
           "updated_at"
         ],
         "title": "ImportSourceOut",
@@ -6138,6 +6148,17 @@
               }
             ],
             "title": "Stock Mode"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           },
           "variant_path": {
             "anyOf": [
@@ -20650,6 +20671,109 @@
           }
         ],
         "summary": "Update Import Source",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/fetch/preview": {
+      "post": {
+        "description": "The preview of the file read from the source's address. Writes nothing.",
+        "operationId": "catalog_preview_import_fetch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Preview Import Fetch",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/fetch/runs": {
+      "post": {
+        "description": "Read the file again from the source's address, then run it as an upload would.\n\nNothing carries over from the preview: the file is fetched and planned afresh, and a\nfailed fetch creates no run.",
+        "operationId": "catalog_start_import_run_fetch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "properties": {
+                  "codes": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Codes"
+                  }
+                },
+                "title": "FormParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Start Import Run Fetch",
         "tags": [
           "catalog"
         ]

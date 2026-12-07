@@ -77,3 +77,38 @@ def test_before_send_scrubs_unlisted_fields_and_keeps_url_valid():
 
 def test_init_sentry_with_bad_dsn_does_not_raise():
     obs.init_sentry("not a dsn", "production")
+
+
+def test_a_url_loses_its_query_string_userinfo_and_fragment():
+    out = obs.scrub_text(
+        "GET https://user:pa55@sup.example/export/f.xml?token=s3cr3t&x=1#top failed; "
+        "also http://tok3n@a.example/p?k=v and https://b.example/plain.xml",
+    )
+    for leak in ("s3cr3t", "pa55", "tok3n", "k=v", "x=1", "top"):
+        assert leak not in out
+    assert "https://sup.example/export/f.xml" in out
+    assert "http://a.example/p" in out
+    assert "https://b.example/plain.xml" in out
+
+
+def test_a_token_in_a_url_never_reaches_the_tracker():
+    url = "https://sup.example/feed.xml?token=s3cr3t-token"
+    event = {
+        "message": f"fetch failed for {url}",
+        "exception": {"values": [{"type": "OSError", "value": f"cannot read {url}"}]},
+        "breadcrumbs": {"values": [{"message": f"GET {url}", "data": {"url": url}}]},
+        "extra": {"source_url": url},
+    }
+    sent = json.dumps(obs.before_send(event, {}))
+    assert "s3cr3t-token" not in sent
+    assert "sup.example/feed.xml" in sent
+
+
+def test_a_url_inside_quotes_or_brackets_is_scrubbed_up_to_its_end():
+    out = obs.scrub_text(
+        "a 'https://h.example/f?token=zzz' b (https://h.example/g?t=yyy)",
+    )
+    assert "zzz" not in out
+    assert "yyy" not in out
+    assert "'" in out
+    assert out.endswith(")")

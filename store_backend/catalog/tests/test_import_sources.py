@@ -425,3 +425,97 @@ def test_the_overwritable_fields_are_listed_with_their_labels(owner_api):
     assert rows["cost_price"]["default"] is True
     assert rows["stock"]["default"] is True
     assert rows["price"]["default"] is False
+
+
+# --- the address a source can be fetched from -----------------------------------------
+
+FEED = "https://sup.example/export/products.xml?token=s3cr3t-token"
+
+
+def test_a_new_source_has_no_address(owner_api):
+    assert create(owner_api, nested()).json()["url"] == ""
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        FEED,
+        "http://sup.example/feed",
+        "https://sup.example:443/feed.xml",
+        "http://sup.example:80/feed.xml",
+        "https://sup.example/a%20b/feed.xml?x=1&y=2",
+        "https://sup.example/feed/7f3a9c1d2e.xml",  # a token in the path
+        "https://93.184.216.34/feed.xml",
+    ],
+)
+def test_the_owner_saves_an_address_with_its_own_token(owner_api, url):
+    saved = create(owner_api, nested(url=url)).json()
+    assert saved["url"] == url
+    assert owner_api.get(f"{URL}/{saved['id']}").json()["url"] == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://sup.example/feed.xml",
+        "file:///etc/passwd",
+        "//sup.example/feed.xml",
+        "sup.example/feed.xml",
+        "https:///feed.xml",
+        "https://user:pass@sup.example/feed.xml",
+        "https://user@sup.example/feed.xml",
+        "https://@sup.example/feed.xml",
+        "https://sup.example:8080/feed.xml",
+        "http://sup.example:22/feed.xml",
+        "https://sup.example/fe\ned.xml",
+        "https://sup.example/" + "x" * 2000,
+        "http://127.0.0.1/feed.xml",
+        "http://10.0.0.5/feed.xml",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[::1]/feed.xml",
+    ],
+)
+def test_an_address_that_could_not_be_fetched_safely_is_refused(owner_api, url):
+    refused(create(owner_api, nested(url=url)), "url")
+    assert ImportSource.objects.count() == 0
+
+
+def test_there_are_no_username_or_password_fields_only_the_address(owner_api):
+    fields = {f["key"] for f in owner_api.get(f"{URL}/fields").json()}
+    assert not {"username", "password", "user", "login"} & fields
+    body = nested(url=FEED, username="x", password="y")  # noqa: S106
+    saved = create(owner_api, body)
+    assert saved.status_code == HTTPStatus.CREATED
+    assert "password" not in saved.json()
+    assert "username" not in saved.json()
+
+
+def test_the_address_can_be_changed_and_cleared(owner_api):
+    saved = create(owner_api, nested(url=FEED)).json()
+    owner_api.patch(f"{URL}/{saved['id']}", {"url": "https://other.example/f.xml"})
+    assert (
+        owner_api.get(f"{URL}/{saved['id']}").json()["url"]
+        == "https://other.example/f.xml"
+    )
+    owner_api.patch(f"{URL}/{saved['id']}", {"name": "Başka ad"})  # untouched by this
+    assert (
+        owner_api.get(f"{URL}/{saved['id']}").json()["url"]
+        == "https://other.example/f.xml"
+    )
+    owner_api.patch(f"{URL}/{saved['id']}", {"url": "  "})
+    assert owner_api.get(f"{URL}/{saved['id']}").json()["url"] == ""
+
+
+def test_a_bad_address_leaves_the_saved_one_alone(owner_api):
+    saved = create(owner_api, nested(url=FEED)).json()
+    refused(owner_api.patch(f"{URL}/{saved['id']}", {"url": "ftp://x/y"}), "url")
+    assert owner_api.get(f"{URL}/{saved['id']}").json()["url"] == FEED
+
+
+def test_the_refusal_never_repeats_the_address(owner_api):
+    response = create(
+        owner_api,
+        nested(url="https://user:s3cr3t-token@sup.example/f.xml"),
+    )
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert "s3cr3t-token" not in response.content.decode()
