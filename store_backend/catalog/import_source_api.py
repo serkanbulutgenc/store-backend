@@ -94,6 +94,7 @@ class ImportSourceIn(Schema):
     stock_mode: str = "theirs"
     price_markup: Decimal | None = None
     price_round: int = 1
+    overwrite: list[str] | None = None  # None: the defaults
 
 
 class ImportSourcePatch(Schema):
@@ -110,6 +111,7 @@ class ImportSourcePatch(Schema):
     stock_mode: str | None = None
     price_markup: Decimal | None = None
     price_round: int | None = None
+    overwrite: list[str] | None = None
 
 
 class ImportSourceOut(Schema):
@@ -127,6 +129,7 @@ class ImportSourceOut(Schema):
     stock_mode: str
     price_markup: Decimal | None
     price_round: int
+    overwrite: list[str]
     updated_at: datetime
 
 
@@ -142,6 +145,23 @@ def import_source_fields(request):
         {**asdict(f), "required_for": list(f.required_for)}
         for f in import_sources.FIELDS
     ]
+
+
+class OverwritableOut(Schema):
+    key: str
+    label: str
+    default: bool
+
+
+@router.get(
+    "/import-sources/overwritable",
+    auth=requires(Perm.IMPORT_CATALOGUE),
+    operation_id="catalog_import_source_overwritable",
+    response=list[OverwritableOut],
+)
+def import_source_overwritable(request):
+    """The fields a re-import can be allowed to overwrite, and the default ones."""
+    return [asdict(o) for o in import_sources.OVERWRITABLE]
 
 
 @router.get(
@@ -208,6 +228,14 @@ class PlannedVariantOut(Schema):
     photos: list[str]
 
 
+class PlannedChangeOut(Schema):
+    field: str
+    label: str
+    old: str | None
+    new: str | None
+    variant: str | None  # the file's variant code, for a variant's stock
+
+
 class PlannedItemOut(Schema):
     code: str
     title: str
@@ -222,13 +250,27 @@ class PlannedItemOut(Schema):
     description_cut: bool
     photo_count: int
     variants: list[PlannedVariantOut]
+    changes: list[PlannedChangeOut]
+    new_variants: list[str]
+    missing_variants: list[str]
 
 
 class PreviewCounts(Schema):
     new: int
     linked: int
-    known: int
+    update: int
+    unchanged: int
     skipped: int
+
+
+class MissingItemOut(Schema):
+    code: str
+    title: str
+
+
+class BrakeOut(Schema):
+    tripped: bool
+    reasons: list[str]
 
 
 class FileValueOut(Schema):
@@ -246,6 +288,8 @@ class FileValuesOut(Schema):
 class PreviewOut(Schema):
     counts: PreviewCounts
     values: FileValuesOut
+    missing: list[MissingItemOut]
+    brake: BrakeOut
     items: list[PlannedItemOut]
 
 
@@ -262,6 +306,8 @@ def preview_import(request, source_id: int, file: File[UploadedFile]):
     return {
         "counts": planned.counts(),
         "values": planned.values,
+        "missing": planned.missing,
+        "brake": {"tripped": planned.brake.tripped, "reasons": planned.brake.reasons},
         "items": planned.items,
     }
 
@@ -269,9 +315,10 @@ def preview_import(request, source_id: int, file: File[UploadedFile]):
 class RunResultOut(Schema):
     code: str
     title: str
-    outcome: str  # created, linked, skipped or failed
+    outcome: str  # created, updated, linked, skipped or failed
     reason: str
     photos: int = 0  # photos stored
+    updated: list[str] = Field(default_factory=list)  # what an update changed
     photo_problems: list[str] = Field(default_factory=list)
 
 
@@ -282,6 +329,8 @@ class ImportRunOut(Schema):
     total: int
     photos_done: int
     photos_total: int
+    stopped_reasons: list[str]  # why the safety brake applied nothing
+    missing: list[MissingItemOut]  # known items the file did not have
     results: list[RunResultOut]
     created_at: datetime
     finished_at: datetime | None
@@ -297,12 +346,12 @@ def start_import_run(
     request,
     source_id: int,
     file: File[UploadedFile],
-    codes: Form[list[str]],
+    codes: Form[list[str] | None] = None,
 ):
     """Create the ticked items as drafts in the background; poll the run."""
     source = get_object_or_404(ImportSource, pk=source_id)
     raw = file.read(xml_inspect.MAX_BYTES + 1)
-    return 202, xml_import_apply.start(request.user, source, raw, codes)
+    return 202, xml_import_apply.start(request.user, source, raw, codes or [])
 
 
 @router.get(

@@ -1815,6 +1815,27 @@
         "title": "BelowCostOut",
         "type": "object"
       },
+      "BrakeOut": {
+        "properties": {
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "tripped": {
+            "title": "Tripped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tripped",
+          "reasons"
+        ],
+        "title": "BrakeOut",
+        "type": "object"
+      },
       "BrandOut": {
         "properties": {
           "id": {
@@ -5029,6 +5050,16 @@
               }
             ]
           },
+          "import_stops": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportStops"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "invoice_attention": {
             "anyOf": [
               {
@@ -5664,6 +5695,13 @@
             "title": "Id",
             "type": "integer"
           },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingItemOut"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "photos_done": {
             "title": "Photos Done",
             "type": "integer"
@@ -5683,6 +5721,13 @@
             "title": "Status",
             "type": "string"
           },
+          "stopped_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stopped Reasons",
+            "type": "array"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -5695,6 +5740,8 @@
           "total",
           "photos_done",
           "photos_total",
+          "stopped_reasons",
+          "missing",
           "results",
           "created_at",
           "finished_at"
@@ -5748,6 +5795,20 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "overwrite": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overwrite"
           },
           "price_markup": {
             "anyOf": [
@@ -5848,6 +5909,13 @@
             "title": "Name",
             "type": "string"
           },
+          "overwrite": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Overwrite",
+            "type": "array"
+          },
           "price_markup": {
             "anyOf": [
               {
@@ -5902,6 +5970,7 @@
           "stock_mode",
           "price_markup",
           "price_round",
+          "overwrite",
           "updated_at"
         ],
         "title": "ImportSourceOut",
@@ -5995,6 +6064,20 @@
             ],
             "title": "Name"
           },
+          "overwrite": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overwrite"
+          },
           "price_markup": {
             "anyOf": [
               {
@@ -6069,6 +6152,64 @@
           }
         },
         "title": "ImportSourcePatch",
+        "type": "object"
+      },
+      "ImportStopRow": {
+        "properties": {
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "integer"
+          },
+          "stopped_at": {
+            "format": "date-time",
+            "title": "Stopped At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "source",
+          "run_id",
+          "reasons",
+          "stopped_at"
+        ],
+        "title": "ImportStopRow",
+        "type": "object"
+      },
+      "ImportStops": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportStopRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "rows"
+        ],
+        "title": "ImportStops",
         "type": "object"
       },
       "Input": {
@@ -7204,6 +7345,24 @@
           "static_page"
         ],
         "title": "MenuTargetOut",
+        "type": "object"
+      },
+      "MissingItemOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title"
+        ],
+        "title": "MissingItemOut",
         "type": "object"
       },
       "NameIn": {
@@ -8348,6 +8507,29 @@
         "title": "OrderVoucherOut",
         "type": "object"
       },
+      "OverwritableOut": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "default"
+        ],
+        "title": "OverwritableOut",
+        "type": "object"
+      },
       "PagedAdminReviewOut": {
         "properties": {
           "items": {
@@ -8968,6 +9150,60 @@
         "title": "PictureBannerOut",
         "type": "object"
       },
+      "PlannedChangeOut": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "field",
+          "label",
+          "old",
+          "new",
+          "variant"
+        ],
+        "title": "PlannedChangeOut",
+        "type": "object"
+      },
       "PlannedItemOut": {
         "properties": {
           "brand": {
@@ -8996,6 +9232,13 @@
             ],
             "title": "Category"
           },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -9007,6 +9250,20 @@
           "description_cut": {
             "title": "Description Cut",
             "type": "boolean"
+          },
+          "missing_variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Variants",
+            "type": "array"
+          },
+          "new_variants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "New Variants",
+            "type": "array"
           },
           "photo_count": {
             "title": "Photo Count",
@@ -9070,7 +9327,10 @@
           "description",
           "description_cut",
           "photo_count",
-          "variants"
+          "variants",
+          "changes",
+          "new_variants",
+          "missing_variants"
         ],
         "title": "PlannedItemOut",
         "type": "object"
@@ -9165,10 +9425,6 @@
       },
       "PreviewCounts": {
         "properties": {
-          "known": {
-            "title": "Known",
-            "type": "integer"
-          },
           "linked": {
             "title": "Linked",
             "type": "integer"
@@ -9180,12 +9436,21 @@
           "skipped": {
             "title": "Skipped",
             "type": "integer"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "update": {
+            "title": "Update",
+            "type": "integer"
           }
         },
         "required": [
           "new",
           "linked",
-          "known",
+          "update",
+          "unchanged",
           "skipped"
         ],
         "title": "PreviewCounts",
@@ -9193,6 +9458,9 @@
       },
       "PreviewOut": {
         "properties": {
+          "brake": {
+            "$ref": "#/components/schemas/BrakeOut"
+          },
           "counts": {
             "$ref": "#/components/schemas/PreviewCounts"
           },
@@ -9203,6 +9471,13 @@
             "title": "Items",
             "type": "array"
           },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingItemOut"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "values": {
             "$ref": "#/components/schemas/FileValuesOut"
           }
@@ -9210,6 +9485,8 @@
         "required": [
           "counts",
           "values",
+          "missing",
+          "brake",
           "items"
         ],
         "title": "PreviewOut",
@@ -11779,6 +12056,13 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "updated": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Updated",
+            "type": "array"
           }
         },
         "required": [
@@ -20229,6 +20513,38 @@
         ]
       }
     },
+    "/api/admin/import-sources/overwritable": {
+      "get": {
+        "description": "The fields a re-import can be allowed to overwrite, and the default ones.",
+        "operationId": "catalog_import_source_overwritable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OverwritableOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Import Source Overwritable",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/admin/import-sources/{source_id}": {
       "delete": {
         "operationId": "catalog_delete_import_source",
@@ -20419,11 +20735,18 @@
               "schema": {
                 "properties": {
                   "codes": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "title": "Codes",
-                    "type": "array"
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Codes"
                   },
                   "file": {
                     "format": "binary",
@@ -20432,8 +20755,7 @@
                   }
                 },
                 "required": [
-                  "file",
-                  "codes"
+                  "file"
                 ],
                 "title": "MultiPartBodyParams",
                 "type": "object"

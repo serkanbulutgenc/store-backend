@@ -114,6 +114,7 @@ OWNER_ONLY_OPERATIONS: dict[str, Perm] = {
     "catalog_get_import_source": Perm.IMPORT_CATALOGUE,
     "catalog_update_import_source": Perm.IMPORT_CATALOGUE,
     "catalog_delete_import_source": Perm.IMPORT_CATALOGUE,
+    "catalog_import_source_overwritable": Perm.IMPORT_CATALOGUE,
     "catalog_preview_import": Perm.IMPORT_CATALOGUE,
     "catalog_start_import_run": Perm.IMPORT_CATALOGUE,
     "catalog_get_import_run": Perm.IMPORT_CATALOGUE,

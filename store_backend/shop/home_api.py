@@ -124,6 +124,19 @@ class ApprovalsWaiting(Schema):
     rows: list[QueueItemOut]
 
 
+class ImportStopRow(Schema):
+    source_id: int
+    source: str
+    run_id: int
+    reasons: list[str]
+    stopped_at: datetime
+
+
+class ImportStops(Schema):
+    count: int
+    rows: list[ImportStopRow]
+
+
 class HomeOut(Schema):
     """`layout` is the Widgets turned on, in order and `collapsed` the ones folded to
     their header; `available` is what the user may add. Each Widget's list is present
@@ -143,6 +156,7 @@ class HomeOut(Schema):
     shipped_without_invoice: NewOrders | None = None
     invoice_attention: InvoiceFlags | None = None
     products_without_photos: ProductsWithoutPhotos | None = None
+    import_stops: ImportStops | None = None
 
 
 class HomeLayoutIn(Schema):
