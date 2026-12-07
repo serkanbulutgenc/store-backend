@@ -16,11 +16,20 @@ from typing import Any
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # +90 5xx xxx xx xx, 05xx..., or any run of 10+ digits with common separators.
 PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{8,}\d(?!\w)")
+# An http(s) URL: its userinfo, query string and fragment can carry a token (an Import
+# source's address does), so only scheme, host and path are kept. A URL ends at
+# whitespace, a quote or a closing bracket.
+URL = re.compile(
+    r"(?P<scheme>https?://)(?:[^\s/?#@'\"<>()\[\]]*@)?(?P<rest>[^\s?#'\"<>()\[\]]*)"
+    r"(?:[?#][^\s'\"<>()\[\]]*)?",
+    re.IGNORECASE,
+)
 DROPPED_REQUEST_KEYS = ("data", "cookies", "headers", "query_string", "env")
 REDACTED = "[redacted]"
 
 
 def scrub_text(text: str) -> str:
+    text = URL.sub(r"\g<scheme>\g<rest>", text)
     return PHONE.sub(REDACTED, EMAIL.sub(REDACTED, text))
 
 

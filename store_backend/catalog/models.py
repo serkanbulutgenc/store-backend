@@ -1034,6 +1034,9 @@ class ImportSource(models.Model):
         blank=True,
     )
     price_round = models.PositiveSmallIntegerField(default=1)
+    # Where the file can be fetched from. The link carries its own token, so it is
+    # private to the Owner and never logged or put in a message.
+    url = models.CharField(max_length=2000, blank=True)
     # Fields a re-import may overwrite: see `services.import_sources.OVERWRITABLE`.
     overwrite = models.JSONField(default=default_overwrite, blank=True)
     default_product_class = models.ForeignKey(

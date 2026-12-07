@@ -364,3 +364,12 @@ def test_a_network_failure_is_a_fetch_error_not_a_crash(failure):
     with pytest.raises(safe_fetch.FetchError) as error:
         world.fetch("https://a.example/x")
     assert error.value.code in {"network", "timeout"}
+
+
+def test_a_space_in_a_url_is_sent_escaped():
+    pages = {"https://a.example/my%20photo.jpg": photo()}
+    world = World({"a.example": [PUBLIC]}, pages)
+    assert world.fetch("https://a.example/my photo.jpg").url == (
+        "https://a.example/my%20photo.jpg"
+    )
+    assert world.connections == [("https://a.example/my%20photo.jpg", PUBLIC)]

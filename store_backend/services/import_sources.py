@@ -8,6 +8,8 @@ paths are the plain field paths `xml_inspect` shows: `title`, `images/image`, `@
 
 from __future__ import annotations
 
+import ipaddress
+import logging
 import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP
@@ -23,6 +25,10 @@ from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Colour
 from store_backend.catalog.models import ImportSource
 from store_backend.catalog.sizes import SIZES
+from store_backend.services import safe_fetch
+from store_backend.services import xml_inspect
+
+logger = logging.getLogger(__name__)
 
 NESTED = ImportSource.Shape.NESTED.value
 FLAT = ImportSource.Shape.FLAT.value
@@ -31,6 +37,17 @@ NAME_MAX = 100
 PATH_MAX = 200
 ELEMENT_PATH_MAX = 500  # the column's length
 VALUE_MAX = 200
+URL_MAX = 2000
+FETCH_DEADLINE = 25
+FETCH_REDIRECTS = 3
+FETCH_TYPES = (
+    "application/xml",
+    "text/xml",
+    "application/rss+xml",
+    "application/atom+xml",
+    "text/plain",
+    "application/octet-stream",
+)
 MARKUP_MIN = Decimal("0.01")
 MARKUP_MAX = Decimal(20)
 ROUNDINGS = (1, 5, 10)
@@ -148,7 +165,34 @@ def clean(data: dict) -> dict:
         "mapping": _clean_mapping(data.get("mapping") or {}, shape),
         **_clean_matches(data),
         **_clean_rules(data),
+        "url": _clean_url(data.get("url")),
     }
+
+
+def _clean_url(raw: object) -> str:
+    """The address to fetch from, or "" for none; refused unless it could be fetched.
+
+    The link carries its own token, so there are no username or password fields and the
+    refusal never repeats what was typed.
+    """
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    if len(text) > URL_MAX:
+        raise _bad("url", f"Adres en fazla {URL_MAX} karakter olabilir.")
+    try:
+        text, parts = safe_fetch.check_url(text)
+        host = parts.hostname or ""
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            pass  # a name: it is looked up, and judged, when the file is fetched
+        else:
+            if not safe_fetch.is_allowed_address(host):
+                raise safe_fetch.FetchError("address")
+    except safe_fetch.FetchError as error:
+        raise _bad("url", error.message) from None
+    return text
 
 
 def _clean_rules(data: dict) -> dict:
@@ -288,6 +332,7 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         "price_markup": source.price_markup,
         "price_round": source.price_round,
         "overwrite": source.overwrite,
+        "url": source.url,
     }
     values = clean({**current, **changes})
     _check_name_free(values["name"], ignore=source.pk)
@@ -303,3 +348,28 @@ def price_for(file_price: Decimal, markup: Decimal | None, step: int = 1) -> Dec
         return file_price
     raw = file_price * markup
     return (raw / step).to_integral_value(rounding=ROUND_HALF_UP) * step
+
+
+def fetch_file(source: ImportSource) -> bytes:
+    """The source's file, read from its address through the guarded fetch.
+
+    The address may carry a token, so nothing here logs it, and a failure is reported
+    in words that never repeat it. Nothing is stored: a failed fetch changes nothing.
+    """
+    if not source.url:
+        raise UnprocessableError("Bu kaynağın bir adresi yok.")
+    try:
+        return safe_fetch.fetch(
+            source.url,
+            max_bytes=xml_inspect.MAX_BYTES,
+            allowed_types=FETCH_TYPES,
+            deadline=FETCH_DEADLINE,
+            max_redirects=FETCH_REDIRECTS,
+        ).data
+    except safe_fetch.FetchError as error:
+        message = f"Dosya adresten alınamadı: {error.message}"
+        raise UnprocessableError(message) from None
+    except Exception:  # noqa: BLE001
+        # not exc_info: a traceback would carry the address
+        logger.error("Import source %s: fetching its file failed", source.pk)  # noqa: TRY400
+        raise UnprocessableError("Dosya adresten alınamadı.") from None

@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from collections.abc import Mapping
     from typing import Protocol
+    from urllib.parse import SplitResult
 
     class Response(Protocol):
         status: int
@@ -190,7 +191,7 @@ def _transport(url: str, ip: str, timeout: float) -> Response:
         connection.putrequest("GET", target, skip_host=True, skip_accept_encoding=True)
         connection.putheader("Host", shown)
         connection.putheader("User-Agent", USER_AGENT)
-        connection.putheader("Accept", "image/*")
+        connection.putheader("Accept", "*/*")
         connection.putheader("Accept-Encoding", "identity")
         connection.putheader("Connection", "close")
         connection.endheaders()
@@ -200,8 +201,12 @@ def _transport(url: str, ip: str, timeout: float) -> Response:
         raise
 
 
-def _checked(url: str, resolver: Callable[[str, int], Iterable[str]]) -> str:
-    """The address to connect to for `url`, or a FetchError saying why it is refused."""
+def check_url(url: str) -> tuple[str, SplitResult]:
+    """The rules a URL must meet before anything is looked up (no network involved).
+
+    Returns the URL with its spaces escaped, and its parts, or a FetchError. A source
+    can be checked with this when it is saved; `fetch` checks again at every hop.
+    """
     url = url.strip().replace(" ", "%20")
     if _CONTROL.search(url):
         raise FetchError("scheme")
@@ -216,15 +221,24 @@ def _checked(url: str, resolver: Callable[[str, int], Iterable[str]]) -> str:
         raise FetchError("port") from None
     if port is not None and port != PORTS[parts.scheme]:
         raise FetchError("port")
+    return url, parts
+
+
+def _checked(
+    url: str,
+    resolver: Callable[[str, int], Iterable[str]],
+) -> tuple[str, str]:
+    """The address to connect to for `url` and the URL as sent, or a FetchError."""
+    url, parts = check_url(url)
     try:
-        addresses = list(resolver(parts.hostname, port or PORTS[parts.scheme]))
+        addresses = list(resolver(parts.hostname, parts.port or PORTS[parts.scheme]))
     except OSError:
         raise FetchError("dns") from None
     if not addresses:
         raise FetchError("dns")
     if not all(is_allowed_address(a) for a in addresses):
         raise FetchError("address")
-    return addresses[0]
+    return addresses[0], url
 
 
 def fetch(  # noqa: PLR0913
@@ -243,7 +257,7 @@ def fetch(  # noqa: PLR0913
     wanted = {t.lower() for t in allowed_types}
     started = clock()
     for _hop in range(max_redirects + 1):
-        ip = _checked(url, resolver)
+        ip, url = _checked(url, resolver)
         remaining = deadline - (clock() - started)
         if remaining <= 0:
             raise FetchError("timeout")
