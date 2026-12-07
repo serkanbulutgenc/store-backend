@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import datetime
+from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
 from ninja import File
@@ -15,8 +16,11 @@ from ninja.files import UploadedFile
 from pydantic import Field
 
 from store_backend.api.permissions import requires
+from store_backend.catalog.models import ImportRun
 from store_backend.catalog.models import ImportSource
 from store_backend.services import import_sources
+from store_backend.services import xml_import
+from store_backend.services import xml_import_apply
 from store_backend.services import xml_inspect
 from store_backend.staff.permissions import Perm
 
@@ -71,6 +75,11 @@ class StoreFieldOut(Schema):
     multiple: bool
 
 
+class CategoryMatch(Schema):
+    category: int
+    product_class: int | None = None  # None: the source's default class
+
+
 class ImportSourceIn(Schema):
     name: str
     shape: str
@@ -78,6 +87,13 @@ class ImportSourceIn(Schema):
     variant_path: str = ""
     group_field: str = ""
     mapping: dict[str, str] = Field(default_factory=dict)
+    default_product_class: int | None = None
+    category_matches: dict[str, CategoryMatch] = Field(default_factory=dict)
+    colour_matches: dict[str, int] = Field(default_factory=dict)
+    size_matches: dict[str, str] = Field(default_factory=dict)
+    stock_mode: str = "theirs"
+    price_markup: Decimal | None = None
+    price_round: int = 1
 
 
 class ImportSourcePatch(Schema):
@@ -87,6 +103,13 @@ class ImportSourcePatch(Schema):
     variant_path: str | None = None
     group_field: str | None = None
     mapping: dict[str, str] | None = None
+    default_product_class: int | None = None
+    category_matches: dict[str, CategoryMatch] | None = None
+    colour_matches: dict[str, int] | None = None
+    size_matches: dict[str, str] | None = None
+    stock_mode: str | None = None
+    price_markup: Decimal | None = None
+    price_round: int | None = None
 
 
 class ImportSourceOut(Schema):
@@ -97,6 +120,13 @@ class ImportSourceOut(Schema):
     variant_path: str
     group_field: str
     mapping: dict[str, str]
+    default_product_class: int | None = Field(None, alias="default_product_class_id")
+    category_matches: dict[str, CategoryMatch]
+    colour_matches: dict[str, int]
+    size_matches: dict[str, str]
+    stock_mode: str
+    price_markup: Decimal | None
+    price_round: int
     updated_at: datetime
 
 
@@ -164,3 +194,99 @@ def update_import_source(request, source_id: int, data: ImportSourcePatch):
 def delete_import_source(request, source_id: int):
     get_object_or_404(ImportSource, pk=source_id).delete()
     return 204, None
+
+
+class PlannedVariantOut(Schema):
+    code: str
+    colour: str
+    size: str
+    barcode: str | None
+    barcode_exists: bool
+    file_stock: int | None
+    stock_applies: bool
+    price: str | None
+
+
+class PlannedItemOut(Schema):
+    code: str
+    title: str
+    status: str  # new, linked, known or skipped
+    reasons: list[str]
+    category: str | None
+    product_class: str | None
+    price: str | None
+    brand: str | None
+    brand_is_new: bool
+    description: str
+    description_cut: bool
+    variants: list[PlannedVariantOut]
+
+
+class PreviewCounts(Schema):
+    new: int
+    linked: int
+    known: int
+    skipped: int
+
+
+class PreviewOut(Schema):
+    counts: PreviewCounts
+    items: list[PlannedItemOut]
+
+
+@router.post(
+    "/import-sources/{source_id}/preview",
+    auth=requires(Perm.IMPORT_CATALOGUE),
+    operation_id="catalog_preview_import",
+    response=PreviewOut,
+)
+def preview_import(request, source_id: int, file: File[UploadedFile]):
+    """What an import of this file would do. Writes nothing."""
+    source = get_object_or_404(ImportSource, pk=source_id)
+    planned = xml_import.plan(source, file.read(xml_inspect.MAX_BYTES + 1))
+    return {"counts": planned.counts(), "items": planned.items}
+
+
+class RunResultOut(Schema):
+    code: str
+    title: str
+    outcome: str  # created, linked, skipped or failed
+    reason: str
+
+
+class ImportRunOut(Schema):
+    id: int
+    status: str  # queued, running, done or failed
+    done: int
+    total: int
+    results: list[RunResultOut]
+    created_at: datetime
+    finished_at: datetime | None
+
+
+@router.post(
+    "/import-sources/{source_id}/runs",
+    auth=requires(Perm.IMPORT_CATALOGUE),
+    operation_id="catalog_start_import_run",
+    response={202: ImportRunOut},
+)
+def start_import_run(
+    request,
+    source_id: int,
+    file: File[UploadedFile],
+    codes: Form[list[str]],
+):
+    """Create the ticked items as drafts in the background; poll the run."""
+    source = get_object_or_404(ImportSource, pk=source_id)
+    raw = file.read(xml_inspect.MAX_BYTES + 1)
+    return 202, xml_import_apply.start(request.user, source, raw, codes)
+
+
+@router.get(
+    "/import-sources/{source_id}/runs/{run_id}",
+    auth=requires(Perm.IMPORT_CATALOGUE),
+    operation_id="catalog_get_import_run",
+    response=ImportRunOut,
+)
+def get_import_run(request, source_id: int, run_id: int):
+    return get_object_or_404(ImportRun, pk=run_id, source_id=source_id)
