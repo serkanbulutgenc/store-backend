@@ -10,12 +10,19 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP
+from decimal import Decimal
+from decimal import InvalidOperation
 
 from django.db import transaction
+from oscar.apps.catalogue.models import Category
+from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.api.errors import ConflictError
 from store_backend.api.errors import UnprocessableError
+from store_backend.catalog.models import Colour
 from store_backend.catalog.models import ImportSource
+from store_backend.catalog.sizes import SIZES
 
 NESTED = ImportSource.Shape.NESTED.value
 FLAT = ImportSource.Shape.FLAT.value
@@ -23,6 +30,11 @@ BOTH = (NESTED, FLAT)
 NAME_MAX = 100
 PATH_MAX = 200
 ELEMENT_PATH_MAX = 500  # the column's length
+VALUE_MAX = 200
+MARKUP_MIN = Decimal("0.01")
+MARKUP_MAX = Decimal(20)
+ROUNDINGS = (1, 5, 10)
+KNOWN_SIZES = {size for sizes in SIZES.values() for size in sizes}
 
 
 @dataclass(frozen=True)
@@ -111,6 +123,85 @@ def clean(data: dict) -> dict:
         "variant_path": variant,
         "group_field": group,
         "mapping": _clean_mapping(data.get("mapping") or {}, shape),
+        **_clean_matches(data),
+        **_clean_rules(data),
+    }
+
+
+def _clean_rules(data: dict) -> dict:
+    mode = data.get("stock_mode") or ImportSource.StockMode.THEIRS.value
+    if mode not in ImportSource.StockMode.values:
+        raise _bad("stock_mode", "Stok kaynağı: kendi stokum ya da onların stoğu.")
+    markup = data.get("price_markup")
+    if markup is not None:
+        try:
+            markup = Decimal(str(markup))
+        except InvalidOperation:
+            markup = None
+        if markup is None or not MARKUP_MIN <= markup <= MARKUP_MAX:
+            raise _bad("price_markup", "Çarpan 0,01 ile 20 arasında olmalı.")
+    rounding = data.get("price_round", 1)
+    if rounding not in ROUNDINGS:
+        raise _bad("price_round", "Yuvarlama 1, 5 ya da 10 TL olabilir.")
+    return {"stock_mode": mode, "price_markup": markup, "price_round": rounding}
+
+
+def _value(raw: object, field: str) -> str:
+    """A value as the file writes it: trimmed, not empty, not absurdly long."""
+    text = str(raw).strip()
+    if not text or len(text) > VALUE_MAX:
+        raise _bad(field, "Dosyadaki değer boş ya da çok uzun.")
+    return text
+
+
+def _exists(model: type, pk: object, field: str, what: str) -> int:
+    if not isinstance(pk, int) or isinstance(pk, bool):
+        raise _bad(field, f"{what} seçin.")
+    if not model.objects.filter(pk=pk).exists():
+        raise _bad(field, f"{what} bulunamadı.")
+    return pk
+
+
+def _clean_matches(data: dict) -> dict:
+    """The saved matches, each pointing at something that exists."""
+    default = data.get("default_product_class")
+    if default is not None:
+        default = _exists(ProductClass, default, "default_product_class", "Ürün sınıfı")
+    categories = {}
+    for value, given in (data.get("category_matches") or {}).items():
+        match = given or {}
+        categories[_value(value, "category_matches")] = {
+            "category": _exists(
+                Category,
+                match.get("category"),
+                "category_matches",
+                "Kategori",
+            ),
+            "product_class": (
+                None
+                if match.get("product_class") is None
+                else _exists(
+                    ProductClass,
+                    match["product_class"],
+                    "category_matches",
+                    "Ürün sınıfı",
+                )
+            ),
+        }
+    colours = {
+        _value(value, "colour_matches"): _exists(Colour, pk, "colour_matches", "Renk")
+        for value, pk in (data.get("colour_matches") or {}).items()
+    }
+    sizes = {}
+    for value, size in (data.get("size_matches") or {}).items():
+        if size not in KNOWN_SIZES:
+            raise _bad("size_matches", f"Bilinmeyen beden: {size}")
+        sizes[_value(value, "size_matches")] = size
+    return {
+        "default_product_class_id": default,
+        "category_matches": categories,
+        "colour_matches": colours,
+        "size_matches": sizes,
     }
 
 
@@ -155,6 +246,13 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         "variant_path": source.variant_path,
         "group_field": source.group_field,
         "mapping": source.mapping,
+        "default_product_class": source.default_product_class_id,
+        "category_matches": source.category_matches,
+        "colour_matches": source.colour_matches,
+        "size_matches": source.size_matches,
+        "stock_mode": source.stock_mode,
+        "price_markup": source.price_markup,
+        "price_round": source.price_round,
     }
     values = clean({**current, **changes})
     _check_name_free(values["name"], ignore=source.pk)
@@ -162,3 +260,11 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         setattr(source, key, value)
     source.save()
     return source
+
+
+def price_for(file_price: Decimal, markup: Decimal | None, step: int = 1) -> Decimal:
+    """The selling price: the file price, or price x markup rounded to `step` TL."""
+    if markup is None:
+        return file_price
+    raw = file_price * markup
+    return (raw / step).to_integral_value(rounding=ROUND_HALF_UP) * step

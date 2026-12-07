@@ -7,6 +7,8 @@ from http import HTTPStatus
 import pytest
 
 from store_backend.catalog.models import ImportSource
+from store_backend.services import catalog
+from store_backend.services import product_classes
 from store_backend.staff.tests.conftest import staff_member
 
 pytestmark = pytest.mark.django_db
@@ -255,3 +257,112 @@ def test_staff_may_not_touch_import_sources(api_for, owner_api):
     ):
         assert call.status_code == HTTPStatus.FORBIDDEN
     assert ImportSource.objects.count() == 1
+
+
+# --- matching the file's values to the store's ----------------------------------
+
+
+@pytest.fixture
+def store_values():
+    """A Category, two Product classes, a Colour: what a source's matches point at."""
+    owner = staff_member("Owner")
+    clothing = product_classes.create(
+        owner,
+        name="Kaynak giyim",
+        size_scheme="letters",
+        default_kdv_rate=10,
+    )
+    shoes = product_classes.create(
+        owner,
+        name="Kaynak ayakkabı",
+        size_scheme="shoes",
+        default_kdv_rate=10,
+    )
+    dress = catalog.create_category("Elbise")
+    red = catalog.create_colour("Kırmızı", "#FF0000")
+    return {"clothing": clothing, "shoes": shoes, "dress": dress, "red": red}
+
+
+def test_the_owner_saves_matches_with_the_source_and_reads_them_back(
+    owner_api,
+    store_values,
+):
+    v = store_values
+    saved = create(owner_api, nested()).json()
+    matches = {
+        "default_product_class": v["clothing"].pk,
+        "category_matches": {
+            "Kadın > Elbise": {"category": v["dress"].pk, "product_class": None},
+            "Ayakkabı": {"category": v["dress"].pk, "product_class": v["shoes"].pk},
+        },
+        "colour_matches": {"Kırmızı": v["red"].pk, "Kızıl": v["red"].pk},
+        "size_matches": {"Medium": "M", "40": "40"},
+    }
+    response = owner_api.patch(f"{URL}/{saved['id']}", matches)
+    assert response.status_code == HTTPStatus.OK
+    again = owner_api.get(f"{URL}/{saved['id']}").json()
+    for key, value in matches.items():
+        assert again[key] == value
+
+
+@pytest.mark.parametrize(
+    ("matches", "key"),
+    [
+        ({"default_product_class": 999999}, "default_product_class"),
+        ({"category_matches": {"A": {"category": 999999}}}, "category_matches"),
+        ({"colour_matches": {"Kırmızı": 999999}}, "colour_matches"),
+        ({"size_matches": {"Medium": "Giant"}}, "size_matches"),
+        ({"colour_matches": {"  ": 1}}, "colour_matches"),
+    ],
+)
+def test_a_match_must_point_at_something_that_exists(owner_api, matches, key):
+    saved = create(owner_api, nested()).json()
+    refused(owner_api.patch(f"{URL}/{saved['id']}", matches), key)
+    assert ImportSource.objects.get(pk=saved["id"]).colour_matches == {}
+
+
+def test_a_category_match_may_leave_the_class_to_the_sources_default(
+    owner_api,
+    store_values,
+):
+    saved = create(owner_api, nested()).json()
+    body = {"category_matches": {"A": {"category": store_values["dress"].pk}}}
+    response = owner_api.patch(f"{URL}/{saved['id']}", body)
+    assert response.json()["category_matches"]["A"]["product_class"] is None
+
+
+# --- stock and price rules of a source ------------------------------------------
+
+
+def test_a_new_source_leaves_stock_to_the_supplier_and_takes_the_file_price(owner_api):
+    saved = create(owner_api, nested()).json()
+    assert saved["stock_mode"] == "theirs"
+    assert saved["price_markup"] is None
+    assert saved["price_round"] == 1
+
+
+def test_the_owner_saves_my_stock_and_a_markup_with_rounding(owner_api):
+    saved = create(owner_api, nested()).json()
+    body = {"stock_mode": "mine", "price_markup": "1.35", "price_round": 5}
+    assert owner_api.patch(f"{URL}/{saved['id']}", body).status_code == HTTPStatus.OK
+    again = owner_api.get(f"{URL}/{saved['id']}").json()
+    assert (again["stock_mode"], again["price_markup"], again["price_round"]) == (
+        "mine",
+        "1.35",
+        5,
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "key"),
+    [
+        ({"stock_mode": "dropship"}, "stock_mode"),
+        ({"price_markup": "0"}, "price_markup"),
+        ({"price_markup": "-1.2"}, "price_markup"),
+        ({"price_markup": "21"}, "price_markup"),
+        ({"price_round": 3}, "price_round"),
+    ],
+)
+def test_stock_and_price_rules_are_checked(owner_api, body, key):
+    saved = create(owner_api, nested()).json()
+    refused(owner_api.patch(f"{URL}/{saved['id']}", body), key)

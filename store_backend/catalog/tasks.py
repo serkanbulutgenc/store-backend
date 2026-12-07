@@ -53,3 +53,17 @@ def process_banner_image(banner_id: int, which: str = "image") -> None:
     from store_backend.services import banners  # noqa: PLC0415
 
     banners.process_image(banner_id, which)
+
+
+@shared_task
+def import_chunk(run_id: int) -> None:
+    """Create the next chunk of an XML import run, then queue the one after it."""
+    from store_backend.services import xml_import_apply  # noqa: PLC0415
+
+    try:
+        more = xml_import_apply.process_chunk(run_id)
+    except Exception:
+        xml_import_apply.fail(run_id)
+        raise
+    if more:
+        import_chunk.delay(run_id)

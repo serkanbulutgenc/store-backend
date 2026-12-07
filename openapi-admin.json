@@ -3491,6 +3491,30 @@
         "title": "CategoryIn",
         "type": "object"
       },
+      "CategoryMatch": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "integer"
+          },
+          "product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Class"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "CategoryMatch",
+        "type": "object"
+      },
       "CategoryMoveIn": {
         "properties": {
           "parent_id": {
@@ -4732,6 +4756,61 @@
         "title": "FieldDiffOut",
         "type": "object"
       },
+      "FileValueOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count",
+          "matched"
+        ],
+        "title": "FileValueOut",
+        "type": "object"
+      },
+      "FileValuesOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "colours": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Sizes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "categories",
+          "colours",
+          "sizes"
+        ],
+        "title": "FileValuesOut",
+        "type": "object"
+      },
       "Gender": {
         "description": "Who a Product is for. Fixed values the Product feed reads (ADR 0017).",
         "enum": [
@@ -5558,8 +5637,88 @@
         "title": "ImportRowOut",
         "type": "object"
       },
+      "ImportRunOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RunResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "done",
+          "total",
+          "results",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "ImportRunOut",
+        "type": "object"
+      },
       "ImportSourceIn": {
         "properties": {
+          "category_matches": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CategoryMatch"
+            },
+            "title": "Category Matches",
+            "type": "object"
+          },
+          "colour_matches": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Colour Matches",
+            "type": "object"
+          },
+          "default_product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Class"
+          },
           "group_field": {
             "default": "",
             "title": "Group Field",
@@ -5580,8 +5739,39 @@
             "title": "Name",
             "type": "string"
           },
+          "price_markup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Markup"
+          },
+          "price_round": {
+            "default": 1,
+            "title": "Price Round",
+            "type": "integer"
+          },
           "shape": {
             "title": "Shape",
+            "type": "string"
+          },
+          "size_matches": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Size Matches",
+            "type": "object"
+          },
+          "stock_mode": {
+            "default": "theirs",
+            "title": "Stock Mode",
             "type": "string"
           },
           "variant_path": {
@@ -5600,6 +5790,31 @@
       },
       "ImportSourceOut": {
         "properties": {
+          "category_matches": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CategoryMatch"
+            },
+            "title": "Category Matches",
+            "type": "object"
+          },
+          "colour_matches": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Colour Matches",
+            "type": "object"
+          },
+          "default_product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Class"
+          },
           "group_field": {
             "title": "Group Field",
             "type": "string"
@@ -5623,8 +5838,34 @@
             "title": "Name",
             "type": "string"
           },
+          "price_markup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Markup"
+          },
+          "price_round": {
+            "title": "Price Round",
+            "type": "integer"
+          },
           "shape": {
             "title": "Shape",
+            "type": "string"
+          },
+          "size_matches": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Size Matches",
+            "type": "object"
+          },
+          "stock_mode": {
+            "title": "Stock Mode",
             "type": "string"
           },
           "updated_at": {
@@ -5645,6 +5886,12 @@
           "variant_path",
           "group_field",
           "mapping",
+          "category_matches",
+          "colour_matches",
+          "size_matches",
+          "stock_mode",
+          "price_markup",
+          "price_round",
           "updated_at"
         ],
         "title": "ImportSourceOut",
@@ -5652,6 +5899,45 @@
       },
       "ImportSourcePatch": {
         "properties": {
+          "category_matches": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CategoryMatch"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Matches"
+          },
+          "colour_matches": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour Matches"
+          },
+          "default_product_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Class"
+          },
           "group_field": {
             "anyOf": [
               {
@@ -5699,6 +5985,31 @@
             ],
             "title": "Name"
           },
+          "price_markup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Markup"
+          },
+          "price_round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Round"
+          },
           "shape": {
             "anyOf": [
               {
@@ -5709,6 +6020,31 @@
               }
             ],
             "title": "Shape"
+          },
+          "size_matches": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Matches"
+          },
+          "stock_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Mode"
           },
           "variant_path": {
             "anyOf": [
@@ -8622,6 +8958,177 @@
         "title": "PictureBannerOut",
         "type": "object"
       },
+      "PlannedItemOut": {
+        "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "brand_is_new": {
+            "title": "Brand Is New",
+            "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "description_cut": {
+            "title": "Description Cut",
+            "type": "boolean"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "product_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Class"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedVariantOut"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "status",
+          "reasons",
+          "category",
+          "product_class",
+          "price",
+          "brand",
+          "brand_is_new",
+          "description",
+          "description_cut",
+          "variants"
+        ],
+        "title": "PlannedItemOut",
+        "type": "object"
+      },
+      "PlannedVariantOut": {
+        "properties": {
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barcode"
+          },
+          "barcode_exists": {
+            "title": "Barcode Exists",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "file_stock": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Stock"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          },
+          "stock_applies": {
+            "title": "Stock Applies",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "colour",
+          "size",
+          "barcode",
+          "barcode_exists",
+          "file_stock",
+          "stock_applies",
+          "price"
+        ],
+        "title": "PlannedVariantOut",
+        "type": "object"
+      },
       "Preset": {
         "enum": [
           "today",
@@ -8632,6 +9139,58 @@
         ],
         "title": "Preset",
         "type": "string"
+      },
+      "PreviewCounts": {
+        "properties": {
+          "known": {
+            "title": "Known",
+            "type": "integer"
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "new",
+          "linked",
+          "known",
+          "skipped"
+        ],
+        "title": "PreviewCounts",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/PreviewCounts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "values": {
+            "$ref": "#/components/schemas/FileValuesOut"
+          }
+        },
+        "required": [
+          "counts",
+          "values",
+          "items"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
       },
       "ProductCardOut": {
         "properties": {
@@ -11166,6 +11725,34 @@
           }
         },
         "title": "RichTextSettings",
+        "type": "object"
+      },
+      "RunResultOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "outcome",
+          "reason"
+        ],
+        "title": "RunResultOut",
         "type": "object"
       },
       "SalesParams": {
@@ -19712,6 +20299,178 @@
           }
         ],
         "summary": "Update Import Source",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/preview": {
+      "post": {
+        "description": "What an import of this file would do. Writes nothing.",
+        "operationId": "catalog_preview_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Preview Import",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/runs": {
+      "post": {
+        "description": "Create the ticked items as drafts in the background; poll the run.",
+        "operationId": "catalog_start_import_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "codes": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "title": "Codes",
+                    "type": "array"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "codes"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Start Import Run",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/import-sources/{source_id}/runs/{run_id}": {
+      "get": {
+        "operationId": "catalog_get_import_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRunOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Get Import Run",
         "tags": [
           "catalog"
         ]

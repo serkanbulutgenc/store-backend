@@ -1004,6 +1004,38 @@ class ImportSource(models.Model):
     variant_path = models.CharField(max_length=500, blank=True)
     group_field = models.CharField(max_length=200, blank=True)
     mapping = models.JSONField(default=dict)
+    # How the file's own values map to the store's, saved with the source:
+    # Category: file value -> store Category id and Product class id (or none, for
+    # the source default). Colour: file value -> Colour id. Size: file value -> size.
+    category_matches = models.JSONField(default=dict, blank=True)
+    colour_matches = models.JSONField(default=dict, blank=True)
+    size_matches = models.JSONField(default=dict, blank=True)
+
+    class StockMode(models.TextChoices):
+        THEIRS = "theirs", "Their stock (shown only)"
+        MINE = "mine", "My stock (replaces the shop's)"
+
+    stock_mode = models.CharField(
+        max_length=8,
+        choices=StockMode,
+        default=StockMode.THEIRS,
+    )
+    # The price rule: the file's price, or the file's price x markup, rounded to
+    # `price_round` lira (1, 5 or 10).
+    price_markup = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    price_round = models.PositiveSmallIntegerField(default=1)
+    default_product_class = models.ForeignKey(
+        "catalogue.ProductClass",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1012,3 +1044,96 @@ class ImportSource(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class ImportedItem(models.Model):
+    """A Product this source brought in (or linked), under the source's own code."""
+
+    source = models.ForeignKey(
+        ImportSource,
+        on_delete=models.CASCADE,
+        related_name="imported_items",
+    )
+    code = models.CharField(max_length=200)
+    product = models.ForeignKey(
+        "catalogue.Product",
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "code"],
+                name="catalog_imported_item_code_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_id}:{self.code}"
+
+
+class ImportedVariant(models.Model):
+    """A Variant this source brought in (or linked by barcode), under its own code."""
+
+    source = models.ForeignKey(
+        ImportSource,
+        on_delete=models.CASCADE,
+        related_name="imported_variants",
+    )
+    code = models.CharField(max_length=200)
+    variant = models.ForeignKey(
+        "catalogue.Product",
+        on_delete=models.CASCADE,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "code"],
+                name="catalog_imported_variant_code_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_id}:{self.code}"
+
+
+class ImportRun(models.Model):
+    """One apply of ticked items from a file: queued, run in chunks, then reported."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+
+    source = models.ForeignKey(
+        ImportSource,
+        on_delete=models.CASCADE,
+        related_name="runs",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    status = models.CharField(max_length=8, choices=Status, default=Status.QUEUED)
+    # The ticked items, planned: dropped when the run finishes.
+    payload = models.JSONField(default=list)
+    done = models.PositiveIntegerField(default=0)
+    total = models.PositiveIntegerField(default=0)
+    # One entry per item: {"code", "title", "outcome": created|skipped, "reason"}.
+    results = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Run {self.pk} ({self.status})"

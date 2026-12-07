@@ -85,8 +85,8 @@ Turkish only (`tr-TR`, `Europe/Istanbul`). Money is computed on the server from 
 4. Return-carrier agreement and named carrier in the pre-information; retention period for personal data.
 5. Email vendor chosen; SPF, DKIM and DMARC set on the shop's domain; Google Search Console sitemap submission; DNS owned by the Owner.
 6. One successful backup restore drill before go-live; Owner confirms the 24-hour loss window.
-7. Existing shop stock loaded into the Dashboard (by hand or a one-off script; no bulk importer in phase 1).
+7. Existing shop stock loaded into the Dashboard (by hand or a one-off script in phase 1; later phases added a CSV import and XML Import sources, see the product data and XML import specs).
 
 ## 9. Out of scope
 
-Marketplace mode, online card payments, native mobile app, Oscar's own dashboard and templates, and the later-phase list on the map (carrier integration and weight or city rates, self-service returns, POS stock sync, marketing sends and analytics, bulk import, SMS, reorder, CAPTCHA).
+Marketplace mode, online card payments, native mobile app, Oscar's own dashboard and templates, and the later-phase list on the map (carrier integration and weight or city rates, self-service returns, POS stock sync, marketing sends and analytics, SMS, reorder, CAPTCHA).
