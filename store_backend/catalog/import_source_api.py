@@ -205,6 +205,7 @@ class PlannedVariantOut(Schema):
     file_stock: int | None
     stock_applies: bool
     price: str | None
+    photos: list[str]
 
 
 class PlannedItemOut(Schema):
@@ -219,6 +220,7 @@ class PlannedItemOut(Schema):
     brand_is_new: bool
     description: str
     description_cut: bool
+    photo_count: int
     variants: list[PlannedVariantOut]
 
 
@@ -269,6 +271,8 @@ class RunResultOut(Schema):
     title: str
     outcome: str  # created, linked, skipped or failed
     reason: str
+    photos: int = 0  # photos stored
+    photo_problems: list[str] = Field(default_factory=list)
 
 
 class ImportRunOut(Schema):
@@ -276,6 +280,8 @@ class ImportRunOut(Schema):
     status: str  # queued, running, done or failed
     done: int
     total: int
+    photos_done: int
+    photos_total: int
     results: list[RunResultOut]
     created_at: datetime
     finished_at: datetime | None

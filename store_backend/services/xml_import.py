@@ -55,6 +55,7 @@ class PlannedVariant:
     file_stock: int | None
     stock_applies: bool
     price: str | None = None  # the Variant's own selling price, when it differs
+    photos: list[str] = field(default_factory=list)  # tagged with this colour
 
 
 @dataclass
@@ -74,7 +75,12 @@ class PlannedItem:
     description_cut: bool = False
     gender: str = ""
     age_group: str = ""
+    photos: list[str] = field(default_factory=list)  # shared by every colour
     variants: list[PlannedVariant] = field(default_factory=list)
+
+    @property
+    def photo_count(self) -> int:
+        return len(self.photos) + sum(len(v.photos) for v in self.variants)
 
 
 @dataclass
@@ -153,6 +159,7 @@ class _Context:
         )
         self.known = set(source.imported_items.values_list("code", flat=True))
         self.seen_barcodes: set[str] = set()
+        self.seen_photos: set[str] = set()  # of the item being planned
 
 
 def plan(source: ImportSource, raw: bytes) -> Plan:
@@ -237,6 +244,8 @@ def _plan_item(ctx: _Context, raw: xml_items.RawItem) -> PlannedItem:  # noqa: C
     age_group = _first(raw.product, "age_group").lower()
     item.age_group = age_group if age_group in AgeGroup.values else ""
 
+    item.photos = list(dict.fromkeys(raw.product.get("photos", [])))
+    ctx.seen_photos = set(item.photos)
     if not raw.variants:
         return skip("Ürünün varyantı yok.")
     sizes = sizes_for(pclass.profile.size_scheme)
@@ -298,6 +307,18 @@ def _plan_variant(
             file_stock=stock,
             stock_applies=source.stock_mode == "mine" and stock is not None,
             price=own_price,
+            photos=_new_photos(ctx, values),
         ),
     )
     return None
+
+
+def _new_photos(ctx: _Context, values: dict[str, list[str]]) -> list[str]:
+    """A Variant's photo URLs not already listed for the item (shared ones win)."""
+    fresh = [
+        u
+        for u in dict.fromkeys(values.get("variant_photos", []))
+        if u not in ctx.seen_photos
+    ]
+    ctx.seen_photos.update(fresh)
+    return fresh
