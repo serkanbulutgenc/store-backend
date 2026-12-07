@@ -62,6 +62,7 @@ FIELDS = (
     StoreField("barcode", "Barkod", "variant"),
     StoreField("stock", "Stok", "variant"),
     StoreField("variant_price", "Varyant fiyatı", "variant"),
+    StoreField("variant_photos", "Varyant fotoğrafları", "variant", multiple=True),
 )
 KEYS = {f.key: f for f in FIELDS}
 

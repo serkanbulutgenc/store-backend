@@ -1129,6 +1129,10 @@ class ImportRun(models.Model):
     total = models.PositiveIntegerField(default=0)
     # One entry per item: {"code", "title", "outcome": created|skipped, "reason"}.
     results = models.JSONField(default=list)
+    # Photos to download once their Products exist: {"code", "product_id", "url",
+    # "colour_id" | None}, worked through from `photo_offset`; dropped with the payload.
+    photo_jobs = models.JSONField(default=list)
+    photo_offset = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
@@ -1137,3 +1141,14 @@ class ImportRun(models.Model):
 
     def __str__(self) -> str:
         return f"Run {self.pk} ({self.status})"
+
+    @property
+    def photos_total(self) -> int:
+        """Photos to fetch for this run (equal to those done once it has finished)."""
+        if self.status == self.Status.DONE:
+            return self.photo_offset
+        return len(self.photo_jobs)
+
+    @property
+    def photos_done(self) -> int:
+        return self.photo_offset

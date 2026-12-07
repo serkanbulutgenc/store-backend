@@ -5664,6 +5664,14 @@
             "title": "Id",
             "type": "integer"
           },
+          "photos_done": {
+            "title": "Photos Done",
+            "type": "integer"
+          },
+          "photos_total": {
+            "title": "Photos Total",
+            "type": "integer"
+          },
           "results": {
             "items": {
               "$ref": "#/components/schemas/RunResultOut"
@@ -5685,6 +5693,8 @@
           "status",
           "done",
           "total",
+          "photos_done",
+          "photos_total",
           "results",
           "created_at",
           "finished_at"
@@ -8998,6 +9008,10 @@
             "title": "Description Cut",
             "type": "boolean"
           },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
           "price": {
             "anyOf": [
               {
@@ -9055,6 +9069,7 @@
           "brand_is_new",
           "description",
           "description_cut",
+          "photo_count",
           "variants"
         ],
         "title": "PlannedItemOut",
@@ -9096,6 +9111,13 @@
             ],
             "title": "File Stock"
           },
+          "photos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
           "price": {
             "anyOf": [
               {
@@ -9124,7 +9146,8 @@
           "barcode_exists",
           "file_stock",
           "stock_applies",
-          "price"
+          "price",
+          "photos"
         ],
         "title": "PlannedVariantOut",
         "type": "object"
@@ -11736,6 +11759,18 @@
           "outcome": {
             "title": "Outcome",
             "type": "string"
+          },
+          "photo_problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Photo Problems",
+            "type": "array"
+          },
+          "photos": {
+            "default": 0,
+            "title": "Photos",
+            "type": "integer"
           },
           "reason": {
             "title": "Reason",

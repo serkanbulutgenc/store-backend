@@ -1,13 +1,17 @@
+# ruff: noqa: EM101
 """XML import: matching a file's values, the preview, and creating draft Products."""
 
 from __future__ import annotations
 
+import io
+import re
 from decimal import Decimal
 from http import HTTPStatus
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from oscar.apps.catalogue.models import Product
+from PIL import Image
 
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import ImportRun
@@ -16,7 +20,9 @@ from store_backend.catalog.tests import xml_samples
 from store_backend.catalog.tests.test_import_sources import NESTED_MAPPING
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import media
 from store_backend.services import product_classes
+from store_backend.services import safe_fetch
 from store_backend.services import xml_import_apply
 from store_backend.staff.models import AuditEntry
 from store_backend.staff.tests.conftest import staff_member
@@ -483,3 +489,214 @@ def test_an_unreadable_file_creates_no_run(owner_api, store):
     response = upload(owner_api, RUNS.format(source.pk), b"<a><b>", codes=["P1"])
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert ImportRun.objects.count() == 0
+
+
+# --- downloading the photos ----------------------------------------------------------
+
+SHARED_1 = "https://sup.example/1.jpg"
+SHARED_2 = "https://sup.example/2.jpg"
+RED_M = "https://sup.example/red-m.jpg"
+
+
+def jpeg_bytes(size=(900, 900), colour="red") -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, colour).save(out, "JPEG")
+    return out.getvalue()
+
+
+class FakeWeb:
+    """Stands in for `safe_fetch.fetch`: serves a JPEG, or fails for chosen URLs."""
+
+    def __init__(self, fail=None, data=None):
+        self.fail = fail or {}
+        self.data = data or jpeg_bytes()
+        self.calls = []
+
+    def __call__(self, url, **options):
+        self.calls.append((url, options))
+        if url in self.fail:
+            raise safe_fetch.FetchError(self.fail[url])
+        return safe_fetch.Fetched(self.data, "image/jpeg", url)
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    """Nothing here may reach the network; tests that want photos use `web`."""
+
+    def refuse(url, **options):
+        raise safe_fetch.FetchError("network")
+
+    monkeypatch.setattr(safe_fetch, "fetch", refuse)
+
+
+@pytest.fixture
+def web(monkeypatch):
+    fake = FakeWeb()
+    monkeypatch.setattr(safe_fetch, "fetch", fake)
+    return fake
+
+
+def with_variant_image(raw: bytes, url: str = RED_M) -> bytes:
+    """The sample file with an image inside its first variant."""
+    marker = "<colour>Kırmızı</colour><size>M</size>".encode()
+    return raw.replace(
+        marker,
+        marker + f"<images><image>{url}</image></images>".encode(),
+        1,
+    )
+
+
+def photo_source(store, **changes):
+    mapping = {**NESTED_MAPPING, "variant_photos": "images/image"}
+    return make_source(store, mapping=mapping, **changes)
+
+
+def photos_of(title):
+    return list(draft(title).photos.order_by("sort_order"))
+
+
+def test_the_preview_counts_each_items_photos(owner_api, store):
+    raw = with_variant_image(xml_samples.NESTED)
+    _, items = preview(owner_api, photo_source(store), raw)
+    assert items["P1"]["photo_count"] == 3  # noqa: PLR2004
+    assert items["P2"]["photo_count"] == 0
+
+
+def test_photos_are_downloaded_and_stored_by_the_store(owner_api, store, web):
+    source = make_source(store)
+    run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
+    assert run["status"] == "done"
+    photos = photos_of("Yazlık Elbise")
+    assert len(photos) == 2  # noqa: PLR2004
+    assert [p.is_primary for p in photos] == [True, False]
+    assert all(p.colour is None for p in photos)  # shared by every colour
+    assert all(p.original.startswith("products/") for p in photos)  # never a link
+    assert [c[0] for c in web.calls] == [SHARED_1, SHARED_2]
+
+
+def test_a_variants_photo_is_tagged_with_its_colour_and_comes_after_the_shared_ones(
+    owner_api,
+    store,
+    web,
+):
+    source = photo_source(store)
+    raw = with_variant_image(xml_samples.NESTED)
+    start(owner_api, source, ["P1"], raw)
+    photos = photos_of("Yazlık Elbise")
+    assert [(p.colour_id if p.colour else None) for p in photos] == [
+        None,
+        None,
+        store["red"].pk,
+    ]
+
+
+def test_a_url_in_both_lists_is_downloaded_once_and_stays_shared(owner_api, store, web):
+    source = photo_source(store)
+    raw = with_variant_image(xml_samples.NESTED, SHARED_1)
+    start(owner_api, source, ["P1"], raw)
+    assert [c[0] for c in web.calls] == [SHARED_1, SHARED_2]
+    assert all(p.colour is None for p in photos_of("Yazlık Elbise"))
+
+
+def test_photos_are_fetched_with_the_media_limits(owner_api, store, web):
+    start(owner_api, make_source(store), ["P1"])
+    options = web.calls[0][1]
+    assert options["max_bytes"] == media.MAX_BYTES
+    assert set(options["allowed_types"]) >= {"image/jpeg", "image/png", "image/webp"}
+
+
+def test_a_failed_photo_is_reported_and_the_item_is_still_created(
+    owner_api,
+    store,
+    web,
+):
+    web.fail = {SHARED_1: "status"}
+    source = make_source(store)
+    run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
+    result = run["results"][0]
+    assert result["outcome"] == "created"
+    assert len(result["photo_problems"]) == 1
+    assert SHARED_1 in result["photo_problems"][0]
+    assert result["photos"] == 1
+    assert len(photos_of("Yazlık Elbise")) == 1
+
+
+def test_a_download_that_is_not_an_image_is_reported(owner_api, store, web):
+    web.data = b"<html>not a photo</html>"
+    source = make_source(store)
+    run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
+    assert run["results"][0]["outcome"] == "created"
+    assert len(run["results"][0]["photo_problems"]) == 2  # noqa: PLR2004
+    assert photos_of("Yazlık Elbise") == []
+
+
+def test_a_photo_that_is_too_small_is_reported(owner_api, store, web):
+    web.data = jpeg_bytes((100, 100))
+    source = make_source(store)
+    run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
+    assert "800" in run["results"][0]["photo_problems"][0]
+
+
+def test_photos_beyond_the_limit_are_reported(owner_api, store, web):
+    urls = "".join(f"<image>https://sup.example/{i}.jpg</image>" for i in range(14))
+    raw = re.sub(
+        rb"<images>.*?</images>",
+        f"<images>{urls}</images>".encode(),
+        xml_samples.NESTED,
+        count=1,
+        flags=re.S,
+    )
+    source = make_source(store)
+    run = run_of(owner_api, source, start(owner_api, source, ["P1"], raw)["id"])
+    assert len(photos_of("Yazlık Elbise")) == media.MAX_IMAGES
+    assert len(run["results"][0]["photo_problems"]) == 2  # noqa: PLR2004
+
+
+def test_a_linked_item_downloads_nothing(owner_api, store, web):
+    parent = catalog.create_product(
+        title="Eski elbise",
+        product_class=store["class"],
+        category=store["dress"],
+        shelf_price="120",
+    )
+    catalog.create_variant(
+        parent,
+        colour=store["red"],
+        size="M",
+        barcode="4006381333931",
+    )
+    source = make_source(store)
+    start(owner_api, source, ["P1"])
+    assert web.calls == []
+
+
+def test_photos_are_done_in_chunks_and_the_run_waits_for_them(
+    owner_api,
+    store,
+    web,
+    monkeypatch,
+):
+    monkeypatch.setattr(xml_import_apply, "PHOTO_CHUNK", 1)
+    source = make_source(store)
+    run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
+    assert run["status"] == "done"
+    assert (run["photos_done"], run["photos_total"]) == (2, 2)
+    assert len(photos_of("Yazlık Elbise")) == 2  # noqa: PLR2004
+    assert ImportRun.objects.get(pk=run["id"]).photo_jobs == []
+
+
+def test_an_item_that_failed_to_be_created_has_no_photos_fetched(
+    owner_api,
+    store,
+    web,
+    monkeypatch,
+):
+    def refuse(*args, **kwargs):
+        msg = "boom"
+        raise catalog.ConflictError(msg, code="x")
+
+    monkeypatch.setattr(catalog, "create_variant", refuse)
+    source = make_source(store)
+    run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
+    assert run["results"][0]["outcome"] == "failed"
+    assert web.calls == []

@@ -13,6 +13,7 @@ are remembered under the source's code and otherwise left alone.
 
 from __future__ import annotations
 
+import io
 import logging
 import time
 from dataclasses import asdict
@@ -23,6 +24,7 @@ from django.db import IntegrityError
 from django.db import transaction
 from django.utils import timezone
 from oscar.apps.catalogue.models import Category
+from oscar.apps.catalogue.models import Product
 from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.api.errors import ApiError
@@ -34,6 +36,8 @@ from store_backend.catalog.models import ImportRun
 from store_backend.catalog.models import VariantProfile
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import media
+from store_backend.services import safe_fetch
 from store_backend.services import stock
 from store_backend.services import xml_import
 
@@ -44,6 +48,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 CHUNK = 50
+PHOTO_CHUNK = 10  # photos per chunk; each may take up to PHOTO_DEADLINE seconds
+PHOTO_DEADLINE = 15.0
+PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp")
 BUDGET_SECONDS = 40  # a chunk stops after this long; the global soft limit is 60 s
 
 
@@ -90,11 +97,21 @@ def fail(run_id: int) -> None:
 
 
 def _result(code: str, title: str, outcome: str, reason: str = "") -> dict:
-    return {"code": code, "title": title, "outcome": outcome, "reason": reason}
+    return {
+        "code": code,
+        "title": title,
+        "outcome": outcome,
+        "reason": reason,
+        "photos": 0,  # stored so far
+        "photo_problems": [],
+    }
 
 
 def process_chunk(run_id: int) -> bool:
-    """Create the next items of a run. True when more remain (queue another chunk)."""
+    """Do the next piece of a run: a batch of items, else a batch of photos.
+
+    True when more remains (the caller queues another chunk).
+    """
     with transaction.atomic():
         run = ImportRun.objects.select_for_update().get(pk=run_id)
         if run.status == ImportRun.Status.DONE:
@@ -104,20 +121,25 @@ def process_chunk(run_id: int) -> bool:
         offset = run.done - (run.total - len(run.payload))  # items already created
         batch = run.payload[offset : offset + CHUNK]
         for item in batch:
-            run.results.append(_apply_item(run, item))
+            result, jobs = _apply_item(run, item)
+            run.results.append(result)
+            run.photo_jobs.extend(jobs)
             run.done += 1
             if time.monotonic() > deadline:
                 break
-        remaining = run.total - run.done
-        if remaining <= 0:
+        if not batch:
+            _download_photos(run, deadline)
+        more = run.done < run.total or run.photo_offset < len(run.photo_jobs)
+        if not more:
             _finish(run)
         run.save()
-    return remaining > 0
+    return more
 
 
 def _finish(run: ImportRun) -> None:
     run.status = ImportRun.Status.DONE
     run.payload = []
+    run.photo_jobs = []
     run.finished_at = timezone.now()
     counts: dict[str, int] = {}
     for result in run.results:
@@ -135,16 +157,62 @@ def _finish(run: ImportRun) -> None:
     )
 
 
-def _apply_item(run: ImportRun, item: dict) -> dict:
+def _apply_item(run: ImportRun, item: dict) -> tuple[dict, list[dict]]:
+    """The item's result, and the photo jobs of a Product that was created."""
     try:
         with transaction.atomic():
-            outcome = _create(run, item)
+            outcome, jobs = _create(run, item)
     except (ApiError, IntegrityError) as error:
-        return _result(item["code"], item["title"], "failed", _reason(error))
+        failed = _result(item["code"], item["title"], "failed", _reason(error))
+        return failed, []
     except Exception:
         logger.exception("XML import: item %s failed", item["code"])
-        return _result(item["code"], item["title"], "failed", "Beklenmeyen bir hata.")
-    return _result(item["code"], item["title"], outcome)
+        failed = _result(item["code"], item["title"], "failed", "Beklenmeyen bir hata.")
+        return failed, []
+    return _result(item["code"], item["title"], outcome), jobs
+
+
+def _download_photos(run: ImportRun, deadline: float) -> None:
+    """Fetch the next photos of created Products; a failed one is listed, not fatal."""
+    results = {r["code"]: r for r in run.results}
+    taken = 0
+    while (
+        run.photo_offset < len(run.photo_jobs)
+        and taken < PHOTO_CHUNK
+        and time.monotonic() < deadline
+    ):
+        job = run.photo_jobs[run.photo_offset]
+        problem = _store_photo(run, job)
+        result = results[job["code"]]
+        if problem is None:
+            result["photos"] += 1
+        else:
+            result["photo_problems"].append(f"{job['url']}: {problem}")
+        run.photo_offset += 1
+        taken += 1
+
+
+def _store_photo(run: ImportRun, job: dict) -> str | None:
+    """Download one photo into the Product by the usual upload; None, or the reason."""
+    try:
+        got = safe_fetch.fetch(
+            job["url"],
+            max_bytes=media.MAX_BYTES,
+            allowed_types=PHOTO_TYPES,
+            deadline=PHOTO_DEADLINE,
+        )
+        colour = Colour.objects.get(pk=job["colour_id"]) if job["colour_id"] else None
+        with transaction.atomic():
+            product = Product.objects.get(pk=job["product_id"])
+            media.upload(run.created_by, product, io.BytesIO(got.data), colour=colour)
+    except safe_fetch.FetchError as error:
+        return error.message
+    except ApiError as error:
+        return _reason(error)
+    except Exception:
+        logger.exception("XML import: photo %s failed", job["url"])
+        return "Beklenmeyen bir hata."
+    return None
 
 
 def _reason(error: Exception) -> str:
@@ -164,10 +232,11 @@ def _brand(name: str | None) -> Brand | None:
     return found or catalog.create_brand(name)
 
 
-def _create(run: ImportRun, item: dict) -> str:
+def _create(run: ImportRun, item: dict) -> tuple[str, list[dict]]:
+    """Create or link the item; also the photo jobs for a Product that was created."""
     source = run.source
     if item["status"] == xml_import.LINKED:
-        return _link(source, item)
+        return _link(source, item), []
     product = catalog.create_product(
         title=item["title"],
         product_class=ProductClass.objects.get(pk=item["product_class_id"]),
@@ -179,7 +248,11 @@ def _create(run: ImportRun, item: dict) -> str:
         age_group=item["age_group"] or None,
     )
     ImportedItem.objects.create(source=source, code=item["code"], product=product)
+    jobs = [_job(item, product, url, None) for url in item["photos"]]
     for planned in item["variants"]:
+        jobs.extend(
+            _job(item, product, url, planned["colour_id"]) for url in planned["photos"]
+        )
         variant = catalog.create_variant(
             product,
             colour=Colour.objects.get(pk=planned["colour_id"]),
@@ -199,7 +272,16 @@ def _create(run: ImportRun, item: dict) -> str:
                 delta=planned["file_stock"],
                 reason=f"XML içe aktarma: {source.name}",
             )
-    return "created"
+    return "created", jobs
+
+
+def _job(item: dict, product: Product, url: str, colour_id: int | None) -> dict:
+    return {
+        "code": item["code"],
+        "product_id": product.pk,
+        "url": url,
+        "colour_id": colour_id,
+    }
 
 
 def _link(source: ImportSource, item: dict) -> str:
