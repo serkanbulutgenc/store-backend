@@ -1037,6 +1037,20 @@ class ImportSource(models.Model):
     # Where the file can be fetched from. The link carries its own token, so it is
     # private to the Owner and never logged or put in a message.
     url = models.CharField(max_length=2000, blank=True)
+
+    class Schedule(models.TextChoices):
+        OFF = "off", "Off"
+        DAILY = "daily", "Daily"
+        HOURLY = "hourly", "Hourly"
+
+    # How often the address is fetched on its own; a source with no address is never.
+    fetch_schedule = models.CharField(
+        max_length=6,
+        choices=Schedule,
+        default=Schedule.OFF,
+    )
+    # When the last scheduled fetch started (set by the sweep, never from outside).
+    last_scheduled_at = models.DateTimeField(null=True, blank=True)
     # Fields a re-import may overwrite: see `services.import_sources.OVERWRITABLE`.
     overwrite = models.JSONField(default=default_overwrite, blank=True)
     default_product_class = models.ForeignKey(
@@ -1134,6 +1148,15 @@ class ImportRun(models.Model):
         related_name="+",
     )
     status = models.CharField(max_length=8, choices=Status, default=Status.QUEUED)
+
+    class Trigger(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        SCHEDULED = "scheduled", "Scheduled"
+
+    # Who started it: a person (an upload or "fetch now") or the schedule.
+    trigger = models.CharField(max_length=9, choices=Trigger, default=Trigger.MANUAL)
+    # New items a scheduled run left for review: it applies updates only.
+    waiting = models.PositiveIntegerField(default=0)
     # The ticked items, planned: dropped when the run finishes.
     payload = models.JSONField(default=list)
     done = models.PositiveIntegerField(default=0)
@@ -1144,7 +1167,8 @@ class ImportRun(models.Model):
     # "colour_id" | None}, worked through from `photo_offset`; dropped with the payload.
     photo_jobs = models.JSONField(default=list)
     photo_offset = models.PositiveIntegerField(default=0)
-    # Why the safety brake applied nothing (empty when it did not), and the known items
+    # Why the safety brake applied nothing, or why a scheduled fetch failed (empty when
+    # neither happened), and the known items
     # the file did not have: {"code", "title"}.
     stopped_reasons = models.JSONField(default=list)
     missing = models.JSONField(default=list)

@@ -128,6 +128,8 @@ class ImportStopRow(Schema):
     source_id: int
     source: str
     run_id: int
+    status: str  # stopped (the safety brake) or failed
+    trigger: str  # manual or scheduled
     reasons: list[str]
     stopped_at: datetime
 

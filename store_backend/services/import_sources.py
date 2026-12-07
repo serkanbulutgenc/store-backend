@@ -23,6 +23,7 @@ from oscar.apps.catalogue.models import ProductClass
 from store_backend.api.errors import ConflictError
 from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import ImportRun
 from store_backend.catalog.models import ImportSource
 from store_backend.catalog.sizes import SIZES
 from store_backend.services import safe_fetch
@@ -156,6 +157,7 @@ def clean(data: dict) -> dict:
         group = _field_path("group_field", group)
         if not group:
             raise _bad("group_field", "Satırları ürünlere bağlayan alanı seçin.")
+    url = _clean_url(data.get("url"))
     return {
         "name": name,
         "shape": shape,
@@ -165,7 +167,8 @@ def clean(data: dict) -> dict:
         "mapping": _clean_mapping(data.get("mapping") or {}, shape),
         **_clean_matches(data),
         **_clean_rules(data),
-        "url": _clean_url(data.get("url")),
+        "url": url,
+        "fetch_schedule": _clean_schedule(data.get("fetch_schedule"), url),
     }
 
 
@@ -193,6 +196,19 @@ def _clean_url(raw: object) -> str:
     except safe_fetch.FetchError as error:
         raise _bad("url", error.message) from None
     return text
+
+
+def _clean_schedule(raw: object, url: str) -> str:
+    """How often the address is fetched on its own: off, or on only with an address."""
+    schedule = "off" if raw is None else raw
+    if schedule not in ImportSource.Schedule.values:
+        raise _bad(
+            "fetch_schedule",
+            "Otomatik getirme kapalı, günlük ya da saatlik olmalı.",
+        )
+    if schedule != ImportSource.Schedule.OFF and not url:
+        raise _bad("fetch_schedule", "Otomatik getirme için önce bir adres girin.")
+    return str(schedule)
 
 
 def _clean_rules(data: dict) -> dict:
@@ -333,7 +349,12 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         "price_round": source.price_round,
         "overwrite": source.overwrite,
         "url": source.url,
+        "fetch_schedule": source.fetch_schedule,
     }
+    if not str(changes.get("url") or "").strip() and "url" in changes:
+        # Without an address there is nothing to fetch: the schedule goes off with it,
+        # unless this same change asks for one (which is then refused).
+        current["fetch_schedule"] = ImportSource.Schedule.OFF
     values = clean({**current, **changes})
     _check_name_free(values["name"], ignore=source.pk)
     for key, value in values.items():
@@ -373,3 +394,27 @@ def fetch_file(source: ImportSource) -> bytes:
         # not exc_info: a traceback would carry the address
         logger.error("Import source %s: fetching its file failed", source.pk)  # noqa: TRY400
         raise UnprocessableError("Dosya adresten alınamadı.") from None
+
+
+def run_counts(run: ImportRun) -> dict[str, int]:
+    """How many items ended each way (created, updated, skipped, failed ...)."""
+    counts: dict[str, int] = {}
+    for result in run.results:
+        counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
+    return counts
+
+
+def last_scheduled_run(source: ImportSource) -> ImportRun | None:
+    return source.runs.filter(trigger=ImportRun.Trigger.SCHEDULED).first()
+
+
+def waiting_new(source: ImportSource) -> int:
+    """New items the last scheduled fetch left for review, while nothing newer ran.
+
+    Any later run (by hand, say) has dealt with the file again, so what waited no
+    longer says anything.
+    """
+    latest = source.runs.first()
+    if latest is None or latest.trigger != ImportRun.Trigger.SCHEDULED:
+        return 0
+    return latest.waiting

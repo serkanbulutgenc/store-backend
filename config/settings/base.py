@@ -400,6 +400,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "store_backend.shop.tasks.refresh_suggestions",
         "schedule": 60,
     },
+    "fetch-due-import-sources": {
+        "task": "store_backend.catalog.tasks.fetch_due_sources",
+        "schedule": crontab(minute=5),
+    },
     "dispatch-due-messages": {
         "task": "store_backend.messaging.tasks.dispatch_due_messages",
         "schedule": 60,

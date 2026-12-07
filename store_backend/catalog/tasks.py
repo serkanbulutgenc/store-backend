@@ -67,3 +67,11 @@ def import_chunk(run_id: int) -> None:
         raise
     if more:
         import_chunk.delay(run_id)
+
+
+@shared_task
+def fetch_due_sources() -> dict[str, int]:
+    """Fetch the XML Import sources whose schedule says it is time (hourly sweep)."""
+    from store_backend.services import import_scheduled  # noqa: PLC0415
+
+    return import_scheduled.sweep()

@@ -17,6 +17,7 @@ import io
 import logging
 import time
 from dataclasses import asdict
+from datetime import timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -28,6 +29,7 @@ from oscar.apps.catalogue.models import Product
 from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.api.errors import ApiError
+from store_backend.api.errors import ConflictError
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
 from store_backend.catalog.models import ImportedItem
@@ -51,6 +53,7 @@ CHUNK = 50
 PHOTO_CHUNK = 10  # photos per chunk; each may take up to PHOTO_DEADLINE seconds
 PHOTO_DEADLINE = 15.0
 PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp")
+STALE_AFTER = timedelta(hours=2)  # a run unfinished this long no longer blocks others
 BUDGET_SECONDS = 40  # a chunk stops after this long; the global soft limit is 60 s
 
 
@@ -60,10 +63,61 @@ def start(actor: User, source: ImportSource, raw: bytes, codes: list[str]) -> Im
     When the safety brake trips, the run is stopped on the spot: nothing is applied, not
     even what was ticked, and the reasons are kept on the run for the Dashboard.
     """
-    planned = xml_import.plan(source, raw)
+    return start_planned(actor, source, xml_import.plan(source, raw), codes)
+
+
+def _going(source: ImportSource):
+    """The source's runs that are still queued or running (not stale ones)."""
+    return ImportRun.objects.filter(
+        source=source,
+        status__in=(ImportRun.Status.QUEUED, ImportRun.Status.RUNNING),
+        created_at__gt=timezone.now() - STALE_AFTER,
+    )
+
+
+def busy(source: ImportSource) -> bool:
+    """True while a run of this source is going: a second one must not start."""
+    return _going(source).exists()
+
+
+def _claim(source: ImportSource) -> None:
+    """Under the source's row lock: retire stale runs, refuse if one is still going.
+
+    The lock makes two starts of one source take turns, so both cannot pass the check.
+    """
+    type(source).objects.select_for_update().get(pk=source.pk)
+    ImportRun.objects.filter(
+        source=source,
+        status__in=(ImportRun.Status.QUEUED, ImportRun.Status.RUNNING),
+        created_at__lte=timezone.now() - STALE_AFTER,
+    ).update(
+        status=ImportRun.Status.FAILED,
+        finished_at=timezone.now(),
+        stopped_reasons=["Çalışma yanıt vermedi; başarısız sayıldı."],
+    )
+    if _going(source).exists():
+        msg = "Bu kaynağın bir içe aktarması sürüyor; bitmesini bekleyin."
+        raise ConflictError(msg, code="import_running")
+
+
+@transaction.atomic
+def start_planned(  # noqa: PLR0913
+    actor: User | None,
+    source: ImportSource,
+    planned: xml_import.Plan,
+    codes: list[str],
+    *,
+    trigger: str = ImportRun.Trigger.MANUAL,
+    waiting: int = 0,
+) -> ImportRun:
+    """`start` for a file that is already planned (a scheduled run has no actor).
+
+    Refused with a conflict while another run of the source is going.
+    """
+    _claim(source)
     missing = [asdict(m) for m in planned.missing]
     if planned.brake.tripped:
-        return _stopped(actor, source, planned, len(set(codes)))
+        return _stopped(actor, source, planned, len(set(codes)), trigger=trigger)
     by_code = {item.code: item for item in planned.items}
     ticked = list(dict.fromkeys(codes))
     results = []
@@ -80,6 +134,8 @@ def start(actor: User, source: ImportSource, raw: bytes, codes: list[str]) -> Im
     run = ImportRun.objects.create(
         source=source,
         created_by=actor,
+        trigger=trigger,
+        waiting=waiting,
         payload=payload,
         total=len(ticked),
         done=len(results),
@@ -91,14 +147,17 @@ def start(actor: User, source: ImportSource, raw: bytes, codes: list[str]) -> Im
 
 
 def _stopped(
-    actor: User,
+    actor: User | None,
     source: ImportSource,
     planned: xml_import.Plan,
     ticked: int,
+    *,
+    trigger: str,
 ) -> ImportRun:
     run = ImportRun.objects.create(
         source=source,
         created_by=actor,
+        trigger=trigger,
         status=ImportRun.Status.STOPPED,
         total=ticked,
         stopped_reasons=planned.brake.reasons,
