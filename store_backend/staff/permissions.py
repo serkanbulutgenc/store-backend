@@ -43,7 +43,6 @@ class Perm(StrEnum):
     MANAGE_STAFF_USERS = "manage_staff_users"
     MANAGE_COLOURS = "manage_colours"
     VIEW_COST_PRICES = "view_cost_prices"
-    MANAGE_SUPPLIERS = "manage_suppliers"
     ARCHIVE_PRODUCTS = "archive_products"
     RECORD_REFUNDS = "record_refunds"
     CANCEL_PAID_ORDERS = "cancel_paid_orders"
@@ -83,7 +82,6 @@ OWNER_ONLY: frozenset[Perm] = frozenset(
         Perm.MANAGE_STAFF_USERS,
         Perm.MANAGE_COLOURS,
         Perm.VIEW_COST_PRICES,
-        Perm.MANAGE_SUPPLIERS,
         Perm.ARCHIVE_PRODUCTS,
         Perm.RECORD_REFUNDS,
         Perm.CANCEL_PAID_ORDERS,

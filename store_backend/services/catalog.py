@@ -38,7 +38,6 @@ from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import SlugRedirect
-from store_backend.catalog.models import Supplier
 from store_backend.catalog.models import VariantProfile
 from store_backend.catalog.signals import has_orders
 from store_backend.catalog.sizes import sizes_for
@@ -239,8 +238,6 @@ def create_product(  # noqa: PLR0913
     shelf_price: object,
     old_price: object | None = None,
     brand: Brand | None = None,
-    supplier: Supplier | None = None,
-    supplier_code: str = "",
     cost_price: object | None = None,
     kdv_rate: object | None = None,
     low_stock_threshold: int | None = None,
@@ -293,8 +290,6 @@ def create_product(  # noqa: PLR0913
         product=product,
         slug=final_slug,
         brand=brand,
-        supplier=supplier,
-        supplier_code=supplier_code,
         cost_price=_money(cost_price, "cost_price") if cost_price is not None else None,
         shelf_price=shelf,
         old_price=old,
@@ -607,8 +602,6 @@ PRODUCT_FIELDS = frozenset(
         "title",
         "category",
         "brand",
-        "supplier",
-        "supplier_code",
         "cost_price",
         "shelf_price",
         "old_price",
@@ -662,13 +655,8 @@ def update_product(  # noqa: C901, PLR0912, PLR0915
         product.save(update_fields=["description"])
     if "category" in changes:
         set_category(product, changes["category"])
-    for name in ("brand", "supplier", "supplier_code"):
-        if name in changes:
-            setattr(
-                profile,
-                name,
-                changes[name] if name != "supplier_code" else str(changes[name] or ""),
-            )
+    if "brand" in changes:
+        profile.brand = changes["brand"]
     if "cost_price" in changes:
         value = changes["cost_price"]
         profile.cost_price = None if value is None else _money(value, "cost_price")
@@ -848,8 +836,6 @@ def patch_product(actor: User, pk: int, patch: dict[str, object]) -> Product:
         changes["category"] = ref(Category, changes.pop("category_id"), "category_id")
     if "brand_id" in changes:
         changes["brand"] = ref(Brand, changes.pop("brand_id"), "brand_id")
-    if "supplier_id" in changes:
-        changes["supplier"] = ref(Supplier, changes.pop("supplier_id"), "supplier_id")
     update_product(actor, product, **changes)
     return get_product(pk)
 
@@ -901,7 +887,7 @@ def _change_status(actor: User, product: Product, status: ProductStatus) -> bool
     return True
 
 
-# --- brands, suppliers, colours, categories -----------------------------------
+# --- brands, colours, categories ----------------------------------------------
 
 
 def _named(model, name: str, **extra):
@@ -915,15 +901,6 @@ def _named(model, name: str, **extra):
 
 def create_brand(name: str) -> Brand:
     return _named(Brand, name)
-
-
-def create_supplier(name: str, code: str) -> Supplier:
-    code = code.strip()
-    if not code:
-        raise _invalid("code", "Tedarikçi kodu girin.")
-    if Supplier.objects.filter(code__iexact=code).exists():
-        raise _conflict("code", "Bu kod zaten var.", "code_taken")
-    return _named(Supplier, name, code=code)
 
 
 def _rename(obj, name: str | None) -> None:
@@ -985,47 +962,6 @@ def update_brand(brand: Brand, *, name: str | None = None) -> Brand:
     _rename(brand, name)
     brand.save()
     return brand
-
-
-def supplier_blockers(supplier: Supplier) -> int:
-    """How many Products use this Supplier (what blocks deleting it)."""
-    return ProductProfile.objects.filter(supplier=supplier).count()
-
-
-@transaction.atomic
-def delete_supplier(actor: User, supplier: Supplier) -> None:
-    """Delete an unused Supplier (ADR 0005). Audited."""
-    supplier = Supplier.objects.select_for_update().get(pk=supplier.pk)
-    if products := supplier_blockers(supplier):
-        msg = f"Bu tedarikçiyi {products} ürün kullanıyor; silinemez."
-        raise ConflictError(msg, code="supplier_in_use")
-    audit.record(
-        actor,
-        audit.Action.SUPPLIER_DELETED,
-        target=supplier,
-        summary=f"Tedarikçi silindi: {supplier.name}",
-        before={"name": supplier.name, "code": supplier.code},
-    )
-    supplier.delete()
-
-
-@transaction.atomic
-def update_supplier(
-    supplier: Supplier,
-    *,
-    name: str | None = None,
-    code: str | None = None,
-) -> Supplier:
-    _rename(supplier, name)
-    if code is not None:
-        code = code.strip()
-        if not code:
-            raise _invalid("code", "Tedarikçi kodu girin.")
-        if Supplier.objects.filter(code__iexact=code).exclude(pk=supplier.pk).exists():
-            raise _conflict("code", "Bu kod zaten var.", "code_taken")
-        supplier.code = code
-    supplier.save()
-    return supplier
 
 
 def colour_blockers(colour: Colour) -> dict[str, int]:

@@ -1,4 +1,4 @@
-"""Colours, Brands, Suppliers and Product classes in bulk (ADR 0015)."""
+"""Colours, Brands and Product classes in bulk (ADR 0015)."""
 
 from http import HTTPStatus
 
@@ -8,7 +8,6 @@ from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
-from store_backend.catalog.models import Supplier
 from store_backend.services import audit
 from store_backend.services import catalog
 from store_backend.services import product_classes
@@ -123,28 +122,6 @@ def test_a_batch_deletes_the_unused_brands_and_says_why_not_the_rest(boss):
     assert deletions(audit.Action.BRAND_DELETED) == [str(unused.pk)]
 
 
-def test_a_batch_deletes_the_unused_suppliers_and_says_why_not_the_rest(boss):
-    used = catalog.create_supplier("Mersin Toptan", "MT")
-    unused = catalog.create_supplier("Eski", "ES")
-    product(supplier=used)
-
-    response = boss.post(
-        f"{ADMIN}/suppliers/bulk/delete",
-        {"ids": [used.pk, unused.pk, 999999]},
-    )
-
-    assert results(response) == {
-        used.pk: ("failed", "supplier_in_use"),
-        unused.pk: ("ok", None),
-        999999: ("failed", "not_found"),
-    }
-    assert reasons(response)[used.pk] == (
-        "Bu tedarikçiyi 1 ürün kullanıyor; silinemez."
-    )
-    assert list(Supplier.objects.values_list("pk", flat=True)) == [used.pk]
-    assert deletions(audit.Action.SUPPLIER_DELETED) == [str(unused.pk)]
-
-
 def test_a_batch_deletes_the_unused_colours_and_says_why_not_the_rest(boss):
     used = catalog.create_colour("Siyah", "#000000")
     unused = catalog.create_colour("Beyaz", "#ffffff")
@@ -197,12 +174,11 @@ def test_a_batch_deletes_the_unused_classes_and_says_why_not_the_rest(boss):
     assert [e.target_id for e in deleted] == [profile_id]
 
 
-@pytest.mark.parametrize("kind", ["colours", "brands", "suppliers"])
+@pytest.mark.parametrize("kind", ["colours", "brands"])
 def test_a_batch_delete_is_the_owners_like_the_single_one(staff, kind):
     colour = catalog.create_colour("Siyah", "#000000")
     brand = catalog.create_brand("Aura")
-    supplier = catalog.create_supplier("Mersin Toptan", "MT")
-    row = {"colours": colour, "brands": brand, "suppliers": supplier}[kind]
+    row = {"colours": colour, "brands": brand}[kind]
 
     response = staff.post(f"{ADMIN}/{kind}/bulk/delete", {"ids": [row.pk]})
 
@@ -236,7 +212,6 @@ def test_a_batch_needs_the_single_actions_permission(api_for, url, data, codenam
         COLOUR_ACTIVE,
         f"{ADMIN}/colours/bulk/delete",
         f"{ADMIN}/brands/bulk/delete",
-        f"{ADMIN}/suppliers/bulk/delete",
         f"{ADMIN}/product-classes/bulk/delete",
     ],
 )

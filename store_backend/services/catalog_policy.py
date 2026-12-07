@@ -1,7 +1,7 @@
 """Owner-only rules for the Dashboard catalog, in one place.
 
-Cost price, Supplier and supplier code are Owner-only: rejected on input for anyone
-else (even to clear them), and left out of responses (not nulled). Archiving and
+The cost price is Owner-only: rejected on input for anyone
+else (even to clear it), and left out of responses (not nulled). Archiving and
 unarchiving a Product is Owner-only too.
 """
 
@@ -20,8 +20,8 @@ if TYPE_CHECKING:
 
     from oscar.apps.catalogue.models import Product
 
-OWNER_PRODUCT_FIELDS = ("cost_price", "supplier", "supplier_code")
-OWNER_INPUT_FIELDS = ("cost_price", "supplier_id", "supplier_code")
+OWNER_PRODUCT_FIELDS = ("cost_price",)
+OWNER_INPUT_FIELDS = ("cost_price",)
 
 
 def _can(user: Any, perm: Perm) -> bool:
@@ -29,7 +29,7 @@ def _can(user: Any, perm: Perm) -> bool:
 
 
 def require_owner_fields_allowed(user: Any, data: Mapping[str, Any]) -> None:
-    """Staff may not send cost price or Supplier data, even to clear it, nor a
+    """Staff may not send cost price, even to clear it, nor a
     product's own desi (the Owner owns shipping size, like the rate table)."""
     if any(f in data for f in OWNER_INPUT_FIELDS) and not _can(
         user,

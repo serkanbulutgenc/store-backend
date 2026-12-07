@@ -135,3 +135,17 @@ def test_unknown_detail_is_404(owner, api_for):
     response = api_for(owner, enrol=True).get(f"{URL}/999999")
 
     assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+def test_an_old_row_about_a_removed_supplier_still_lists(owner, api_for):
+    audit.record(
+        owner,
+        "supplier_deleted",
+        target=("store_catalog.supplier", 7),
+        summary="Tedarikçi silindi: Eski",
+    )
+
+    items = api_for(owner, enrol=True).get(URL).json()["items"]
+
+    row = next(e for e in items if e["action"] == "supplier_deleted")
+    assert row["summary"] == "Tedarikçi silindi: Eski"
