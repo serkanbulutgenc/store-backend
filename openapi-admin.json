@@ -4756,6 +4756,61 @@
         "title": "FieldDiffOut",
         "type": "object"
       },
+      "FileValueOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count",
+          "matched"
+        ],
+        "title": "FileValueOut",
+        "type": "object"
+      },
+      "FileValuesOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "colours": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Sizes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "categories",
+          "colours",
+          "sizes"
+        ],
+        "title": "FileValuesOut",
+        "type": "object"
+      },
       "Gender": {
         "description": "Who a Product is for. Fixed values the Product feed reads (ADR 0017).",
         "enum": [
@@ -9124,10 +9179,14 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "values": {
+            "$ref": "#/components/schemas/FileValuesOut"
           }
         },
         "required": [
           "counts",
+          "values",
           "items"
         ],
         "title": "PreviewOut",

@@ -13,6 +13,7 @@ already is one of the Product class's sizes.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
 from decimal import Decimal
@@ -77,8 +78,18 @@ class PlannedItem:
 
 
 @dataclass
+class FileValue:
+    """A value the file uses (a category, colour or size) and whether it is matched."""
+
+    value: str
+    count: int
+    matched: bool
+
+
+@dataclass
 class Plan:
     items: list[PlannedItem]
+    values: dict[str, list[FileValue]] = field(default_factory=dict)
 
     def counts(self) -> dict[str, int]:
         return {
@@ -147,7 +158,34 @@ class _Context:
 def plan(source: ImportSource, raw: bytes) -> Plan:
     items = xml_items.read(raw, source)
     context = _Context(source, items)
-    return Plan([_plan_item(context, item) for item in items])
+    return Plan(
+        [_plan_item(context, item) for item in items],
+        _file_values(source, items),
+    )
+
+
+def _file_values(
+    source: ImportSource,
+    items: list[xml_items.RawItem],
+) -> dict[str, list[FileValue]]:
+    """Each category (per product), colour and size (per variant) the file uses."""
+    categories = Counter(_first(i.product, "category") for i in items)
+    colours = Counter(_first(v, "colour") for i in items for v in i.variants)
+    sizes = Counter(_first(v, "size") for i in items for v in i.variants)
+
+    def listed(counter: Counter, matched) -> list[FileValue]:
+        rows = [(v, n) for v, n in counter.items() if v]
+        rows.sort(key=lambda row: (-row[1], row[0]))
+        return [FileValue(v, n, matched(v)) for v, n in rows]
+
+    return {
+        "categories": listed(categories, lambda v: v in source.category_matches),
+        "colours": listed(colours, lambda v: v in source.colour_matches),
+        "sizes": listed(
+            sizes,
+            lambda v: v in source.size_matches or v in import_sources.KNOWN_SIZES,
+        ),
+    }
 
 
 def _plan_item(ctx: _Context, raw: xml_items.RawItem) -> PlannedItem:  # noqa: C901, PLR0911

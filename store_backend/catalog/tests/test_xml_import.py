@@ -117,6 +117,33 @@ def test_the_preview_lists_new_items_with_what_they_would_become(owner_api, stor
     assert first["variants"][0]["size"] == "M"
 
 
+def test_the_preview_lists_the_files_values_to_match_with_their_counts(
+    owner_api,
+    store,
+):
+    source = make_source(
+        store,
+        category_matches={
+            "Kadın > Elbise": {"category": store["dress"].pk, "product_class": None},
+        },
+        colour_matches={},
+    )
+    body, _ = preview(owner_api, source)
+    assert body["values"]["categories"] == [
+        {"value": "Erkek > Gömlek", "count": 1, "matched": False},
+        {"value": "Kadın > Elbise", "count": 1, "matched": True},
+    ]
+    assert body["values"]["colours"] == [
+        {"value": "Kırmızı", "count": 2, "matched": False},
+        {"value": "Mavi", "count": 1, "matched": False},
+    ]
+    # M is already one of the store's sizes; L too.
+    assert body["values"]["sizes"] == [
+        {"value": "M", "count": 2, "matched": True},
+        {"value": "L", "count": 1, "matched": True},
+    ]
+
+
 def test_the_preview_writes_nothing(owner_api, store):
     products, brands = Product.objects.count(), Brand.objects.count()
     preview(owner_api, make_source(store))

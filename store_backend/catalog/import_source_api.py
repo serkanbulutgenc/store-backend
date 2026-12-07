@@ -229,8 +229,21 @@ class PreviewCounts(Schema):
     skipped: int
 
 
+class FileValueOut(Schema):
+    value: str
+    count: int
+    matched: bool
+
+
+class FileValuesOut(Schema):
+    categories: list[FileValueOut]
+    colours: list[FileValueOut]
+    sizes: list[FileValueOut]
+
+
 class PreviewOut(Schema):
     counts: PreviewCounts
+    values: FileValuesOut
     items: list[PlannedItemOut]
 
 
@@ -244,7 +257,11 @@ def preview_import(request, source_id: int, file: File[UploadedFile]):
     """What an import of this file would do. Writes nothing."""
     source = get_object_or_404(ImportSource, pk=source_id)
     planned = xml_import.plan(source, file.read(xml_inspect.MAX_BYTES + 1))
-    return {"counts": planned.counts(), "items": planned.items}
+    return {
+        "counts": planned.counts(),
+        "values": planned.values,
+        "items": planned.items,
+    }
 
 
 class RunResultOut(Schema):
