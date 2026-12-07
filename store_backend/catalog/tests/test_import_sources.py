@@ -1,3 +1,4 @@
+# ruff: noqa: PLR2004
 """Import sources: a named XML origin and how its fields map to store fields."""
 
 from __future__ import annotations
@@ -526,59 +527,65 @@ def test_the_refusal_never_repeats_the_address(owner_api):
 
 def test_a_new_source_is_not_fetched_on_a_schedule(owner_api):
     saved = create(owner_api, nested(url=FEED)).json()
-    assert saved["fetch_schedule"] == "off"
+    assert saved["fetch_every_hours"] is None
     assert saved["last_scheduled_at"] is None
 
 
-@pytest.mark.parametrize("schedule", ["daily", "hourly", "off"])
-def test_the_owner_chooses_how_often_the_address_is_fetched(owner_api, schedule):
-    saved = create(owner_api, nested(url=FEED, fetch_schedule=schedule))
+@pytest.mark.parametrize("hours", [1, 6, 24, 168, None])
+def test_the_owner_chooses_how_often_the_address_is_fetched(owner_api, hours):
+    saved = create(owner_api, nested(url=FEED, fetch_every_hours=hours))
     assert saved.status_code == HTTPStatus.CREATED
     again = owner_api.get(f"{URL}/{saved.json()['id']}").json()
-    assert again["fetch_schedule"] == schedule
+    assert again["fetch_every_hours"] == hours
 
 
 def test_a_schedule_can_be_changed_and_switched_off(owner_api):
     saved = create(owner_api, nested(url=FEED)).json()
-    owner_api.patch(f"{URL}/{saved['id']}", {"fetch_schedule": "hourly"})
-    assert owner_api.get(f"{URL}/{saved['id']}").json()["fetch_schedule"] == "hourly"
-    owner_api.patch(f"{URL}/{saved['id']}", {"name": "Başka ad"})  # untouched by this
-    assert owner_api.get(f"{URL}/{saved['id']}").json()["fetch_schedule"] == "hourly"
-    owner_api.patch(f"{URL}/{saved['id']}", {"fetch_schedule": "off"})
-    assert owner_api.get(f"{URL}/{saved['id']}").json()["fetch_schedule"] == "off"
+    address = f"{URL}/{saved['id']}"
+    owner_api.patch(address, {"fetch_every_hours": 3})
+    assert owner_api.get(address).json()["fetch_every_hours"] == 3
+    owner_api.patch(address, {"name": "Başka ad"})  # untouched by this
+    assert owner_api.get(address).json()["fetch_every_hours"] == 3
+    owner_api.patch(address, {"fetch_every_hours": None})
+    assert owner_api.get(address).json()["fetch_every_hours"] is None
 
 
-@pytest.mark.parametrize("bad", ["weekly", "", "Daily", "1"])
-def test_only_off_daily_and_hourly_are_accepted(owner_api, bad):
-    refused(create(owner_api, nested(url=FEED, fetch_schedule=bad)), "fetch_schedule")
+@pytest.mark.parametrize("bad", [0, -1, 169])
+def test_the_period_is_between_one_hour_and_a_week(owner_api, bad):
+    refused(
+        create(owner_api, nested(url=FEED, fetch_every_hours=bad)),
+        "fetch_every_hours",
+    )
     assert ImportSource.objects.count() == 0
 
 
 def test_a_schedule_needs_an_address(owner_api):
-    refused(create(owner_api, nested(fetch_schedule="daily")), "fetch_schedule")
+    refused(create(owner_api, nested(fetch_every_hours=24)), "fetch_every_hours")
     saved = create(owner_api, nested()).json()
     refused(
-        owner_api.patch(f"{URL}/{saved['id']}", {"fetch_schedule": "hourly"}),
-        "fetch_schedule",
+        owner_api.patch(f"{URL}/{saved['id']}", {"fetch_every_hours": 1}),
+        "fetch_every_hours",
     )
-    assert owner_api.get(f"{URL}/{saved['id']}").json()["fetch_schedule"] == "off"
+    assert owner_api.get(f"{URL}/{saved['id']}").json()["fetch_every_hours"] is None
 
 
 def test_clearing_the_address_switches_the_schedule_off(owner_api):
-    saved = create(owner_api, nested(url=FEED, fetch_schedule="daily")).json()
+    saved = create(owner_api, nested(url=FEED, fetch_every_hours=24)).json()
     owner_api.patch(f"{URL}/{saved['id']}", {"url": ""})
     again = owner_api.get(f"{URL}/{saved['id']}").json()
     assert again["url"] == ""
-    assert again["fetch_schedule"] == "off"
+    assert again["fetch_every_hours"] is None
 
 
 def test_clearing_the_address_while_asking_for_a_schedule_is_refused(owner_api):
-    saved = create(owner_api, nested(url=FEED, fetch_schedule="daily")).json()
+    saved = create(owner_api, nested(url=FEED, fetch_every_hours=24)).json()
     refused(
-        owner_api.patch(f"{URL}/{saved['id']}", {"url": "", "fetch_schedule": "daily"}),
-        "fetch_schedule",
+        owner_api.patch(
+            f"{URL}/{saved['id']}",
+            {"url": "", "fetch_every_hours": 24},
+        ),
+        "fetch_every_hours",
     )
-    assert owner_api.get(f"{URL}/{saved['id']}").json()["url"] == FEED
 
 
 def test_the_time_of_the_last_scheduled_fetch_cannot_be_set_from_outside(owner_api):

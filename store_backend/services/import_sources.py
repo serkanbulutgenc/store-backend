@@ -39,6 +39,7 @@ PATH_MAX = 200
 ELEMENT_PATH_MAX = 500  # the column's length
 VALUE_MAX = 200
 URL_MAX = 2000
+PERIOD_MAX = 168  # hours: a week
 FETCH_DEADLINE = 25
 FETCH_REDIRECTS = 3
 FETCH_TYPES = (
@@ -168,7 +169,7 @@ def clean(data: dict) -> dict:
         **_clean_matches(data),
         **_clean_rules(data),
         "url": url,
-        "fetch_schedule": _clean_schedule(data.get("fetch_schedule"), url),
+        "fetch_every_hours": _clean_period(data.get("fetch_every_hours"), url),
     }
 
 
@@ -198,17 +199,18 @@ def _clean_url(raw: object) -> str:
     return text
 
 
-def _clean_schedule(raw: object, url: str) -> str:
-    """How often the address is fetched on its own: off, or on only with an address."""
-    schedule = "off" if raw is None else raw
-    if schedule not in ImportSource.Schedule.values:
+def _clean_period(raw: int | None, url: str) -> int | None:
+    """Hours between the fetches the address gets on its own; None is off."""
+    if raw is None:
+        return None
+    if not 1 <= raw <= PERIOD_MAX:
         raise _bad(
-            "fetch_schedule",
-            "Otomatik getirme kapalı, günlük ya da saatlik olmalı.",
+            "fetch_every_hours",
+            f"Otomatik getirme aralığı 1 ile {PERIOD_MAX} saat arasında olmalı.",
         )
-    if schedule != ImportSource.Schedule.OFF and not url:
-        raise _bad("fetch_schedule", "Otomatik getirme için önce bir adres girin.")
-    return str(schedule)
+    if not url:
+        raise _bad("fetch_every_hours", "Otomatik getirme için önce bir adres girin.")
+    return raw
 
 
 def _clean_rules(data: dict) -> dict:
@@ -349,12 +351,12 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         "price_round": source.price_round,
         "overwrite": source.overwrite,
         "url": source.url,
-        "fetch_schedule": source.fetch_schedule,
+        "fetch_every_hours": source.fetch_every_hours,
     }
     if not str(changes.get("url") or "").strip() and "url" in changes:
         # Without an address there is nothing to fetch: the schedule goes off with it,
         # unless this same change asks for one (which is then refused).
-        current["fetch_schedule"] = ImportSource.Schedule.OFF
+        current["fetch_every_hours"] = None
     values = clean({**current, **changes})
     _check_name_free(values["name"], ignore=source.pk)
     for key, value in values.items():
