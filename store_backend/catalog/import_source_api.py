@@ -96,7 +96,7 @@ class ImportSourceIn(Schema):
     price_round: int = 1
     overwrite: list[str] | None = None  # None: the defaults
     url: str = ""
-    fetch_schedule: str = "off"
+    fetch_every_hours: int | None = None
 
 
 class ImportSourcePatch(Schema):
@@ -115,7 +115,7 @@ class ImportSourcePatch(Schema):
     price_round: int | None = None
     overwrite: list[str] | None = None
     url: str | None = None
-    fetch_schedule: str | None = None
+    fetch_every_hours: int | None = None
 
 
 class RunSummaryOut(Schema):
@@ -152,15 +152,20 @@ class ImportSourceOut(Schema):
     price_round: int
     overwrite: list[str]
     url: str  # private to the Owner: it carries its own token
-    fetch_schedule: str
+    fetch_every_hours: int | None
     last_scheduled_at: datetime | None
     last_scheduled_run: RunSummaryOut | None
     waiting_new: int  # new items the last scheduled fetch left for review
+    linked_products: int  # Products this source brought in or linked
     updated_at: datetime
 
     @staticmethod
     def resolve_last_scheduled_run(obj):
         return import_sources.last_scheduled_run(obj)
+
+    @staticmethod
+    def resolve_linked_products(obj) -> int:
+        return obj.imported_items.count()
 
     @staticmethod
     def resolve_waiting_new(obj) -> int:
@@ -246,7 +251,8 @@ def update_import_source(request, source_id: int, data: ImportSourcePatch):
     response={204: None},
 )
 def delete_import_source(request, source_id: int):
-    get_object_or_404(ImportSource, pk=source_id).delete()
+    source = get_object_or_404(ImportSource, pk=source_id)
+    xml_import_apply.delete_source(request.user, source)
     return 204, None
 
 

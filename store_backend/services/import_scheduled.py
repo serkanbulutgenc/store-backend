@@ -30,8 +30,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-DAILY_HOUR = 4  # a daily source runs at the first sweep from this hour (shop time)
-HOURLY_GAP = timedelta(minutes=50)  # the sweep runs hourly; this leaves it some slack
+SLACK = timedelta(minutes=10)  # the sweep runs hourly and may come a little early
 
 
 def run(source: ImportSource) -> ImportRun | None:
@@ -89,24 +88,14 @@ def _failed(source: ImportSource, reason: str) -> ImportRun:
 
 def _is_due(source: ImportSource, now: datetime) -> bool:
     last = source.last_scheduled_at
-    if source.fetch_schedule == ImportSource.Schedule.HOURLY:
-        return last is None or now - last >= HOURLY_GAP
-    if source.fetch_schedule == ImportSource.Schedule.DAILY:
-        today = timezone.localtime(now)
-        if today.hour < DAILY_HOUR:
-            return False
-        # Once per shop day, so a day that was skipped (a run going) is tried again at
-        # the next sweep, and the time of day does not drift.
-        return last is None or timezone.localtime(last).date() < today.date()
-    return False
+    period = timedelta(hours=source.fetch_every_hours)
+    return last is None or now - last >= period - SLACK
 
 
 def due(now: datetime | None = None) -> list[ImportSource]:
     """The sources whose scheduled fetch is due at `now`."""
     now = now or timezone.now()
-    scheduled = ImportSource.objects.exclude(url="").exclude(
-        fetch_schedule=ImportSource.Schedule.OFF,
-    )
+    scheduled = ImportSource.objects.exclude(url="").exclude(fetch_every_hours=None)
     return [s for s in scheduled.order_by("pk") if _is_due(s, now)]
 
 

@@ -1038,17 +1038,9 @@ class ImportSource(models.Model):
     # private to the Owner and never logged or put in a message.
     url = models.CharField(max_length=2000, blank=True)
 
-    class Schedule(models.TextChoices):
-        OFF = "off", "Off"
-        DAILY = "daily", "Daily"
-        HOURLY = "hourly", "Hourly"
-
-    # How often the address is fetched on its own; a source with no address is never.
-    fetch_schedule = models.CharField(
-        max_length=6,
-        choices=Schedule,
-        default=Schedule.OFF,
-    )
+    # Fetch the address on its own every this many hours; empty is off, and a source
+    # with no address is never fetched.
+    fetch_every_hours = models.PositiveSmallIntegerField(null=True, blank=True)
     # When the last scheduled fetch started (set by the sweep, never from outside).
     last_scheduled_at = models.DateTimeField(null=True, blank=True)
     # Fields a re-import may overwrite: see `services.import_sources.OVERWRITABLE`.

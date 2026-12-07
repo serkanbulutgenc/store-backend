@@ -5786,10 +5786,16 @@
             ],
             "title": "Default Product Class"
           },
-          "fetch_schedule": {
-            "default": "off",
-            "title": "Fetch Schedule",
-            "type": "string"
+          "fetch_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetch Every Hours"
           },
           "group_field": {
             "default": "",
@@ -5906,9 +5912,16 @@
             ],
             "title": "Default Product Class"
           },
-          "fetch_schedule": {
-            "title": "Fetch Schedule",
-            "type": "string"
+          "fetch_every_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetch Every Hours"
           },
           "group_field": {
             "title": "Group Field",
@@ -5943,6 +5956,10 @@
                 "type": "null"
               }
             ]
+          },
+          "linked_products": {
+            "title": "Linked Products",
+            "type": "integer"
           },
           "mapping": {
             "additionalProperties": {
@@ -6026,10 +6043,11 @@
           "price_round",
           "overwrite",
           "url",
-          "fetch_schedule",
+          "fetch_every_hours",
           "last_scheduled_at",
           "last_scheduled_run",
           "waiting_new",
+          "linked_products",
           "updated_at"
         ],
         "title": "ImportSourceOut",
@@ -6076,16 +6094,16 @@
             ],
             "title": "Default Product Class"
           },
-          "fetch_schedule": {
+          "fetch_every_hours": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Fetch Schedule"
+            "title": "Fetch Every Hours"
           },
           "group_field": {
             "anyOf": [

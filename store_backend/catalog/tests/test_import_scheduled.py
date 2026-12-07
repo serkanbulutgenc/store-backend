@@ -53,7 +53,7 @@ def feed(monkeypatch):
 @pytest.fixture
 def known(owner_api, store, feed):
     """A source whose two items were imported once, with an address."""
-    source = make_source(store, url=FEED, fetch_schedule="daily")
+    source = make_source(store, url=FEED, fetch_every_hours=24)
     first_import(owner_api, source)
     return source
 

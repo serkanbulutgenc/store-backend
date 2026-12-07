@@ -33,8 +33,8 @@ def feed(monkeypatch):
     return Feed(monkeypatch)
 
 
-def source(store, schedule, last=None, name="Tedarikçi A", url=FEED):
-    made = make_source(store, name=name, url=url, fetch_schedule=schedule)
+def source(store, hours, last=None, name="Tedarikçi A", url=FEED):
+    made = make_source(store, name=name, url=url, fetch_every_hours=hours)
     ImportSource.objects.filter(pk=made.pk).update(last_scheduled_at=last)
     made.refresh_from_db()
     return made
@@ -45,80 +45,47 @@ def due_names(now=NOON):
 
 
 def test_a_source_that_is_off_is_never_due(store):
-    source(store, "off")
+    source(store, None)
     assert due_names() == []
 
 
 def test_a_source_without_an_address_is_never_due(store):
-    source(store, "hourly", url="")
+    source(store, 1, url="")
     assert due_names() == []
 
 
 @pytest.mark.parametrize(
-    ("last", "is_due"),
+    ("hours", "last", "is_due"),
     [
-        (None, True),
-        (NOON - timedelta(minutes=10), False),
-        (NOON - timedelta(minutes=49), False),
-        (NOON - timedelta(minutes=55), True),
-        (NOON - timedelta(days=3), True),
+        (1, None, True),
+        (1, NOON - timedelta(minutes=49), False),
+        (1, NOON - timedelta(minutes=55), True),
+        (6, NOON - timedelta(hours=5), False),
+        # ten minutes of slack, so a sweep a little early does not wait another hour
+        (6, NOON - timedelta(hours=5, minutes=55), True),
+        (24, None, True),
+        (24, NOON - timedelta(hours=23), False),
+        (24, NOON - timedelta(hours=24), True),
+        (168, NOON - timedelta(days=6), False),
+        (168, NOON - timedelta(days=7), True),
     ],
 )
-def test_an_hourly_source_is_due_when_the_last_fetch_was_an_hour_ago(
-    store,
-    last,
-    is_due,
-):
-    source(store, "hourly", last=last)
+def test_a_source_is_due_when_its_period_has_passed(store, hours, last, is_due):
+    source(store, hours, last=last)
     assert due_names() == (["Tedarikçi A"] if is_due else [])
 
 
-def test_a_daily_source_is_not_due_before_four_in_the_morning(store):
-    source(store, "daily", last=NOON - timedelta(days=1))
-    assert (
-        due_names(datetime(2026, 12, 7, 0, 30, tzinfo=UTC)) == []
-    )  # 03:30 in Istanbul
-
-
-def test_a_daily_source_is_due_from_four_on_if_it_has_not_run_today(store):
-    source(store, "daily", last=datetime(2026, 12, 6, 1, 5, tzinfo=UTC))
-    assert due_names(datetime(2026, 12, 7, 1, 5, tzinfo=UTC)) == [
-        "Tedarikçi A",
-    ]  # 04:05
-    assert due_names(NOON) == [
-        "Tedarikçi A",
-    ]  # still due later in the day (it was busy)
-
-
-def test_a_daily_source_that_ran_today_waits_for_tomorrow(store):
-    source(store, "daily", last=datetime(2026, 12, 7, 1, 5, tzinfo=UTC))  # 04:05 today
-    assert due_names(NOON) == []
-    assert due_names(datetime(2026, 12, 8, 1, 5, tzinfo=UTC)) == ["Tedarikçi A"]
-
-
-def test_the_day_is_the_shops_day_not_utc(store):
-    # 21:30 UTC on the 6th is 00:30 on the 7th in Istanbul: it already ran "today".
-    source(store, "daily", last=datetime(2026, 12, 6, 21, 30, tzinfo=UTC))
-    assert due_names(NOON) == []
-
-
-def test_a_new_daily_source_is_due_at_the_first_sweep_after_four(store):
-    source(store, "daily")
-    assert due_names(datetime(2026, 12, 7, 0, 5, tzinfo=UTC)) == []  # 03:05
-    assert due_names(datetime(2026, 12, 7, 1, 5, tzinfo=UTC)) == ["Tedarikçi A"]
-
-
 def test_the_sweep_runs_the_due_sources_only(store, feed):
-    source(store, "hourly", name="A")
-    source(store, "off", name="B")
-    source(store, "hourly", name="C", last=NOON - timedelta(minutes=5))
+    source(store, 1, name="A")
+    source(store, None, name="B")
+    source(store, 1, name="C", last=NOON - timedelta(minutes=5))
     result = import_scheduled.sweep(NOON)
     assert result == {"due": 1, "started": 1, "skipped": 0, "errors": 0}
     assert [r.source.name for r in ImportRun.objects.all()] == ["A"]
 
 
 def test_a_source_with_a_run_going_is_skipped_and_counted(store, feed):
-    busy = source(store, "hourly", name="A")
+    busy = source(store, 1, name="A")
     ImportRun.objects.create(source=busy, status=ImportRun.Status.RUNNING)
     assert import_scheduled.sweep(NOON) == {
         "due": 1,
@@ -129,8 +96,8 @@ def test_a_source_with_a_run_going_is_skipped_and_counted(store, feed):
 
 
 def test_one_source_crashing_does_not_stop_the_others(store, feed, monkeypatch, caplog):
-    source(store, "hourly", name="A")
-    source(store, "hourly", name="B")
+    source(store, 1, name="A")
+    source(store, 1, name="B")
     real = import_scheduled.run
 
     def crashing(src):
@@ -149,7 +116,7 @@ def test_one_source_crashing_does_not_stop_the_others(store, feed, monkeypatch, 
 
 
 def test_the_celery_task_runs_the_sweep(store, feed):
-    source(store, "hourly")
+    source(store, 1)
     assert fetch_due_sources.apply().get()["started"] == 1
 
 

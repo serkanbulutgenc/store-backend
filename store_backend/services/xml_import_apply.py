@@ -101,6 +101,27 @@ def _claim(source: ImportSource) -> None:
 
 
 @transaction.atomic
+def delete_source(actor: User, source: ImportSource) -> None:
+    """Delete an Import source (ADR 0005): audited, and never under a going run.
+
+    Its Products stay; the run history and the codes that tied them to it go. The
+    address is left out of the Audit log because it carries a token.
+    """
+    _claim(source)  # the same lock a start takes, so the two cannot cross
+    audit.record(
+        actor,
+        audit.Action.IMPORT_SOURCE_DELETED,
+        target=source,
+        summary=f"XML kaynağı silindi: {source.name}",
+        before={
+            "name": source.name,
+            "linked_products": source.imported_items.count(),
+        },
+    )
+    source.delete()
+
+
+@transaction.atomic
 def start_planned(  # noqa: PLR0913
     actor: User | None,
     source: ImportSource,
