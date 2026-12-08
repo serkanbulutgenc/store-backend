@@ -411,6 +411,22 @@ def product_card(
     }
 
 
+def page_colours(variants: list) -> list[dict]:
+    """Every colour of a Product for its page, sold-out ones included: a Product feed
+    link to a sold-out colour must open a page that names it. Cards list fewer."""
+    colours = {v["colour"].pk: v["colour"] for v in variants}
+    stocked = {v["colour"].pk for v in variants if v["available"] > 0}
+    return [
+        {
+            "id": c.pk,
+            "name": c.name,
+            "hex_code": c.hex_code,
+            "sold_out": c.pk not in stocked,
+        }
+        for c in sorted(colours.values(), key=lambda c: c.name)
+    ]
+
+
 def variant_shelf(variant: dict, profile: ProductProfile) -> Decimal:
     override = variant["price_override"]
     return override if override is not None else profile.shelf_price
@@ -713,6 +729,7 @@ def detail(slug: str) -> dict:
     threshold = profile.low_stock_threshold
     return {
         **card,
+        "colours": page_colours(variants),
         "description": product.description or "",
         "feed_group_id": catalog.feed_group_id(product.pk),
         "brand": (
