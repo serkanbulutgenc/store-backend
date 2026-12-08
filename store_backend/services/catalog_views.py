@@ -38,6 +38,7 @@ def brand_dict(b: Brand, menu_counts: dict[int, int]) -> dict:
     return {
         "id": b.pk,
         "name": b.name,
+        "own_brand": b.own_brand,
         "menu_item_count": menu_counts.get(b.pk, 0),
         "logo_status": b.logo_status,
         "logo_url": b.logo_url(),
