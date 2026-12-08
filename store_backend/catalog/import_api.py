@@ -44,7 +44,6 @@ class ImportPlanOut(Schema):
     rows: list[ImportRowOut]
     errors: list[ImportErrorOut]
     new_brands: list[str]
-    new_suppliers: list[str]
     new_categories: list[str]
 
 
@@ -67,7 +66,6 @@ def _out(plan: catalog_import.Plan) -> dict:
             for e in plan.errors
         ],
         "new_brands": plan.new_brands,
-        "new_suppliers": plan.new_suppliers,
         "new_categories": plan.new_categories,
     }
 

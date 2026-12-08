@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 from oscar.apps.catalogue.models import Product
 
+from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import ImportRun
 from store_backend.catalog.tests import xml_samples
 from store_backend.catalog.tests.test_xml_import import _commit_hooks  # noqa: F401
@@ -21,6 +22,7 @@ from store_backend.catalog.tests.test_xml_import import store  # noqa: F401
 from store_backend.services import audit
 from store_backend.services import import_scheduled
 from store_backend.services import safe_fetch
+from store_backend.services import xml_import_apply
 from store_backend.staff.models import AuditEntry
 
 pytestmark = pytest.mark.django_db
@@ -53,7 +55,7 @@ def feed(monkeypatch):
 @pytest.fixture
 def known(owner_api, store, feed):
     """A source whose two items were imported once, with an address."""
-    source = make_source(store, url=FEED, fetch_every_hours=24)
+    source = make_source(store, url=FEED, fetch_every_minutes=1440)
     first_import(owner_api, source)
     return source
 
@@ -193,3 +195,97 @@ def test_a_manual_run_is_marked_manual(owner_api, store, feed):
     assert run["id"]
     assert ImportRun.objects.get(pk=run["id"]).trigger == ImportRun.Trigger.MANUAL
     assert ImportRun.objects.get(pk=run["id"]).waiting == 0
+
+
+# --- history: fetching every few minutes must not fill the Audit log or the runs ------
+
+
+def logged():
+    return AuditEntry.objects.filter(action=audit.Action.CATALOGUE_IMPORT).count()
+
+
+def test_a_run_that_changes_nothing_is_not_logged_but_one_that_does_is(
+    known,
+    feed,
+    django_capture_on_commit_callbacks,
+):
+    before = logged()
+    scheduled(known, django_capture_on_commit_callbacks)
+    assert logged() == before
+    feed.data = edit(xml_samples.NESTED, "199.90", "210.00")
+    scheduled(known, django_capture_on_commit_callbacks)
+    assert logged() == before + 1
+
+
+def test_a_failure_is_logged_when_it_starts_not_on_every_retry(
+    known,
+    feed,
+    django_capture_on_commit_callbacks,
+):
+    before = logged()
+    feed.error = safe_fetch.FetchError("network")
+    scheduled(known, django_capture_on_commit_callbacks)
+    scheduled(known, django_capture_on_commit_callbacks)
+    assert logged() == before + 1
+    feed.error = None
+    scheduled(known, django_capture_on_commit_callbacks)  # it works again
+    feed.error = safe_fetch.FetchError("network")
+    scheduled(known, django_capture_on_commit_callbacks)
+    assert logged() == before + 2
+
+
+def test_a_stop_by_the_brake_is_logged_when_it_starts_only(
+    known,
+    feed,
+    django_capture_on_commit_callbacks,
+):
+    before = logged()
+    feed.data = edit(xml_samples.NESTED, "199.90", "50.00")
+    first = scheduled(known, django_capture_on_commit_callbacks)
+    second = scheduled(known, django_capture_on_commit_callbacks)
+    assert first.status == second.status == ImportRun.Status.STOPPED
+    assert logged() == before + 1
+
+
+def test_only_the_latest_twenty_scheduled_runs_without_a_change_are_kept(
+    known,
+    feed,
+    django_capture_on_commit_callbacks,
+):
+    def old(**fields):
+        fields = {
+            "trigger": ImportRun.Trigger.SCHEDULED,
+            "status": ImportRun.Status.DONE,
+            **fields,
+        }
+        return ImportRun.objects.create(source=known, **fields).pk
+
+    changed = old(results=[{"code": "P1", "outcome": "updated"}])
+    by_hand = old(trigger=ImportRun.Trigger.MANUAL)
+    quiet = [old() for _ in range(15)]
+    quiet += [old(status=ImportRun.Status.FAILED) for _ in range(10)]
+
+    latest = scheduled(known, django_capture_on_commit_callbacks)
+
+    left = set(known.runs.values_list("pk", flat=True))
+    assert {changed, by_hand, latest.pk} <= left
+    assert left & set(quiet) == set(quiet[-19:])
+
+
+def test_an_item_that_keeps_failing_is_logged_once(
+    known,
+    feed,
+    monkeypatch,
+    django_capture_on_commit_callbacks,
+):
+    def failing(*args):
+        msg = "Olmadı."
+        raise UnprocessableError(msg)
+
+    monkeypatch.setattr(xml_import_apply, "_create", failing)
+    feed.data = edit(xml_samples.NESTED, "199.90", "210.00")
+    before = logged()
+    run = scheduled(known, django_capture_on_commit_callbacks)
+    assert [r["outcome"] for r in run.results] == ["failed"]
+    scheduled(known, django_capture_on_commit_callbacks)
+    assert logged() == before + 1

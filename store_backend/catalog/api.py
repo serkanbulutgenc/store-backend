@@ -1,9 +1,9 @@
 # ruff: noqa: TC001, TC002, TC003
-"""Dashboard catalog endpoints: Products and Variants, Categories, Brands, Suppliers,
-the Colour list, stock adjustments and the low-stock list.
+"""Dashboard catalog endpoints: Products and Variants, Categories, Brands, the Colour
+list, stock adjustments and the low-stock list.
 
-Cost price, Supplier and supplier code are Owner-only: for anyone else they are left
-out of responses (not nulled) and rejected on input.
+Cost price is Owner-only: for anyone else it is left out of responses (not nulled) and
+rejected on input.
 """
 
 from __future__ import annotations
@@ -39,7 +39,6 @@ from store_backend.catalog.models import Colour
 from store_backend.catalog.models import Gender
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductStatus
-from store_backend.catalog.models import Supplier
 from store_backend.services import attributes
 from store_backend.services import brand_logo
 from store_backend.services import bulk
@@ -146,22 +145,6 @@ class NameIn(Schema):
 
 class NamePatch(Schema):
     name: str | None = None
-
-
-class SupplierOut(Schema):
-    id: int
-    name: str
-    code: str
-
-
-class SupplierIn(Schema):
-    name: str
-    code: str
-
-
-class SupplierPatch(Schema):
-    name: str | None = None
-    code: str | None = None
 
 
 class ImageDerivativeOut(Schema):
@@ -340,8 +323,6 @@ class ProductIn(Schema):
     slug: str | None = None
     description: str = ""
     # Owner only:
-    supplier_id: int | None = None
-    supplier_code: str = ""
     cost_price: Money | None = None
 
 
@@ -362,8 +343,6 @@ class ProductPatch(Schema):
     size_guide: str | None = None  # the Product's override; null or empty removes it
     fit_note: str | None = None  # one line of plain text; null or empty removes it
     # Owner only:
-    supplier_id: int | None = None
-    supplier_code: str | None = None
     cost_price: Money | None = None
 
 
@@ -507,8 +486,6 @@ class ProductOut(Schema):
     attribute_values: list[AttributeValueIO]
     # Owner only; left out of the response for everyone else.
     cost_price: Money | None = None
-    supplier: SupplierOut | None = None
-    supplier_code: str | None = None
     menu_item_count: int = 0  # Menu items that block deleting it (ADR 0007)
     campaign: WinningCampaignOut | None = None  # the Campaign pricing it right now
 
@@ -875,64 +852,6 @@ def delete_brand(request, brand_id: int):
 
 
 @router.get(
-    "/suppliers",
-    auth=requires(Perm.MANAGE_SUPPLIERS),
-    operation_id="catalog_list_suppliers",
-    response=list[SupplierOut],
-)
-def list_suppliers(request):
-    return Supplier.objects.all()
-
-
-@router.post(
-    "/suppliers",
-    auth=requires(Perm.MANAGE_SUPPLIERS),
-    operation_id="catalog_create_supplier",
-    response={201: SupplierOut},
-)
-def create_supplier(request, data: SupplierIn):
-    return 201, catalog.create_supplier(data.name, data.code)
-
-
-@router.patch(
-    "/suppliers/{supplier_id}",
-    auth=requires(Perm.MANAGE_SUPPLIERS),
-    operation_id="catalog_update_supplier",
-    response=SupplierOut,
-)
-def update_supplier(request, supplier_id: int, data: SupplierPatch):
-    supplier = get_object_or_404(Supplier, pk=supplier_id)
-    return catalog.update_supplier(supplier, **data.model_dump(exclude_unset=True))
-
-
-@router.post(
-    "/suppliers/bulk/delete",
-    auth=requires(Perm.DELETE_CATALOGUE),
-    operation_id="catalog_bulk_delete_suppliers",
-    response=list[BulkReferenceDeleteResult],
-)
-def bulk_delete_suppliers(request, data: BulkReferenceDeleteIn):
-    """Owner only. One result per Supplier; one in use is refused with the reason."""
-
-    def delete(pk: int):
-        catalog.delete_supplier(request.auth, catalog.existing(Supplier, pk))
-
-    return _bulk_results(data.ids, delete)
-
-
-@router.delete(
-    "/suppliers/{supplier_id}",
-    auth=requires(Perm.DELETE_CATALOGUE),
-    operation_id="catalog_delete_supplier",
-    response={204: None},
-)
-def delete_supplier(request, supplier_id: int):
-    """Owner only. Refused while Products use the Supplier."""
-    catalog.delete_supplier(request.auth, get_object_or_404(Supplier, pk=supplier_id))
-    return 204, None
-
-
-@router.get(
     "/categories",
     auth=requires(Perm.VIEW_PRODUCTS),
     operation_id="catalog_list_categories",
@@ -1172,8 +1091,6 @@ def create_product(request, data: ProductIn):
         shelf_price=data.shelf_price,
         old_price=data.old_price,
         brand=ref(Brand, data.brand_id, "brand_id"),
-        supplier=ref(Supplier, data.supplier_id, "supplier_id"),
-        supplier_code=data.supplier_code,
         cost_price=data.cost_price,
         kdv_rate=data.kdv_rate,
         low_stock_threshold=data.low_stock_threshold,

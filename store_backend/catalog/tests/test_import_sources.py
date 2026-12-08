@@ -527,64 +527,67 @@ def test_the_refusal_never_repeats_the_address(owner_api):
 
 def test_a_new_source_is_not_fetched_on_a_schedule(owner_api):
     saved = create(owner_api, nested(url=FEED)).json()
-    assert saved["fetch_every_hours"] is None
+    assert saved["fetch_every_minutes"] is None
     assert saved["last_scheduled_at"] is None
 
 
-@pytest.mark.parametrize("hours", [1, 6, 24, 168, None])
-def test_the_owner_chooses_how_often_the_address_is_fetched(owner_api, hours):
-    saved = create(owner_api, nested(url=FEED, fetch_every_hours=hours))
+STEPS = [5, 10, 15, 30, 45, 60, 120, 180, 240, 360, 480, 720, 1080, 1440, 2160, 2880]
+
+
+@pytest.mark.parametrize("minutes", [*STEPS, None])
+def test_the_owner_chooses_how_often_the_address_is_fetched(owner_api, minutes):
+    saved = create(owner_api, nested(url=FEED, fetch_every_minutes=minutes))
     assert saved.status_code == HTTPStatus.CREATED
     again = owner_api.get(f"{URL}/{saved.json()['id']}").json()
-    assert again["fetch_every_hours"] == hours
+    assert again["fetch_every_minutes"] == minutes
 
 
 def test_a_schedule_can_be_changed_and_switched_off(owner_api):
     saved = create(owner_api, nested(url=FEED)).json()
     address = f"{URL}/{saved['id']}"
-    owner_api.patch(address, {"fetch_every_hours": 3})
-    assert owner_api.get(address).json()["fetch_every_hours"] == 3
+    owner_api.patch(address, {"fetch_every_minutes": 180})
+    assert owner_api.get(address).json()["fetch_every_minutes"] == 180
     owner_api.patch(address, {"name": "Başka ad"})  # untouched by this
-    assert owner_api.get(address).json()["fetch_every_hours"] == 3
-    owner_api.patch(address, {"fetch_every_hours": None})
-    assert owner_api.get(address).json()["fetch_every_hours"] is None
+    assert owner_api.get(address).json()["fetch_every_minutes"] == 180
+    owner_api.patch(address, {"fetch_every_minutes": None})
+    assert owner_api.get(address).json()["fetch_every_minutes"] is None
 
 
-@pytest.mark.parametrize("bad", [0, -1, 169])
-def test_the_period_is_between_one_hour_and_a_week(owner_api, bad):
+@pytest.mark.parametrize("bad", [0, -5, 1, 4, 20, 90, 2881, 10080])
+def test_only_the_listed_steps_from_five_minutes_to_two_days_are_taken(owner_api, bad):
     refused(
-        create(owner_api, nested(url=FEED, fetch_every_hours=bad)),
-        "fetch_every_hours",
+        create(owner_api, nested(url=FEED, fetch_every_minutes=bad)),
+        "fetch_every_minutes",
     )
     assert ImportSource.objects.count() == 0
 
 
 def test_a_schedule_needs_an_address(owner_api):
-    refused(create(owner_api, nested(fetch_every_hours=24)), "fetch_every_hours")
+    refused(create(owner_api, nested(fetch_every_minutes=1440)), "fetch_every_minutes")
     saved = create(owner_api, nested()).json()
     refused(
-        owner_api.patch(f"{URL}/{saved['id']}", {"fetch_every_hours": 1}),
-        "fetch_every_hours",
+        owner_api.patch(f"{URL}/{saved['id']}", {"fetch_every_minutes": 60}),
+        "fetch_every_minutes",
     )
-    assert owner_api.get(f"{URL}/{saved['id']}").json()["fetch_every_hours"] is None
+    assert owner_api.get(f"{URL}/{saved['id']}").json()["fetch_every_minutes"] is None
 
 
 def test_clearing_the_address_switches_the_schedule_off(owner_api):
-    saved = create(owner_api, nested(url=FEED, fetch_every_hours=24)).json()
+    saved = create(owner_api, nested(url=FEED, fetch_every_minutes=1440)).json()
     owner_api.patch(f"{URL}/{saved['id']}", {"url": ""})
     again = owner_api.get(f"{URL}/{saved['id']}").json()
     assert again["url"] == ""
-    assert again["fetch_every_hours"] is None
+    assert again["fetch_every_minutes"] is None
 
 
 def test_clearing_the_address_while_asking_for_a_schedule_is_refused(owner_api):
-    saved = create(owner_api, nested(url=FEED, fetch_every_hours=24)).json()
+    saved = create(owner_api, nested(url=FEED, fetch_every_minutes=1440)).json()
     refused(
         owner_api.patch(
             f"{URL}/{saved['id']}",
-            {"url": "", "fetch_every_hours": 24},
+            {"url": "", "fetch_every_minutes": 1440},
         ),
-        "fetch_every_hours",
+        "fetch_every_minutes",
     )
 
 

@@ -5604,13 +5604,6 @@
             "title": "New Categories",
             "type": "array"
           },
-          "new_suppliers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "New Suppliers",
-            "type": "array"
-          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/ImportRowOut"
@@ -5624,7 +5617,6 @@
           "rows",
           "errors",
           "new_brands",
-          "new_suppliers",
           "new_categories"
         ],
         "title": "ImportPlanOut",
@@ -5786,7 +5778,7 @@
             ],
             "title": "Default Product Class"
           },
-          "fetch_every_hours": {
+          "fetch_every_minutes": {
             "anyOf": [
               {
                 "type": "integer"
@@ -5795,7 +5787,7 @@
                 "type": "null"
               }
             ],
-            "title": "Fetch Every Hours"
+            "title": "Fetch Every Minutes"
           },
           "group_field": {
             "default": "",
@@ -5912,7 +5904,7 @@
             ],
             "title": "Default Product Class"
           },
-          "fetch_every_hours": {
+          "fetch_every_minutes": {
             "anyOf": [
               {
                 "type": "integer"
@@ -5921,7 +5913,7 @@
                 "type": "null"
               }
             ],
-            "title": "Fetch Every Hours"
+            "title": "Fetch Every Minutes"
           },
           "group_field": {
             "title": "Group Field",
@@ -6043,7 +6035,7 @@
           "price_round",
           "overwrite",
           "url",
-          "fetch_every_hours",
+          "fetch_every_minutes",
           "last_scheduled_at",
           "last_scheduled_run",
           "waiting_new",
@@ -6094,7 +6086,7 @@
             ],
             "title": "Default Product Class"
           },
-          "fetch_every_hours": {
+          "fetch_every_minutes": {
             "anyOf": [
               {
                 "type": "integer"
@@ -6103,7 +6095,7 @@
                 "type": "null"
               }
             ],
-            "title": "Fetch Every Hours"
+            "title": "Fetch Every Minutes"
           },
           "group_field": {
             "anyOf": [
@@ -10197,22 +10189,6 @@
             ],
             "title": "Slug"
           },
-          "supplier_code": {
-            "default": "",
-            "title": "Supplier Code",
-            "type": "string"
-          },
-          "supplier_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Supplier Id"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -10470,27 +10446,6 @@
           "status": {
             "$ref": "#/components/schemas/ProductStatus"
           },
-          "supplier": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SupplierOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "supplier_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Supplier Code"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -10709,28 +10664,6 @@
               }
             ],
             "title": "Slug"
-          },
-          "supplier_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Supplier Code"
-          },
-          "supplier_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Supplier Id"
           },
           "title": {
             "anyOf": [
@@ -13251,75 +13184,6 @@
           "multiple"
         ],
         "title": "StoreFieldOut",
-        "type": "object"
-      },
-      "SupplierIn": {
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "code"
-        ],
-        "title": "SupplierIn",
-        "type": "object"
-      },
-      "SupplierOut": {
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "code"
-        ],
-        "title": "SupplierOut",
-        "type": "object"
-      },
-      "SupplierPatch": {
-        "properties": {
-          "code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Code"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "SupplierPatch",
         "type": "object"
       },
       "SwatchOut": {
@@ -25621,190 +25485,6 @@
           }
         ],
         "summary": "List Low Stock",
-        "tags": [
-          "catalog"
-        ]
-      }
-    },
-    "/api/admin/suppliers": {
-      "get": {
-        "operationId": "catalog_list_suppliers",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SupplierOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "List Suppliers",
-        "tags": [
-          "catalog"
-        ]
-      },
-      "post": {
-        "operationId": "catalog_create_supplier",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupplierIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupplierOut"
-                }
-              }
-            },
-            "description": "Created"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Create Supplier",
-        "tags": [
-          "catalog"
-        ]
-      }
-    },
-    "/api/admin/suppliers/bulk/delete": {
-      "post": {
-        "description": "Owner only. One result per Supplier; one in use is refused with the reason.",
-        "operationId": "catalog_bulk_delete_suppliers",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkReferenceDeleteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/BulkReferenceDeleteResult"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Bulk Delete Suppliers",
-        "tags": [
-          "catalog"
-        ]
-      }
-    },
-    "/api/admin/suppliers/{supplier_id}": {
-      "delete": {
-        "description": "Owner only. Refused while Products use the Supplier.",
-        "operationId": "catalog_delete_supplier",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "supplier_id",
-            "required": true,
-            "schema": {
-              "title": "Supplier Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Delete Supplier",
-        "tags": [
-          "catalog"
-        ]
-      },
-      "patch": {
-        "operationId": "catalog_update_supplier",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "supplier_id",
-            "required": true,
-            "schema": {
-              "title": "Supplier Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SupplierPatch"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupplierOut"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "RequiresPermission": []
-          }
-        ],
-        "summary": "Update Supplier",
         "tags": [
           "catalog"
         ]

@@ -136,19 +136,6 @@ class Brand(models.Model):
         return media_url(self.logo_derivatives[0]["name"])
 
 
-class Supplier(models.Model):
-    """Internal only: never exposed on the Storefront."""
-
-    name = models.CharField(max_length=128, unique=True)
-    code = models.CharField(max_length=32, unique=True)
-
-    class Meta:
-        ordering = ["name"]
-
-    def __str__(self) -> str:
-        return self.name
-
-
 class ProductStatus(models.TextChoices):
     DRAFT = "draft", "Draft"
     PUBLISHED = "published", "Published"
@@ -174,14 +161,6 @@ class ProductProfile(models.Model):
         on_delete=models.PROTECT,
         related_name="+",
     )
-    supplier = models.ForeignKey(
-        Supplier,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="+",
-    )
-    supplier_code = models.CharField(max_length=64, blank=True)
     cost_price = money_field(null=True, blank=True)
     shelf_price = money_field(help_text="KDV-inclusive, TRY.")
     old_price = money_field(null=True, blank=True)
@@ -1038,9 +1017,10 @@ class ImportSource(models.Model):
     # private to the Owner and never logged or put in a message.
     url = models.CharField(max_length=2000, blank=True)
 
-    # Fetch the address on its own every this many hours; empty is off, and a source
-    # with no address is never fetched.
-    fetch_every_hours = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Fetch the address on its own every this many minutes (one of
+    # `services.import_sources.PERIODS`); empty is off, and a source with no address
+    # is never fetched.
+    fetch_every_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
     # When the last scheduled fetch started (set by the sweep, never from outside).
     last_scheduled_at = models.DateTimeField(null=True, blank=True)
     # Fields a re-import may overwrite: see `services.import_sources.OVERWRITABLE`.

@@ -36,7 +36,7 @@ def feed(monkeypatch):
 
 @pytest.fixture
 def source(store, feed):
-    return make_source(store, url=FEED, fetch_every_hours=1)
+    return make_source(store, url=FEED, fetch_every_minutes=60)
 
 
 def a_run(source, status, age=timedelta(minutes=5)):

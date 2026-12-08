@@ -16,7 +16,7 @@ from store_backend.staff.tests.conftest import staff_member
 
 pytestmark = pytest.mark.django_db
 
-OWNER_ONLY = {"cost_price", "supplier", "supplier_code"}
+OWNER_ONLY = {"cost_price"}
 
 
 @pytest.fixture
@@ -37,21 +37,18 @@ def product():
         category=catalog.create_category("Giyim"),
         shelf_price="100.00",
         cost_price="60.00",
-        supplier=catalog.create_supplier("Ted", "T1"),
-        supplier_code="X-1",
     )
 
 
-@pytest.mark.parametrize("field", ["cost_price", "supplier_id", "supplier_code"])
-def test_staff_input_of_owner_fields_is_forbidden_even_to_clear(staff, field):
+def test_staff_input_of_owner_fields_is_forbidden_even_to_clear(staff):
     with pytest.raises(ForbiddenError):
-        catalog_policy.require_owner_fields_allowed(staff, {field: None})
+        catalog_policy.require_owner_fields_allowed(staff, {"cost_price": None})
 
 
 def test_owner_input_of_owner_fields_is_allowed(owner):
     catalog_policy.require_owner_fields_allowed(
         owner,
-        {"cost_price": "1.00", "supplier_id": 1, "supplier_code": ""},
+        {"cost_price": "1.00"},
     )
 
 

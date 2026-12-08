@@ -39,7 +39,7 @@ def feed(monkeypatch):
 
 @pytest.fixture
 def source(owner_api, store, feed):
-    made = make_source(store, url=FEED, fetch_every_hours=24)
+    made = make_source(store, url=FEED, fetch_every_minutes=1440)
     first_import(owner_api, made)
     return made
 

@@ -11,6 +11,7 @@ from django.conf import settings
 from store_backend.staff.permissions import APP_LABEL
 from store_backend.staff.permissions import OWNER_GROUP
 from store_backend.staff.permissions import STAFF_GROUP
+from store_backend.staff.permissions import Perm
 
 if TYPE_CHECKING:
     from store_backend.users.models import User
@@ -29,11 +30,13 @@ def role(user: User) -> Literal["owner", "staff"] | None:
 def permissions(user: User) -> list[str]:
     """Codenames of the Dashboard permissions the user holds, sorted."""
     prefix = f"{APP_LABEL}."
-    return sorted(
+    held = {
         p.removeprefix(prefix)
         for p in user.get_all_permissions()
         if p.startswith(prefix)
-    )
+    }
+    # A retired permission's row can outlive it for a release (rollback).
+    return sorted(held & {p.value for p in Perm})
 
 
 def mfa_required(user: User) -> bool:

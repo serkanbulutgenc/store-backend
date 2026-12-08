@@ -8,13 +8,13 @@ from http import HTTPStatus
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from oscar.apps.catalogue.models import Category
 from oscar.apps.catalogue.models import Product
 
 from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import ProductStatus
-from store_backend.catalog.models import Supplier
 from store_backend.catalog.models import VariantProfile
 from store_backend.services import audit
 from store_backend.services import catalog
@@ -75,7 +75,6 @@ def test_preview_reports_the_plan_and_writes_nothing(colours):
         "variants_unchanged": 0,
     }
     assert plan.new_brands == ["Moda"]
-    assert plan.new_suppliers == ["Ted A"]
     assert plan.new_categories == ["Kadın", "Kadın > Elbise"]
     assert Product.objects.count() == 0
     assert Brand.objects.count() == 0
@@ -102,7 +101,6 @@ def test_confirm_creates_one_draft_product_with_variants_and_audited_stock(
     )
     assert stock_of(red.sku) == 2  # noqa: PLR2004
     assert Brand.objects.filter(name="Moda").exists()
-    assert Supplier.objects.filter(name="Ted A").exists()
     assert (
         AuditEntry.objects.filter(action=audit.Action.STOCK_ADJUSTMENT).count() == 3  # noqa: PLR2004
     )
@@ -110,6 +108,22 @@ def test_confirm_creates_one_draft_product_with_variants_and_audited_stock(
     assert entry.actor == owner
     assert "stok.csv" in entry.summary
     assert (entry.after or {})["variants_to_create"] == 3  # noqa: PLR2004
+
+
+def supplier_rows() -> int:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM store_catalog_supplier")
+        return cursor.fetchone()[0]
+
+
+def test_an_old_file_with_a_supplier_column_imports_and_creates_no_supplier(
+    owner,
+    colours,
+):
+    plan = catalog_import.run(owner, "stok.csv", csv_bytes())
+    assert plan.errors == []
+    assert variants() == 3  # noqa: PLR2004
+    assert supplier_rows() == 0
 
 
 # --- one bad row changes nothing -------------------------------------------------

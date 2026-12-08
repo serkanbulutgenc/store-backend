@@ -54,6 +54,7 @@ PHOTO_CHUNK = 10  # photos per chunk; each may take up to PHOTO_DEADLINE seconds
 PHOTO_DEADLINE = 15.0
 PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp")
 STALE_AFTER = timedelta(hours=2)  # a run unfinished this long no longer blocks others
+CHANGES = ("created", "updated", "linked")  # outcomes that changed a Product
 BUDGET_SECONDS = 40  # a chunk stops after this long; the global soft limit is 60 s
 
 
@@ -185,14 +186,42 @@ def _stopped(
         missing=[asdict(m) for m in planned.missing],
         finished_at=timezone.now(),
     )
-    audit.record(
-        actor,
-        audit.Action.CATALOGUE_IMPORT,
-        target=("catalogue_import", source.name),
-        summary=f"XML içe aktarma durduruldu: {source.name}",
-        after={"source": source.name, "reasons": planned.brake.reasons},
-    )
+    before = previous_scheduled(run)
+    if before is None or before.status != ImportRun.Status.STOPPED:
+        audit.record(
+            actor,
+            audit.Action.CATALOGUE_IMPORT,
+            target=("catalogue_import", source.name),
+            summary=f"XML içe aktarma durduruldu: {source.name}",
+            after={"source": source.name, "reasons": planned.brake.reasons},
+        )
     return run
+
+
+def previous_scheduled(run: ImportRun) -> ImportRun | None:
+    """The scheduled run before a scheduled `run`; None for a run made by hand.
+
+    A schedule can fetch every few minutes, so a problem is logged when it starts, not
+    on every retry. What a person starts is always logged.
+    """
+    if run.trigger != ImportRun.Trigger.SCHEDULED:
+        return None
+    earlier = ImportRun.objects.filter(
+        source_id=run.source_id,
+        trigger=ImportRun.Trigger.SCHEDULED,
+        pk__lt=run.pk,
+    )
+    return earlier.order_by("-pk").first()
+
+
+def _worth_logging(run: ImportRun, counts: dict[str, int]) -> bool:
+    """Whether a finished run goes in the Audit log."""
+    if run.trigger != ImportRun.Trigger.SCHEDULED or any(map(counts.get, CHANGES)):
+        return True
+    if not counts.get("failed"):
+        return False
+    before = previous_scheduled(run)
+    return before is None or all(r["outcome"] != "failed" for r in before.results)
 
 
 def _enqueue(run_id: int) -> None:
@@ -258,6 +287,8 @@ def _finish(run: ImportRun) -> None:
     counts: dict[str, int] = {}
     for result in run.results:
         counts[result["outcome"]] = counts.get(result["outcome"], 0) + 1
+    if not _worth_logging(run, counts):
+        return
     audit.record(
         run.created_by,
         audit.Action.CATALOGUE_IMPORT,
