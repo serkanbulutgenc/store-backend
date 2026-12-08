@@ -114,7 +114,7 @@ def test_an_invalid_barcode_is_a_flag_and_the_product_stays_in_the_feed(
 
 
 def test_a_valid_barcode_google_does_not_take_is_flagged_as_not_sent(staff_api, red):
-    _, variant, row = barcode_row(staff_api, red, "96385074")
+    _, variant, row = barcode_row(staff_api, red, "20123451")
     assert row["flags"] == [
         {"code": "barcode_not_sent", "skus": [variant.variant_profile.sku]},
     ]

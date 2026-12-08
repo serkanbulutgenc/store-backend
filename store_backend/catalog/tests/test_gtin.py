@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from store_backend.services.gtin import google_accepts
 from store_backend.services.gtin import is_valid_gtin
 
 # Published codes of each length.
@@ -37,3 +38,21 @@ def test_a_wrong_check_digit_is_invalid(code):
 )
 def test_other_text_is_invalid(code):
     assert not is_valid_gtin(code)
+
+
+def test_google_takes_a_gtin_8():
+    assert google_accepts("96385074")
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "20123451",  # GTIN-8 for use inside a shop
+        "01234565",  # GTIN-8 for use inside a shop
+        "0512345678900",  # coupon, prefix 05
+        "512345678900",  # the same as a UPC: its number system is 5
+    ],
+)
+def test_google_refuses_in_shop_and_coupon_codes(code):
+    assert is_valid_gtin(code)
+    assert not google_accepts(code)

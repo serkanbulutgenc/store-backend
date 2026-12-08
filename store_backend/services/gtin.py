@@ -19,10 +19,11 @@ def is_valid_gtin(code: str) -> bool:
     return (10 - total % 10) % 10 == check
 
 
-GOOGLE_LENGTHS = (12, 13, 14)
 # Prefixes Google rejects (in-store, coupon and restricted-distribution codes), read
 # on the code as an EAN-13: a UPC-12 gets a leading 0, a GTIN-14 loses its indicator.
-GOOGLE_REFUSED_PREFIXES = ("02", "04", "2", "98", "99")
+GOOGLE_REFUSED_PREFIXES = ("02", "04", "05", "2", "98", "99")
+# A GTIN-8 has its own numbering: these first digits are for use inside a shop.
+IN_SHOP_GTIN8 = ("0", "2")
 
 
 def google_value(code: str | None) -> str | None:
@@ -31,9 +32,11 @@ def google_value(code: str | None) -> str | None:
 
 
 def google_accepts(code: str) -> bool:
-    """A valid GTIN of a type Google takes (UPC-12, EAN-13, ITF-14) and not one of
-    the prefixes it rejects. The rest is kept in the shop but not sent."""
-    if len(code) not in GOOGLE_LENGTHS or not is_valid_gtin(code):
+    """A valid GTIN that is not an in-shop or coupon code. The rest is kept in the
+    shop but not sent."""
+    if not is_valid_gtin(code):
         return False
+    if len(code) == 8:  # noqa: PLR2004
+        return not code.startswith(IN_SHOP_GTIN8)
     ean13 = code.zfill(13) if len(code) < 13 else code[-13:]  # noqa: PLR2004
     return not ean13.startswith(GOOGLE_REFUSED_PREFIXES)
