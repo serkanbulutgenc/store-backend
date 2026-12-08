@@ -402,7 +402,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "fetch-due-import-sources": {
         "task": "store_backend.catalog.tasks.fetch_due_sources",
-        "schedule": crontab(minute=5),
+        "schedule": crontab(minute="*/5"),
     },
     "dispatch-due-messages": {
         "task": "store_backend.messaging.tasks.dispatch_due_messages",

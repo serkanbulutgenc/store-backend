@@ -96,7 +96,7 @@ class ImportSourceIn(Schema):
     price_round: int = 1
     overwrite: list[str] | None = None  # None: the defaults
     url: str = ""
-    fetch_every_hours: int | None = None
+    fetch_every_minutes: int | None = None
 
 
 class ImportSourcePatch(Schema):
@@ -115,7 +115,7 @@ class ImportSourcePatch(Schema):
     price_round: int | None = None
     overwrite: list[str] | None = None
     url: str | None = None
-    fetch_every_hours: int | None = None
+    fetch_every_minutes: int | None = None
 
 
 class RunSummaryOut(Schema):
@@ -152,7 +152,7 @@ class ImportSourceOut(Schema):
     price_round: int
     overwrite: list[str]
     url: str  # private to the Owner: it carries its own token
-    fetch_every_hours: int | None
+    fetch_every_minutes: int | None
     last_scheduled_at: datetime | None
     last_scheduled_run: RunSummaryOut | None
     waiting_new: int  # new items the last scheduled fetch left for review

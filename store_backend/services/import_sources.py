@@ -39,7 +39,8 @@ PATH_MAX = 200
 ELEMENT_PATH_MAX = 500  # the column's length
 VALUE_MAX = 200
 URL_MAX = 2000
-PERIOD_MAX = 168  # hours: a week
+# Minutes between scheduled fetches: the steps of the Dashboard's slider.
+PERIODS = (5, 10, 15, 30, 45, 60, 120, 180, 240, 360, 480, 720, 1080, 1440, 2160, 2880)
 FETCH_DEADLINE = 25
 FETCH_REDIRECTS = 3
 FETCH_TYPES = (
@@ -169,7 +170,7 @@ def clean(data: dict) -> dict:
         **_clean_matches(data),
         **_clean_rules(data),
         "url": url,
-        "fetch_every_hours": _clean_period(data.get("fetch_every_hours"), url),
+        "fetch_every_minutes": _clean_period(data.get("fetch_every_minutes"), url),
     }
 
 
@@ -200,16 +201,17 @@ def _clean_url(raw: object) -> str:
 
 
 def _clean_period(raw: int | None, url: str) -> int | None:
-    """Hours between the fetches the address gets on its own; None is off."""
+    """Minutes between the fetches the address gets on its own; None is off."""
     if raw is None:
         return None
-    if not 1 <= raw <= PERIOD_MAX:
+    if raw not in PERIODS:
         raise _bad(
-            "fetch_every_hours",
-            f"Otomatik getirme aralığı 1 ile {PERIOD_MAX} saat arasında olmalı.",
+            "fetch_every_minutes",
+            "Otomatik getirme aralığını 5 dakika ile 48 saat arasındaki "
+            "adımlardan seçin.",
         )
     if not url:
-        raise _bad("fetch_every_hours", "Otomatik getirme için önce bir adres girin.")
+        raise _bad("fetch_every_minutes", "Otomatik getirme için önce bir adres girin.")
     return raw
 
 
@@ -351,12 +353,12 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         "price_round": source.price_round,
         "overwrite": source.overwrite,
         "url": source.url,
-        "fetch_every_hours": source.fetch_every_hours,
+        "fetch_every_minutes": source.fetch_every_minutes,
     }
     if not str(changes.get("url") or "").strip() and "url" in changes:
         # Without an address there is nothing to fetch: the schedule goes off with it,
         # unless this same change asks for one (which is then refused).
-        current["fetch_every_hours"] = None
+        current["fetch_every_minutes"] = None
     values = clean({**current, **changes})
     _check_name_free(values["name"], ignore=source.pk)
     for key, value in values.items():
