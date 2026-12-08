@@ -41,6 +41,7 @@ from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import product_dates
 
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
@@ -338,7 +339,9 @@ def process(image_id: int) -> None:
         width=width,
         height=height,
     )
-    if not updated:  # deleted while we worked: its delete did not know these files
+    if updated:  # now it is on the page
+        product_dates.touch(image.product_id)
+    else:  # deleted while we worked: its delete did not know these files
         _schedule_names(written)
 
 
@@ -383,6 +386,20 @@ def _editable(image: ProductPhoto) -> dict:
     }
 
 
+def _on_page(product_id: int) -> list[tuple]:
+    """The photos the product page shows, in its order, with what can be edited."""
+    return list(
+        _ready_images(product_id)
+        .order_by("sort_order", "pk")
+        .values_list("pk", "colour_id", "alt_text", "is_primary"),
+    )
+
+
+def _date_if_changed(product_id: int, before: list[tuple]) -> None:
+    if _on_page(product_id) != before:
+        product_dates.touch(product_id)
+
+
 @transaction.atomic
 def update(
     actor: User,
@@ -393,6 +410,7 @@ def update(
     is_primary: bool | object = _UNSET,
 ) -> ProductPhoto:
     before = _editable(image)
+    shown = _on_page(image.product_id)
     if colour is not _UNSET:
         image.colour = colour  # type: ignore[assignment]
     if alt_text is not _UNSET:
@@ -411,6 +429,7 @@ def update(
         msg = "Başka bir fotoğrafı ana fotoğraf yapın."
         raise UnprocessableError(msg, fields={"is_primary": [msg]})
     image.save()
+    _date_if_changed(image.product_id, shown)
     audit.record(
         actor,
         audit.Action.PHOTO_EDIT,
@@ -429,10 +448,12 @@ def reorder(actor: User, product: Product, ids: list[int]) -> list[ProductPhoto]
     if len(ids) != len(set(ids)) or set(ids) != set(images):
         msg = "Sıralama tüm fotoğrafları bir kez içermelidir."
         raise UnprocessableError(msg, fields={"ids": [msg]})
+    shown = _on_page(product.pk)
     ordered = [images[pk] for pk in ids]
     for position, image in enumerate(ordered, start=1):
         image.sort_order = position
     ProductPhoto.objects.bulk_update(ordered, ["sort_order"])
+    _date_if_changed(product.pk, shown)
     audit.record(
         actor,
         audit.Action.PHOTO_EDIT,
@@ -473,6 +494,7 @@ def delete(actor: User, image: ProductPhoto) -> None:
         before={"product_id": product.pk, "image_id": image.pk},
     )
     was_primary = image.is_primary
+    shown = _on_page(product.pk)
     image.delete()
     if was_primary:
         successor = (
@@ -489,6 +511,7 @@ def delete(actor: User, image: ProductPhoto) -> None:
         )
         if successor is not None:
             ProductPhoto.objects.filter(pk=successor.pk).update(is_primary=True)
+    _date_if_changed(product.pk, shown)
 
 
 def _schedule_names(names: list[str]) -> None:

@@ -11,6 +11,7 @@ share Variants cannot deadlock.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from django.db import transaction
@@ -24,9 +25,11 @@ from store_backend.api.errors import ConflictError
 from store_backend.api.errors import UnprocessableError
 from store_backend.services import audit
 from store_backend.services import outbox
+from store_backend.services import product_dates
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from collections.abc import Iterator
 
     from django.db.models import Expression
     from django.db.models import QuerySet
@@ -95,16 +98,31 @@ def _reserved(order: Order) -> list[tuple[StockRecord, int]]:
     return [(r, quantities[r.pk]) for r in records.order_by("pk")]
 
 
-def _alert_if_back(record: StockRecord, before: int) -> None:
-    """Fire the Stock alerts when a Variant goes from 0 free units to 1 or more.
+def _after_change(record: StockRecord, before: int) -> None:
+    """Act on a Variant selling out or coming back: `before` is its free units before
+    the write. Coming back fires the Stock alerts; either one dates the Product.
 
-    Every path that raises stock calls this (not a database signal), inside its own
-    transaction, so the alerts commit with the stock they are about.
+    Every path that changes free stock calls this (not a database signal), inside its
+    own transaction, so both commit with the stock they are about.
     """
-    if before == 0 and units(record) > 0:
+    if (before == 0) == (units(record) == 0):
+        return
+    product_dates.touch(record.product.parent_id)
+    if before == 0:
         from store_backend.services import stock_alerts  # noqa: PLC0415
 
         stock_alerts.notify_back(record.product)
+
+
+@contextmanager
+def watched(record: StockRecord) -> Iterator[None]:
+    """For a stock write this module does not make itself (Oscar reserving units at
+    checkout): act if the Variant sold out in it."""
+    record.refresh_from_db(fields=["num_in_stock", "num_allocated"])
+    before = units(record)
+    yield
+    record.refresh_from_db(fields=["num_in_stock", "num_allocated"])
+    _after_change(record, before)
 
 
 def release(order: Order) -> None:
@@ -112,7 +130,7 @@ def release(order: Order) -> None:
     for record, quantity in _reserved(order):
         before = units(record)
         record.cancel_allocation(quantity)
-        _alert_if_back(record, before)
+        _after_change(record, before)
 
 
 def consume(order: Order) -> None:
@@ -158,7 +176,7 @@ def restock(
         free_before = _free(record)
         record.num_in_stock += quantities[record.pk]
         record.save(update_fields=["num_in_stock"])
-        _alert_if_back(record, free_before)
+        _after_change(record, free_before)
         audit.record(
             actor,
             audit.Action.STOCK_ADJUSTMENT,
@@ -196,7 +214,7 @@ def adjust(actor: User, variant: Product, *, delta: int, reason: str) -> StockRe
     free_before = units(record)
     record.num_in_stock = new_level
     record.save(update_fields=["num_in_stock"])
-    _alert_if_back(record, free_before)
+    _after_change(record, free_before)
     audit.record(
         actor,
         audit.Action.STOCK_ADJUSTMENT,
