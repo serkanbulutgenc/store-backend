@@ -529,3 +529,36 @@ def test_sitemap_lists_published_products_and_categories_only(client, shop):
     assert "taslak" not in body
     assert "/kategori/giyim</loc>" in body
     assert "<loc>https://testserver/</loc>" in body
+
+
+def test_product_page_lists_every_colour_and_says_which_are_sold_out(client, shop):
+    shop.product(
+        "Elbise",
+        [(shop.black, "M", 0), (shop.black, "L", 2), (shop.red, "M", 0)],
+    )
+
+    data = client.get(f"{URL}/elbise").json()
+
+    assert [(c["name"], c["sold_out"]) for c in data["colours"]] == [
+        ("Kırmızı", True),
+        ("Siyah", False),
+    ]
+
+
+def test_a_sold_out_product_page_lists_all_its_colours_as_sold_out(client, shop):
+    shop.product("Elbise", [(shop.black, "M", 0), (shop.red, "M", 0)])
+
+    data = client.get(f"{URL}/elbise").json()
+
+    assert [(c["name"], c["sold_out"]) for c in data["colours"]] == [
+        ("Kırmızı", True),
+        ("Siyah", True),
+    ]
+
+
+def test_a_card_still_lists_only_the_colours_in_stock(client, shop):
+    shop.product("Elbise", [(shop.black, "M", 2), (shop.red, "M", 0)])
+
+    (card,) = get(client)["items"]
+
+    assert [c["name"] for c in card["colours"]] == ["Siyah"]

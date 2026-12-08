@@ -77,3 +77,17 @@ def test_under_a_campaign_the_page_price_is_the_feeds_sale_price(client, setting
         entry = entries[variant["path"]]
         assert f"{variant['price']} TRY" == entry["sale_price"]
         assert f"{variant['shelf_price']} TRY" == entry["price"]
+
+
+def test_the_page_names_every_colour_the_feed_links_to(client, settings):
+    red = catalog.create_colour("Kırmızı", "#FF0000")
+    black = catalog.create_colour("Siyah", "#000000")
+    product, _ = make_product(variants=[(red, "M", 0), (black, "M", 1)])
+    shown = page(client, product)
+    named = {c["id"]: c for c in shown["colours"]}
+    entries = feed_by_path(client, settings)
+    for variant in shown["variants"]:
+        colour = named[variant["colour"]["id"]]
+        sold_out = entries[variant["path"]]["availability"] == "out_of_stock"
+        assert colour["sold_out"] == sold_out
+    assert {c["name"] for c in named.values()} == {"Kırmızı", "Siyah"}
