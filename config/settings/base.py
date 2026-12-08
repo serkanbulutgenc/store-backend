@@ -477,12 +477,18 @@ TRUST_FORWARDED_FOR = False
 HEADLESS_CLIENTS = ("app",)
 HEADLESS_SERVE_SPECIFICATION = True
 # Email links open storefront pages (the account area is built in ticket 25).
-HEADLESS_FRONTEND_URLS = {
-    "account_confirm_email": f"{FRONTEND_ORIGIN}/hesap/eposta-dogrula/{{key}}",
-    "account_reset_password": f"{FRONTEND_ORIGIN}/hesap/sifre-sifirla",
-    "account_reset_password_from_key": f"{FRONTEND_ORIGIN}/hesap/sifre-sifirla/{{key}}",
-    "account_signup": f"{FRONTEND_ORIGIN}/hesap/kayit",
-}
+
+
+def headless_frontend_urls(origin):
+    return {
+        "account_confirm_email": f"{origin}/hesap/eposta-dogrula/{{key}}",
+        "account_reset_password": f"{origin}/hesap/sifre-sifirla",
+        "account_reset_password_from_key": f"{origin}/hesap/sifre-sifirla/{{key}}",
+        "account_signup": f"{origin}/hesap/kayit",
+    }
+
+
+HEADLESS_FRONTEND_URLS = headless_frontend_urls(FRONTEND_ORIGIN)
 # Rate limits for the abuse-prone endpoints (allauth syntax: rate/period/scope).
 # The cache is Redis in production. Other limits keep allauth's defaults.
 ACCOUNT_RATE_LIMITS = {

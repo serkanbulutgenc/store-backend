@@ -6,6 +6,8 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 
 **Aura Tekstil**: The physical women's clothing, underwear, shoes and accessories shop in Mersin that this online store extends.
 
+**Auraa Giyim**: The name the online store trades under, as Shoppers and outside services see it. _Avoid_: Aura Tekstil (that is the physical shop).
+
 **Storefront**: The public site where shoppers browse and buy.
 
 **Dashboard**: The site for Dashboard users to manage the store. Separate from the Storefront.
@@ -44,6 +46,8 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 **Category**: A node in a tree up to five levels deep (e.g. Giyim > Elbise > Midi Elbise); the top level and the number of children per Category are unlimited. A Product has one primary Category, at any level. A Category can be moved with its whole subtree (never under itself or its own descendants, never so that the tree passes five levels) and can be deleted only when it has no children and no Products; its URL then returns 404.
 
 **Brand**: The maker label of a Product (e.g. a clothing label). Optional.
+
+**Own brand**: A **Brand** the Owner marks as the shop's own label. Its goods are not expected to carry a manufacturer's barcode. _Avoid_: private label, house brand.
 
 **Supplier**: A company Aura Tekstil buys stock from. Not recorded on Products: where a Product came from is known only through an **Import source**. A Product keeps its cost price.
 

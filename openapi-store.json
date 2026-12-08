@@ -1951,6 +1951,35 @@
         "title": "OrderPlacedOut",
         "type": "object"
       },
+      "PageColourOut": {
+        "properties": {
+          "hex_code": {
+            "title": "Hex Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sold_out": {
+            "description": "No size of this colour can be bought.",
+            "title": "Sold Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hex_code",
+          "sold_out"
+        ],
+        "title": "PageColourOut",
+        "type": "object"
+      },
       "PagePhotoOut": {
         "properties": {
           "alt": {
@@ -2431,8 +2460,9 @@
             "title": "Campaign Percentage"
           },
           "colours": {
+            "description": "Every colour of the Product; a card lists only those in stock.",
             "items": {
-              "$ref": "#/components/schemas/SwatchOut"
+              "$ref": "#/components/schemas/PageColourOut"
             },
             "title": "Colours",
             "type": "array"

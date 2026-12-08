@@ -39,6 +39,10 @@ class SwatchOut(Schema):
     hex_code: str
 
 
+class PageColourOut(SwatchOut):
+    sold_out: bool = Field(description="No size of this colour can be bought.")
+
+
 class ProductCardOut(Schema):
     id: int
     slug: str
@@ -261,6 +265,9 @@ class AttributeBlockOut(Schema):
 
 
 class ProductDetailOut(ProductCardOut):
+    colours: list[PageColourOut] = Field(
+        description="Every colour of the Product; a card lists only those in stock.",
+    )
     description: str
     feed_group_id: str = Field(
         description="The Product's grouping of Variants in the Product feed.",

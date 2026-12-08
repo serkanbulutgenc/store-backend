@@ -1,3 +1,6 @@
+from ipaddress import ip_address
+from urllib.parse import urlsplit
+
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
@@ -6,17 +9,23 @@ from .base import INSTALLED_APPS
 from .base import OWNER_MFA_REQUIRED
 from .base import REDIS_URL
 from .base import env
+from .base import headless_frontend_urls
 
 # GENERAL
 # ------------------------------------------------------------------------------
 # https://docs.djangoproject.com/en/dev/ref/settings/#secret-key
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 # https://docs.djangoproject.com/en/dev/ref/settings/#allowed-hosts
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["auratekstil.com"])
-# The storefront origin must match what browsers send in `Origin`.
-CSRF_TRUSTED_ORIGINS = [
-    env.str("DJANGO_FRONTEND_ORIGIN", default="https://auratekstil.com"),
-]
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["auraagiyim.com"])
+# The public address of the Storefront, set once: emails and the Product feed use
+# STOREFRONT_URL, CSRF trust and account links use DJANGO_FRONTEND_ORIGIN, and either
+# one stands in for the other. It must match what browsers send in `Origin`.
+_storefront = env.str("STOREFRONT_URL", default="").rstrip("/")
+_frontend = env.str("DJANGO_FRONTEND_ORIGIN", default="").rstrip("/")
+STOREFRONT_URL = _storefront or _frontend or "https://auraagiyim.com"
+FRONTEND_ORIGIN = _frontend or _storefront or "https://auraagiyim.com"
+CSRF_TRUSTED_ORIGINS = [FRONTEND_ORIGIN]
+HEADLESS_FRONTEND_URLS = headless_frontend_urls(FRONTEND_ORIGIN)
 # allauth's OpenAPI document is for development; don't publish it.
 HEADLESS_SERVE_SPECIFICATION = False
 # Oscar's signed basket cookie.
@@ -92,14 +101,14 @@ STORAGES = {
 # https://docs.djangoproject.com/en/dev/ref/settings/#default-from-email
 DEFAULT_FROM_EMAIL = env(
     "DJANGO_DEFAULT_FROM_EMAIL",
-    default="Aura Tekstil Store <noreply@auratekstil.com>",
+    default="Auraa Giyim <noreply@auraagiyim.com>",
 )
 # https://docs.djangoproject.com/en/dev/ref/settings/#server-email
 SERVER_EMAIL = env("DJANGO_SERVER_EMAIL", default=DEFAULT_FROM_EMAIL)
 # https://docs.djangoproject.com/en/dev/ref/settings/#email-subject-prefix
 EMAIL_SUBJECT_PREFIX = env(
     "DJANGO_EMAIL_SUBJECT_PREFIX",
-    default="[Aura Tekstil Store] ",
+    default="[Auraa Giyim] ",
 )
 ACCOUNT_EMAIL_SUBJECT_PREFIX = EMAIL_SUBJECT_PREFIX
 
@@ -121,6 +130,20 @@ EMAIL_USE_SSL = EMAIL_PORT == 465  # noqa: PLR2004
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=not EMAIL_USE_SSL)
 ANYMAIL = {}
 
+
+def _is_public_https(url):
+    parts = urlsplit(url)
+    host = (parts.hostname or "").rstrip(".")
+    if parts.scheme != "https" or not host:
+        return False
+    if host == "localhost" or host.endswith(".localhost"):
+        return False
+    try:
+        return not ip_address(host).is_loopback
+    except ValueError:  # a name, not an IP address
+        return True
+
+
 # Dev-stack relaxations
 # ------------------------------------------------------------------------------
 # The local Compose stack runs these settings with a mail catcher and no Owner TOTP.
@@ -133,6 +156,14 @@ if not DEV_STACK:
     if not (EMAIL_USE_SSL or EMAIL_USE_TLS):
         msg = "Plain-text SMTP (EMAIL_USE_TLS=False) needs DJANGO_DEV_STACK=True."
         raise ImproperlyConfigured(msg)
+    # Only what the env file set: the message must name the line to fix.
+    for name, address in (
+        ("DJANGO_FRONTEND_ORIGIN", _frontend),
+        ("STOREFRONT_URL", _storefront),
+    ):
+        if address and not _is_public_https(address):
+            msg = f"{name} must be the public https address, not {address!r}."
+            raise ImproperlyConfigured(msg)
 
 # The Django admin signs in without Owner TOTP, so a real server never mounts it.
 ADMIN_ENABLED = DEV_STACK
