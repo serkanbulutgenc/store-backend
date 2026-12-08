@@ -34,6 +34,7 @@ from store_backend.services import audit
 from store_backend.services import browse
 from store_backend.services import campaign_admin
 from store_backend.services import media
+from store_backend.services import page_slugs
 from store_backend.services.catalog import slugify_tr
 from store_backend.staff.models import ApprovalStatus
 from store_backend.staff.permissions import Perm
@@ -61,9 +62,8 @@ def _refuse(field: str, message: str) -> NoReturn:
 
 
 def _free_slug(base: str, *, ignore: int | None = None) -> str:
-    taken = CampaignPage.objects.exclude(pk=ignore)
     slug, number = base, 1
-    while taken.filter(slug=slug).exists():
+    while page_slugs.held_by_another(CampaignPage, slug, ignore=ignore):
         number += 1
         slug = f"{base}-{number}"
     return slug
@@ -73,7 +73,7 @@ def _clean_slug(slug: str, *, ignore: int | None) -> str:
     cleaned = slugify_tr(slug)
     if not cleaned:
         _refuse("slug", "Geçerli bir adres girin.")
-    if CampaignPage.objects.exclude(pk=ignore).filter(slug=cleaned).exists():
+    if page_slugs.held_by_another(CampaignPage, cleaned, ignore=ignore):
         _refuse("slug", "Bu adres başka bir kampanya sayfasında kullanılıyor.")
     return cleaned
 
@@ -136,6 +136,7 @@ KIND = approval.register(
         fields=FIELDS,
         title=lambda page: page.title,
         clean=_clean,
+        changed=lambda page, before: page_slugs.remember(page, before["slug"]),
     ),
 )
 
@@ -509,7 +510,7 @@ def public_page(slug: str) -> dict[str, Any]:
     pages are not found; an ended page is shown with `ended` set. A linked page lists
     the discounted Products while its Campaign is in force, and always the Campaign's
     dates."""
-    page = _public().select_related("campaign").filter(slug=slug).first()
+    page = page_slugs.find(_public().select_related("campaign"), slug)
     if page is None:
         raise NotFoundError
     now = timezone.now()
