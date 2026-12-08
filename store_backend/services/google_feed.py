@@ -102,12 +102,17 @@ def left_out() -> dict[int, list[str]]:
     return {pk: why for pk, why in reasons.items() if why}
 
 
-def _flags(variants: list[dict], photos: list[ProductPhoto]) -> list[dict]:
+def _flags(
+    profile: ProductProfile,
+    variants: list[dict],
+    photos: list[ProductPhoto],
+) -> list[dict]:
     """Things to look at that do not take the Product out of the feed."""
-    invalid, unsent = [], []
+    missing, invalid, unsent = [], [], []
     for v in variants:
         code = v["barcode"]
         if not code:
+            missing.append(v["sku"])
             continue
         if not gtin.is_valid_gtin(code):
             invalid.append(v["sku"])
@@ -119,6 +124,10 @@ def _flags(variants: list[dict], photos: list[ProductPhoto]) -> list[dict]:
         for p in photos
     )
     flags = [
+        {
+            "code": "missing_barcode",
+            "skus": missing if profile.brand and not profile.brand.own_brand else [],
+        },
         {"code": "invalid_barcode", "skus": invalid},
         {"code": "barcode_not_sent", "skus": unsent},
         {"code": "small_image", "skus": []},
@@ -141,7 +150,7 @@ def listing() -> dict:
     for profile in sorted(profiles, key=lambda p: p.product.title):
         pk = profile.product_id
         reasons = _reasons(profile, photos[pk])
-        flags = _flags(variants[pk], photos[pk])
+        flags = _flags(profile, variants[pk], photos[pk])
         if reasons or flags:
             rows.append(
                 {

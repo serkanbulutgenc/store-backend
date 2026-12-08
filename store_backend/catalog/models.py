@@ -108,6 +108,8 @@ class Colour(models.Model):
 
 class Brand(models.Model):
     name = models.CharField(max_length=128, unique=True)
+    # The shop's own label: its Variants need no barcode.
+    own_brand = models.BooleanField(default=False, db_default=False)
     # Optional logo, stored like a Category image (`CategoryProfile.ImageStatus`).
     logo_original = models.CharField(max_length=255, blank=True)
     logo_width = models.PositiveIntegerField(default=0)

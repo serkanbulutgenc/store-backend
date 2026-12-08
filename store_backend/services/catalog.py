@@ -899,8 +899,8 @@ def _named(model, name: str, **extra):
     return model.objects.create(name=name, **extra)
 
 
-def create_brand(name: str) -> Brand:
-    return _named(Brand, name)
+def create_brand(name: str, *, own_brand: bool = False) -> Brand:
+    return _named(Brand, name, own_brand=own_brand)
 
 
 def _rename(obj, name: str | None) -> None:
@@ -958,8 +958,15 @@ def delete_brand(actor: User, brand: Brand) -> None:
     brand.delete()
 
 
-def update_brand(brand: Brand, *, name: str | None = None) -> Brand:
+def update_brand(
+    brand: Brand,
+    *,
+    name: str | None = None,
+    own_brand: bool | None = None,
+) -> Brand:
     _rename(brand, name)
+    if own_brand is not None:
+        brand.own_brand = own_brand
     brand.save()
     return brand
 
