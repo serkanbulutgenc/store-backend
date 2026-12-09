@@ -26,7 +26,7 @@ URL = "/feeds/google.xml"
 G = "{http://base.google.com/ns/1.0}"
 
 
-def make_product(title="Elbise", variants=(), *, photo=True, **fields):
+def make_product(title="Elbise", variants=(), *, photo=True, klass="Giyim", **fields):
     """A published Product that is complete enough for the feed, with the given
     (colour, size, stock) Variants. `fields` override what it is made with."""
     options = {
@@ -39,7 +39,7 @@ def make_product(title="Elbise", variants=(), *, photo=True, **fields):
     }
     product = catalog.create_product(
         title=title,
-        product_class=ProductClass.objects.get(name="Giyim"),
+        product_class=ProductClass.objects.get(name=klass),
         category=catalog.create_category(f"Kat {title}"),
         **options,
     )
@@ -105,7 +105,7 @@ def test_an_entry_describes_its_variant_for_google(client, settings):
         description="**Hafif** kumaş\n\n- pamuk\n- [bakım](/bakim)",
     )
     entry = one(client)
-    assert entry["title"] == "Yazlık Elbise"
+    assert entry["title"] == "Yazlık Elbise - Kırmızı, M"
     assert entry["description"] == "Hafif kumaş\n\n- pamuk\n- bakım"
     assert entry["link"] == (
         f"https://aura.example/urun/yazlik-elbise?colour={red.pk}&size=M"
@@ -215,7 +215,7 @@ def test_a_valid_gtin_is_sent(client, barcode):
     [
         None,
         "4006381333930",  # fails its check digit
-        "96385074",  # a valid GTIN-8, which Google's list of types leaves out
+        "20123451",  # a valid GTIN-8 for use inside a shop
         "2000000000008",  # valid, but Google rejects the prefix 2
         "0400000000008",  # and 04
         "9800000000007",  # and 98
@@ -242,7 +242,8 @@ def test_a_long_title_is_cut_to_what_google_takes(client):
 
 
 def listed_titles(client):
-    return {e["title"] for e in items(client)}
+    """The Products in the feed, by name (each title also names its Variant)."""
+    return {e["title"].split(" - ")[0] for e in items(client)}
 
 
 def test_only_published_products_are_in_the_feed(client):
@@ -396,9 +397,9 @@ def test_a_character_xml_cannot_hold_does_not_break_the_whole_feed(client):
     red = catalog.create_colour("Kırmızı", "#FF0000")
     make_product(
         variants=[(red, "M", 1)],
-        description="Hafif\x0b kumaş & <b>pamuk</b>",
+        description="Hafif\x0b kumaş & pamuk < 5 > 3",
     )
-    assert one(client)["description"] == "Hafif kumaş & <b>pamuk</b>"
+    assert one(client)["description"] == "Hafif kumaş & pamuk < 5 > 3"
 
 
 def test_google_takes_at_most_ten_extra_images(client):

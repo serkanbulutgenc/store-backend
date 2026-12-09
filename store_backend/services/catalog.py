@@ -43,6 +43,7 @@ from store_backend.catalog.signals import has_orders
 from store_backend.catalog.sizes import sizes_for
 from store_backend.services import audit
 from store_backend.services import catalog_policy
+from store_backend.services import product_dates
 from store_backend.services import shipping_admin
 from store_backend.services import shop_settings
 from store_backend.services import size_guides
@@ -378,8 +379,14 @@ def set_status(product: Product, status: ProductStatus) -> Product:
         for check in PUBLISH_CHECKS:
             check(product)
     profile = product.profile
+    listed_now = (
+        status == ProductStatus.PUBLISHED
+        and not ProductProfile.objects.filter(pk=profile.pk, status=status).exists()
+    )
     profile.status = status
     profile.save(update_fields=["status"])
+    if listed_now:  # the sitemap entry appears, or comes back
+        product_dates.touch(product.pk)
     public = status == ProductStatus.PUBLISHED
     Product.objects.filter(pk=product.pk).update(is_public=public)
     product.children.update(is_public=public)
@@ -540,6 +547,7 @@ def create_variant(  # noqa: PLR0913
         num_allocated=0,
         price_currency="TRY",
     )
+    product_dates.touch(product.pk)
     return variant
 
 
@@ -620,6 +628,22 @@ PRODUCT_FIELDS = frozenset(
 PRICE_FIELDS = ("shelf_price", "old_price", "cost_price")
 
 
+def _page_content(product: Product) -> tuple:
+    """What the product page says from the Product's own fields; cost, KDV, stock
+    thresholds and the like are not on it."""
+    own = Product.objects.filter(pk=product.pk)
+    profile = ProductProfile.objects.get(product=product)
+    return (
+        own.values_list("title", "description").get(),
+        sorted(own.values_list("categories", flat=True), key=str),
+        profile.brand_id,
+        profile.shelf_price,
+        profile.old_price,
+        profile.fit_note,
+        profile.size_guide,
+    )
+
+
 def _price_snapshot(profile: ProductProfile) -> dict[str, str | None]:
     return {
         f: None if (v := getattr(profile, f)) is None else str(v) for f in PRICE_FIELDS
@@ -643,6 +667,7 @@ def update_product(  # noqa: C901, PLR0912, PLR0915
     profile = ProductProfile.objects.select_for_update().get(product=product)
     before = _price_snapshot(profile)
     guide_before, note_before = profile.size_guide, profile.fit_note
+    content_before = _page_content(product)
 
     if "title" in changes:
         title = str(changes["title"]).strip()
@@ -700,6 +725,8 @@ def update_product(  # noqa: C901, PLR0912, PLR0915
         guide=(guide_before, profile.size_guide),
         fit_note=(note_before, profile.fit_note),
     )
+    if _page_content(product) != content_before:
+        product_dates.touch(product.pk)
     after = _price_snapshot(profile)
     if after != before:
         audit.record(
@@ -733,6 +760,7 @@ def delete_variant(actor: User, variant: Product) -> None:
         before={"sku": variant.variant_profile.sku, "product": parent.title},
     )
     variant.delete()
+    product_dates.touch(parent.pk)
 
 
 def update_variant(actor: User, variant: Product, **changes: object) -> Product:
@@ -741,6 +769,12 @@ def update_variant(actor: User, variant: Product, **changes: object) -> Product:
     if unknown:
         raise _invalid(sorted(unknown)[0], "Bilinmeyen alan.")
     vp = variant.variant_profile
+    shown = VariantProfile.objects.filter(pk=vp.pk).values_list(
+        "sku",
+        "barcode",
+        "price_override",
+    )
+    shown_before = shown.get()
     before = {
         "price_override": None if vp.price_override is None else str(vp.price_override),
     }
@@ -768,6 +802,8 @@ def update_variant(actor: User, variant: Product, **changes: object) -> Product:
         value = changes["price_override"]
         vp.price_override = None if value is None else _money(value, "price_override")
     vp.save()
+    if shown.all().get() != shown_before:
+        product_dates.touch(variant.parent_id)
     after = {
         "price_override": None if vp.price_override is None else str(vp.price_override),
     }

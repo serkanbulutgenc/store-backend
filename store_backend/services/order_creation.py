@@ -25,6 +25,7 @@ from store_backend.catalog.strategy import CURRENCY
 from store_backend.services import campaign_pricing
 from store_backend.services import payment
 from store_backend.services import pricing
+from store_backend.services import stock
 from store_backend.shop.models import OrderBasketCampaign
 from store_backend.shop.models import OrderFeeSnapshot
 from store_backend.shop.models import OrderLineSnapshot
@@ -76,6 +77,10 @@ class _SnapshotOrderCreator(OrderCreator):
         self.snapshots = snapshots
         self.gross = gross
         self.priced = priced
+
+    def update_stock_records(self, line):
+        with stock.watched(line.stockrecord):
+            super().update_stock_records(line)
 
     def create_additional_line_models(self, order, order_line, basket_line):
         snap = self.snapshots[basket_line.pk]

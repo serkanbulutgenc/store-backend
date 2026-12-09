@@ -42,6 +42,8 @@ class Winner:
     campaign_id: int
     name: str
     percentage: Decimal
+    starts_at: datetime | None
+    ends_at: datetime | None
 
 
 def discounted(shelf: Decimal, percentage: Decimal) -> Decimal:
@@ -119,6 +121,8 @@ def winners(
                     campaign.pk,
                     campaign.name,
                     campaign.percentage,
+                    campaign.starts_at,
+                    campaign.ends_at,
                 )
     return best
 

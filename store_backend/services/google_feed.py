@@ -11,12 +11,14 @@ from typing import TYPE_CHECKING
 from xml.sax.saxutils import escape
 
 from django.conf import settings
+from django.utils import timezone
 from oscar.apps.catalogue.models import ProductCategory
 
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.sizes import ONE_SIZE_LABEL
 from store_backend.services import browse
+from store_backend.services import campaign_pricing
 from store_backend.services import catalog
 from store_backend.services import categories
 from store_backend.services import gtin
@@ -30,31 +32,74 @@ ONE_SIZE = "one_size"
 CURRENCY = "TRY"
 ADDITIONAL_IMAGES_MAX = 10  # Google takes up to ten
 FEED_PATH = "/feeds/google.xml"
+SHOP_NAME = "Auraa Giyim"  # the public name, not the legal seller's
 MIN_IMAGE_SIDE = 500  # Google's smallest image, enforced from 2027-01-31
 TITLE_MAX = 150  # Google's limit; a Product's title may be longer
 
+# A GFM table: a header row, the dashes row, then the rows that follow it.
+_TABLE = re.compile(
+    r"^(.*\|.*)\n[ \t]*\|?[ \t:]*-[-| \t:]*$\n?((?:.*\|.*(?:\n|$))*)",
+    re.MULTILINE,
+)
+
+
+def _table_text(table: re.Match[str]) -> str:
+    rows = [table[1], *table[2].splitlines()]
+    cells = (row.strip().strip("|").split("|") for row in rows)
+    return "".join(", ".join(c.strip() for c in row) + "\n" for row in cells)
+
+
 _MARKDOWN_RULES = (
+    (re.compile(r"<!--.*?-->", re.DOTALL), ""),  # HTML comments
+    (re.compile(r"<br\s*/?>", re.IGNORECASE), "\n"),
+    (re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(\s[^<>]*)?/?>"), ""),  # HTML tags
+    (_TABLE, _table_text),
+    (re.compile(r"^[ \t]{0,3}([-*_])([ \t]*\1){2,}[ \t]*$", re.MULTILINE), ""),  # rules
     (re.compile(r"!\[[^\]]*\]\([^)]*\)"), ""),  # images
     (re.compile(r"\[([^\]]*)\]\([^)]*\)"), r"\1"),  # links keep their text
     (re.compile(r"^\s{0,3}#{1,6}\s*", re.MULTILINE), ""),  # headings
     (re.compile(r"^\s{0,3}>\s?", re.MULTILINE), ""),  # quotes
     (re.compile(r"^\s*[*+]\s+", re.MULTILINE), "- "),  # bullets
-    (re.compile(r"(\*\*|__|\*|_|`)"), ""),  # emphasis and code
+    # A mark is formatting only as a pair hugging its text; a lone one is text. An
+    # underscore inside a word never is.
+    (re.compile(r"(\*\*|~~|`)(?=\S)(.+?)(?<=\S)\1"), r"\2"),
+    (re.compile(r"\*(?=[^\s*])(.+?)(?<=[^\s*])\*"), r"\1"),
+    (re.compile(r"(?<!\w)(__|_)(?=\S)(.+?)(?<=\S)\1(?!\w)"), r"\2"),
 )
+
+
+# A backslash before punctuation makes it text. It is set aside, as a private-use
+# character, so that no rule reads it as a mark.
+_ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
+_SET_ASIDE = 0xE000
 
 
 def plain_text(markdown: str) -> str:
     """A Description without its Markdown marks, for a feed that takes plain text."""
-    text = markdown
+    text = _ESCAPED.sub(lambda m: chr(_SET_ASIDE + ord(m[1])), markdown)
     for pattern, replacement in _MARKDOWN_RULES:
         text = pattern.sub(replacement, text)
-    return text.strip()
+    text = text.translate({_SET_ASIDE + code: code for code in range(128)})
+    text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def _absolute(url: str) -> str:
     if url.startswith(("http://", "https://")):
         return url
     return settings.STOREFRONT_URL.rstrip("/") + url
+
+
+def _largest_copy(photo: ProductPhoto) -> dict | None:
+    return max(photo.derivatives, key=lambda d: d["width"], default=None)
+
+
+def _is_small(photo: ProductPhoto) -> bool:
+    """Whether the copy the feed sends is under Google's smallest size."""
+    copy = _largest_copy(photo)
+    width = copy["width"] if copy else photo.width
+    height = round(photo.height * width / photo.width) if photo.width else 0
+    return min(width, height) < MIN_IMAGE_SIDE
 
 
 def _image_urls(photos: list[ProductPhoto], colour_id: int) -> list[str]:
@@ -65,8 +110,8 @@ def _image_urls(photos: list[ProductPhoto], colour_id: int) -> list[str]:
     own.sort(key=lambda p: (p.colour_id is None, not p.is_primary, p.sort_order))
     urls = []
     for photo in own:
-        sizes = sorted(photo.derivatives, key=lambda d: d["width"], reverse=True)
-        name = sizes[0]["name"] if sizes else photo.original
+        copy = _largest_copy(photo)
+        name = copy["name"] if copy else photo.original
         urls.append(_absolute(media.media_url(name)))
     return urls
 
@@ -77,7 +122,15 @@ def _profiles() -> list[ProductProfile]:
     )
 
 
-def _reasons(profile: ProductProfile, photos: list[ProductPhoto]) -> list[str]:
+def _is_free(variant: dict, profile: ProductProfile) -> bool:
+    return browse.variant_price(variant, profile) <= 0
+
+
+def _reasons(
+    profile: ProductProfile,
+    variants: list[dict],
+    photos: list[ProductPhoto],
+) -> list[str]:
     """Why a published Product is not in the feed; empty when it is."""
     product = profile.product
     checks = (
@@ -90,6 +143,10 @@ def _reasons(profile: ProductProfile, photos: list[ProductPhoto]) -> list[str]:
         ("no_description", not plain_text(product.description or "")),
         ("no_gender", catalog.gender_for(product) is None),
         ("no_age_group", catalog.age_group_for(product) is None),
+        (
+            "zero_price",
+            bool(variants) and all(_is_free(v, profile) for v in variants),
+        ),
     )
     return [reason for reason, missing in checks if missing]
 
@@ -97,8 +154,13 @@ def _reasons(profile: ProductProfile, photos: list[ProductPhoto]) -> list[str]:
 def left_out() -> dict[int, list[str]]:
     """Published Products that are not in the feed, by Product id, with every reason."""
     profiles = _profiles()
-    photos = browse.photos_by_product([p.product_id for p in profiles])
-    reasons = {p.product_id: _reasons(p, photos[p.product_id]) for p in profiles}
+    parent_ids = [p.product_id for p in profiles]
+    variants = browse.variants_by_product(parent_ids)
+    photos = browse.photos_by_product(parent_ids)
+    reasons = {
+        p.product_id: _reasons(p, variants[p.product_id], photos[p.product_id])
+        for p in profiles
+    }
     return {pk: why for pk, why in reasons.items() if why}
 
 
@@ -108,6 +170,9 @@ def _flags(
     photos: list[ProductPhoto],
 ) -> list[dict]:
     """Things to look at that do not take the Product out of the feed."""
+    free = [v["sku"] for v in variants if _is_free(v, profile)]
+    if len(free) == len(variants):
+        free = []  # that is a reason, not a flag: the Product is left out
     missing, invalid, unsent = [], [], []
     for v in variants:
         code = v["barcode"]
@@ -118,12 +183,9 @@ def _flags(
             invalid.append(v["sku"])
         elif not gtin.google_accepts(code):
             unsent.append(v["sku"])
-    small = any(
-        p.status == ProductPhoto.Status.READY
-        and min(p.width, p.height) < MIN_IMAGE_SIDE
-        for p in photos
-    )
+    small = any(p.status == ProductPhoto.Status.READY and _is_small(p) for p in photos)
     flags = [
+        {"code": "zero_price", "skus": free},
         {
             "code": "missing_barcode",
             "skus": missing if profile.brand and not profile.brand.own_brand else [],
@@ -149,7 +211,7 @@ def listing() -> dict:
     rows = []
     for profile in sorted(profiles, key=lambda p: p.product.title):
         pk = profile.product_id
-        reasons = _reasons(profile, photos[pk])
+        reasons = _reasons(profile, variants[pk], photos[pk])
         flags = _flags(profile, variants[pk], photos[pk])
         if reasons or flags:
             rows.append(
@@ -168,12 +230,45 @@ def _price(amount: Decimal) -> str:
     return f"{amount:.2f} {CURRENCY}"
 
 
+def _title(name: str, colour: str, size: str) -> str:
+    """ "Name - Colour, Size"; a one-size Variant has no size to name."""
+    details = colour if size == ONE_SIZE_LABEL else f"{colour}, {size}"
+    suffix = f" - {details}"
+    room = TITLE_MAX - len(suffix)
+    if len(name) > room:
+        # The word that does not fit goes whole; colour and size are never cut.
+        name = name[: room + 1].rsplit(" ", 1)[0][:room].rstrip()
+    return name + suffix
+
+
+def _sale_fields(
+    variant: dict,
+    profile: ProductProfile,
+    winner: campaign_pricing.Winner | None,
+) -> dict[str, str]:
+    """The sale price while a Campaign runs. Google wants a start and an end for its
+    dates; without both, the sale price simply applies."""
+    if not profile.campaign_pct:
+        return {}
+    fields = {"sale_price": _price(browse.variant_price(variant, profile))}
+    if winner and winner.starts_at and winner.ends_at:
+        fields["sale_price_effective_date"] = "/".join(
+            timezone.localtime(moment).strftime("%Y-%m-%dT%H:%M%z")
+            for moment in (winner.starts_at, winner.ends_at)
+        )
+    return fields
+
+
 def entries() -> list[dict[str, str | list[str]]]:
     profiles = _profiles()
     parent_ids = [p.product_id for p in profiles]
     variants = browse.variants_by_product(parent_ids)
     photos = browse.photos_by_product(parent_ids)
-    profiles = [p for p in profiles if not _reasons(p, photos[p.product_id])]
+    profiles = [
+        p
+        for p in profiles
+        if not _reasons(p, variants[p.product_id], photos[p.product_id])
+    ]
     google = categories.google_category_choices()
     category_of = {
         pc.product_id: pc.category
@@ -181,6 +276,8 @@ def entries() -> list[dict[str, str | list[str]]]:
         .select_related("category")
         .order_by("-pk")
     }
+    on_sale = [p.product_id for p in profiles if p.campaign_pct]
+    campaigns = campaign_pricing.winners(on_sale) if on_sale else {}
     rows: list[dict[str, str | list[str]]] = []
     for profile in profiles:
         product = profile.product
@@ -190,10 +287,12 @@ def entries() -> list[dict[str, str | list[str]]]:
             else None
         )
         for v in variants[product.pk]:
+            if _is_free(v, profile):
+                continue
             row = {
                 "id": v["feed_id"],
                 "item_group_id": catalog.feed_group_id(product.pk),
-                "title": product.title[:TITLE_MAX],
+                "title": _title(product.title, v["colour"].name, v["size"]),
                 "description": plain_text(product.description or ""),
                 "link": _absolute(
                     catalog.variant_path(profile.slug, v["colour"].pk, v["size"]),
@@ -204,8 +303,7 @@ def entries() -> list[dict[str, str | list[str]]]:
                 "color": v["colour"].name,
                 "size": ONE_SIZE if v["size"] == ONE_SIZE_LABEL else v["size"],
             }
-            if profile.campaign_pct:
-                row["sale_price"] = _price(browse.variant_price(v, profile))
+            row.update(_sale_fields(v, profile, campaigns.get(product.pk)))
             if sendable := gtin.google_value(v["barcode"]):
                 row["gtin"] = sendable
             else:
@@ -242,7 +340,13 @@ def render(rows: list[dict[str, str | list[str]]]) -> str:
         "<item>" + "".join(_element(n, v) for n, v in row.items()) + "</item>"
         for row in rows
     )
+    channel = (
+        f"<title>{SHOP_NAME}</title>"
+        f"<link>{escape(settings.STOREFRONT_URL.rstrip('/'))}</link>"
+        f"<description>{SHOP_NAME} ürün akışı</description>"
+    )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<rss version="2.0" xmlns:g="{NAMESPACE}"><channel>{body}</channel></rss>'
+        f'<rss version="2.0" xmlns:g="{NAMESPACE}">'
+        f"<channel>{channel}{body}</channel></rss>"
     )

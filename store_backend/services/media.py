@@ -41,6 +41,7 @@ from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import product_dates
 
 if TYPE_CHECKING:
     from django.core.files.uploadedfile import UploadedFile
@@ -278,6 +279,8 @@ def make_derivatives(
     original: str,
     folder: str,
     written: list[str],
+    *,
+    full_width: bool = False,
 ) -> tuple[list[dict], int, int]:
     """Write the WebP derivatives of a stored original; returns (derivatives, width,
     height). New file names are appended to `written` as they are saved, so a caller
@@ -288,6 +291,8 @@ def make_derivatives(
         opened.load()
     img = _clean(opened)
     widths = [w for w in WIDTHS if w <= img.width] or [img.width]
+    if full_width:  # also the largest copy the original allows
+        widths = sorted({*widths, min(img.width, WIDTHS[-1])})
     derivatives = []
     for width in widths:
         height = max(1, round(img.height * width / img.width))
@@ -316,6 +321,7 @@ def process(image_id: int) -> None:
             image.original,
             "products",
             written,
+            full_width=True,
         )
     except Exception as exc:
         logger.exception("Image %s could not be processed", image_id)
@@ -333,8 +339,38 @@ def process(image_id: int) -> None:
         width=width,
         height=height,
     )
-    if not updated:  # deleted while we worked: its delete did not know these files
+    if updated:  # now it is on the page
+        product_dates.touch(image.product_id)
+    else:  # deleted while we worked: its delete did not know these files
         _schedule_names(written)
+
+
+def add_full_width_copies() -> tuple[int, list[int]]:
+    """Remake the derivatives of ready photos that lack their full-width copy.
+    Returns how many gained one and the ids that could not be read; those keep what
+    they had.
+    """
+    added, failed = 0, []
+    for photo in ProductPhoto.objects.filter(status=ProductPhoto.Status.READY):
+        full = min(photo.width, WIDTHS[-1])
+        if any(d["width"] == full for d in photo.derivatives):
+            continue
+        written: list[str] = []
+        try:
+            derivatives, _, _ = make_derivatives(
+                photo.original,
+                "products",
+                written,
+                full_width=True,
+            )
+        except Exception:
+            logger.exception("Image %s could not be remade", photo.pk)
+            _schedule_names(written)
+            failed.append(photo.pk)
+            continue
+        ProductPhoto.objects.filter(pk=photo.pk).update(derivatives=derivatives)
+        added += 1
+    return added, failed
 
 
 # --- editing ------------------------------------------------------------------
@@ -350,6 +386,20 @@ def _editable(image: ProductPhoto) -> dict:
     }
 
 
+def _on_page(product_id: int) -> list[tuple]:
+    """The photos the product page shows, in its order, with what can be edited."""
+    return list(
+        _ready_images(product_id)
+        .order_by("sort_order", "pk")
+        .values_list("pk", "colour_id", "alt_text", "is_primary"),
+    )
+
+
+def _date_if_changed(product_id: int, before: list[tuple]) -> None:
+    if _on_page(product_id) != before:
+        product_dates.touch(product_id)
+
+
 @transaction.atomic
 def update(
     actor: User,
@@ -360,6 +410,7 @@ def update(
     is_primary: bool | object = _UNSET,
 ) -> ProductPhoto:
     before = _editable(image)
+    shown = _on_page(image.product_id)
     if colour is not _UNSET:
         image.colour = colour  # type: ignore[assignment]
     if alt_text is not _UNSET:
@@ -378,6 +429,7 @@ def update(
         msg = "Başka bir fotoğrafı ana fotoğraf yapın."
         raise UnprocessableError(msg, fields={"is_primary": [msg]})
     image.save()
+    _date_if_changed(image.product_id, shown)
     audit.record(
         actor,
         audit.Action.PHOTO_EDIT,
@@ -396,10 +448,12 @@ def reorder(actor: User, product: Product, ids: list[int]) -> list[ProductPhoto]
     if len(ids) != len(set(ids)) or set(ids) != set(images):
         msg = "Sıralama tüm fotoğrafları bir kez içermelidir."
         raise UnprocessableError(msg, fields={"ids": [msg]})
+    shown = _on_page(product.pk)
     ordered = [images[pk] for pk in ids]
     for position, image in enumerate(ordered, start=1):
         image.sort_order = position
     ProductPhoto.objects.bulk_update(ordered, ["sort_order"])
+    _date_if_changed(product.pk, shown)
     audit.record(
         actor,
         audit.Action.PHOTO_EDIT,
@@ -440,6 +494,7 @@ def delete(actor: User, image: ProductPhoto) -> None:
         before={"product_id": product.pk, "image_id": image.pk},
     )
     was_primary = image.is_primary
+    shown = _on_page(product.pk)
     image.delete()
     if was_primary:
         successor = (
@@ -456,6 +511,7 @@ def delete(actor: User, image: ProductPhoto) -> None:
         )
         if successor is not None:
             ProductPhoto.objects.filter(pk=successor.pk).update(is_primary=True)
+    _date_if_changed(product.pk, shown)
 
 
 def _schedule_names(names: list[str]) -> None:

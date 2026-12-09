@@ -9,6 +9,7 @@ import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.utils import timezone
 from oscar.apps.catalogue.models import ProductClass
 from PIL import Image
@@ -103,7 +104,7 @@ def test_upload_keeps_original_and_marks_image_processing(actor, product):
 def test_processing_makes_webp_derivatives_with_hashed_names(actor, product):
     image = upload_ready(actor, product)
     assert image.status == ProductPhoto.Status.READY
-    assert [d["width"] for d in image.derivatives] == [400, 800]
+    assert [d["width"] for d in image.derivatives] == [400, 800, 1200]
     for d in image.derivatives:
         assert d["name"].endswith(f"-{d['width']}.webp")
         with default_storage.open(d["name"]) as f:
@@ -597,3 +598,17 @@ def test_delete_reads_the_published_status_after_taking_the_lock(actor, product)
     catalog.set_status(product, ProductStatus.PUBLISHED)  # after `stale` was loaded
     with pytest.raises(ConflictError):
         media.delete(actor, stale)
+
+
+# --- the one-off command for photos processed before the full-width copy --------
+
+
+def test_existing_photos_gain_their_full_width_copy(actor, product):
+    image = upload_ready(actor, product)  # 1200 wide
+    ProductPhoto.objects.filter(pk=image.pk).update(derivatives=image.derivatives[:2])
+
+    call_command("add_full_width_photos")
+
+    image.refresh_from_db()
+    assert [d["width"] for d in image.derivatives] == [400, 800, 1200]
+    assert default_storage.exists(image.derivatives[-1]["name"])
