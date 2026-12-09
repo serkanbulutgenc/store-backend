@@ -75,6 +75,7 @@ class NamedOut(Schema):
 
 
 class BrandOut(NamedOut):
+    own_brand: bool
     menu_item_count: int  # Menu items that block deleting it (ADR 0007)
     logo_status: str  # "" (no logo), "processing", "ready" or "failed"
     logo_url: str | None  # set once the logo is ready
@@ -139,12 +140,14 @@ class BulkReferenceDeleteResult(Schema):
     message: str | None = None
 
 
-class NameIn(Schema):
+class BrandIn(Schema):
     name: str
+    own_brand: bool = False
 
 
-class NamePatch(Schema):
+class BrandPatch(Schema):
     name: str | None = None
+    own_brand: bool | None = None
 
 
 class ImageDerivativeOut(Schema):
@@ -784,20 +787,26 @@ def list_brands(request):
     "/brands",
     auth=requires(Perm.MANAGE_BRANDS),
     operation_id="catalog_create_brand",
-    response={201: NamedOut},
+    response={201: BrandOut},
 )
-def create_brand(request, data: NameIn):
-    return 201, catalog.create_brand(data.name)
+def create_brand(request, data: BrandIn):
+    brand = catalog.create_brand(data.name, own_brand=data.own_brand)
+    return 201, views.brand_dict(brand, {})
 
 
 @router.patch(
     "/brands/{brand_id}",
     auth=requires(Perm.MANAGE_BRANDS),
     operation_id="catalog_update_brand",
-    response=NamedOut,
+    response=BrandOut,
 )
-def update_brand(request, brand_id: int, data: NamePatch):
-    return catalog.update_brand(get_object_or_404(Brand, pk=brand_id), name=data.name)
+def update_brand(request, brand_id: int, data: BrandPatch):
+    brand = catalog.update_brand(
+        get_object_or_404(Brand, pk=brand_id),
+        name=data.name,
+        own_brand=data.own_brand,
+    )
+    return views.brand_dict(brand, catalog.brand_menu_item_counts())
 
 
 @router.post(

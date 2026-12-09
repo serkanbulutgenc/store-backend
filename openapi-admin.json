@@ -1836,6 +1836,24 @@
         "title": "BrakeOut",
         "type": "object"
       },
+      "BrandIn": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own_brand": {
+            "default": false,
+            "title": "Own Brand",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BrandIn",
+        "type": "object"
+      },
       "BrandOut": {
         "properties": {
           "id": {
@@ -1868,17 +1886,50 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "own_brand": {
+            "title": "Own Brand",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
+          "own_brand",
           "menu_item_count",
           "logo_status",
           "logo_url",
           "logo_error"
         ],
         "title": "BrandOut",
+        "type": "object"
+      },
+      "BrandPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "own_brand": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Brand"
+          }
+        },
+        "title": "BrandPatch",
         "type": "object"
       },
       "BulkColourActiveIn": {
@@ -7464,36 +7515,6 @@
           "title"
         ],
         "title": "MissingItemOut",
-        "type": "object"
-      },
-      "NameIn": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "NameIn",
-        "type": "object"
-      },
-      "NamePatch": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "title": "NamePatch",
         "type": "object"
       },
       "NamedOut": {
@@ -16049,7 +16070,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NameIn"
+                "$ref": "#/components/schemas/BrandIn"
               }
             }
           },
@@ -16060,7 +16081,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NamedOut"
+                  "$ref": "#/components/schemas/BrandOut"
                 }
               }
             },
@@ -16167,7 +16188,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NamePatch"
+                "$ref": "#/components/schemas/BrandPatch"
               }
             }
           },
@@ -16178,7 +16199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NamedOut"
+                  "$ref": "#/components/schemas/BrandOut"
                 }
               }
             },

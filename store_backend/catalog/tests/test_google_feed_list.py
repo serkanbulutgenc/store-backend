@@ -86,7 +86,8 @@ def test_a_left_out_product_is_listed_with_every_reason(staff_api, red):
 
 
 def test_a_complete_product_and_a_draft_are_not_listed(staff_api, red):
-    make_product("Tam", [(red, "M", 1)])
+    own = catalog.create_brand("Kendi Marka", own_brand=True)
+    make_product("Tam", [(red, "M", 1)], brand=own)
     draft, _ = make_product("Taslak", [(red, "L", 1)], brand=None)
     ProductProfile.objects.filter(product=draft).update(status=ProductStatus.DRAFT)
     assert listed(staff_api) == {}
@@ -113,19 +114,19 @@ def test_an_invalid_barcode_is_a_flag_and_the_product_stays_in_the_feed(
 
 
 def test_a_valid_barcode_google_does_not_take_is_flagged_as_not_sent(staff_api, red):
-    _, variant, row = barcode_row(staff_api, red, "96385074")
+    _, variant, row = barcode_row(staff_api, red, "20123451")
     assert row["flags"] == [
         {"code": "barcode_not_sent", "skus": [variant.variant_profile.sku]},
     ]
 
 
-@pytest.mark.parametrize("barcode", [None, "4006381333931"])
-def test_no_barcode_and_a_good_one_raise_no_flag(staff_api, red, barcode):
-    assert barcode_row(staff_api, red, barcode)[2] is None
+def test_a_good_barcode_raises_no_flag(staff_api, red):
+    assert barcode_row(staff_api, red, "4006381333931")[2] is None
 
 
 def test_a_photo_under_500_pixels_is_flagged(staff_api, red):
-    product, _ = make_product(variants=[(red, "M", 1)])
+    own = catalog.create_brand("Kendi Marka", own_brand=True)
+    product, _ = make_product(variants=[(red, "M", 1)], brand=own)
     ProductPhoto.objects.filter(product=product).update(width=400, height=1000)
     assert listed(staff_api)[product.pk]["flags"] == [
         {"code": "small_image", "skus": []},

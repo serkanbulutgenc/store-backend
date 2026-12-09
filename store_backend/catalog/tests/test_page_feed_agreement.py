@@ -38,7 +38,7 @@ def test_the_page_names_the_feed_group_of_the_product(client):
         "4006381333931",  # sent
         "10012345678902",  # sent
         "4006381333930",  # wrong check digit
-        "96385074",  # GTIN-8, which the feed does not send
+        "20123451",  # an in-shop GTIN-8, which the feed does not send
         "2000000000008",  # a prefix Google rejects
     ],
 )
