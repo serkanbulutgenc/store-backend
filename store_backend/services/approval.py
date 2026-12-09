@@ -66,6 +66,8 @@ class Kind:
     save_version: Callable[[Any, Any], None] | None = None
     # The rows the rule acts on, when some rows of `model` are not its business.
     scope: Callable[[], Any] | None = None
+    # (item, content before) -> None, after an edit or approved change wrote the item.
+    changed: Callable[[Any, dict[str, Any]], None] | None = None
 
     def items(self) -> Any:
         """Any other row is not found, so nothing is written to it."""
@@ -249,6 +251,8 @@ def edit(actor: Any, kind: Kind, item_id: int, **changes: Any) -> Any:
     for field, value in kind.clean(changes, item).items():
         setattr(item, field, value)
     item.save()
+    if kind.changed:
+        kind.changed(item, before)
     _record(
         actor,
         audit.Action.APPROVAL_EDITED,
@@ -485,6 +489,8 @@ def _approve_change(actor: Any, kind: Kind, item_id: int) -> Any:
         setattr(item, field, value)
     item.rejection_reason = ""
     item.save()
+    if kind.changed:
+        kind.changed(item, before)
     current.delete()
     _save_version(kind, item, actor)
     _record(

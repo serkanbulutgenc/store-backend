@@ -638,6 +638,21 @@ class Collection(models.Model):
         ]
 
 
+class CollectionSlugRedirect(models.Model):
+    """An old Collection slug that now points at its Collection."""
+
+    old_slug = models.SlugField(max_length=200, unique=True)
+    collection = models.ForeignKey(
+        Collection,
+        on_delete=models.CASCADE,
+        related_name="slug_redirects",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.old_slug} -> {self.collection_id}"
+
+
 class CollectionChange(models.Model):
     """A Staff edit to a published Collection, held until the Owner approves it
     (ADR 0008). At most one per Collection; the live Collection stays as it is."""
@@ -850,6 +865,21 @@ class CampaignPage(ApprovalFields):
             {"width": d["width"], "url": media_url(d["name"])}
             for d in self.image_derivatives
         ]
+
+
+class CampaignPageSlugRedirect(models.Model):
+    """An old Campaign page slug that now points at its page."""
+
+    old_slug = models.SlugField(max_length=200, unique=True)
+    page = models.ForeignKey(
+        CampaignPage,
+        on_delete=models.CASCADE,
+        related_name="slug_redirects",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.old_slug} -> {self.page_id}"
 
 
 class Banner(ApprovalFields):

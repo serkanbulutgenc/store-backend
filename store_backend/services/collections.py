@@ -19,6 +19,7 @@ from store_backend.catalog.models import CollectionProduct
 from store_backend.catalog.models import CollectionStatus
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import browse
+from store_backend.services import page_slugs
 from store_backend.services import reviews
 
 if TYPE_CHECKING:
@@ -87,10 +88,10 @@ def cover_image(collection: Collection) -> dict | None:
 def page(slug: str) -> dict:
     """What a Collection page shows. A Collection that is not published, or has no
     visible Product, is not found."""
-    collection = Collection.objects.filter(
-        slug=slug,
-        status=CollectionStatus.PUBLISHED,
-    ).first()
+    collection = page_slugs.find(
+        Collection.objects.filter(status=CollectionStatus.PUBLISHED),
+        slug,
+    )
     if collection is None:
         raise NotFoundError
     profiles = visible_products(collection)

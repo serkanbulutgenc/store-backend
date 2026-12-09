@@ -31,6 +31,7 @@ from store_backend.catalog.models import CollectionStatus
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import audit
 from store_backend.services import media
+from store_backend.services import page_slugs
 from store_backend.services.catalog import slugify_tr
 from store_backend.shop.models import MenuItem
 from store_backend.staff.permissions import Perm
@@ -79,9 +80,8 @@ def _clean_description(description: str) -> str:
 
 def _free_slug(base: str, *, ignore: int | None = None) -> str:
     """`base` if no other Collection has it, else the first `base-N` that is free."""
-    taken = Collection.objects.exclude(pk=ignore)
     slug, number = base, 1
-    while taken.filter(slug=slug).exists():
+    while page_slugs.held_by_another(Collection, slug, ignore=ignore):
         number += 1
         slug = f"{base}-{number}"
     return slug
@@ -91,7 +91,7 @@ def _clean_slug(slug: str, *, ignore: int | None = None) -> str:
     cleaned = slugify_tr(slug)
     if not cleaned:
         _refuse("slug", "Geçerli bir adres girin.")
-    if Collection.objects.exclude(pk=ignore).filter(slug=cleaned).exists():
+    if page_slugs.held_by_another(Collection, cleaned, ignore=ignore):
         _refuse("slug", "Bu adres başka bir koleksiyonda kullanılıyor.")
     return cleaned
 
@@ -412,6 +412,7 @@ def edit(actor: User, collection_id: int, **changes: Any) -> Collection:
     for field, value in cleaned.items():
         setattr(collection, field, value)
     collection.save()
+    page_slugs.remember(collection, before["slug"])
     if ids is not None:
         _set_products(collection, ids)
     audit.record(
@@ -467,6 +468,7 @@ def _approve_change(actor: User, collection_id: int) -> Collection:
         setattr(collection, field, value)
     collection.rejection_reason = ""
     collection.save()
+    page_slugs.remember(collection, before["slug"])
     _set_products(collection, ids)
     change.delete()
     audit.record(
