@@ -278,6 +278,8 @@ def make_derivatives(
     original: str,
     folder: str,
     written: list[str],
+    *,
+    full_width: bool = False,
 ) -> tuple[list[dict], int, int]:
     """Write the WebP derivatives of a stored original; returns (derivatives, width,
     height). New file names are appended to `written` as they are saved, so a caller
@@ -288,6 +290,8 @@ def make_derivatives(
         opened.load()
     img = _clean(opened)
     widths = [w for w in WIDTHS if w <= img.width] or [img.width]
+    if full_width:  # also the largest copy the original allows
+        widths = sorted({*widths, min(img.width, WIDTHS[-1])})
     derivatives = []
     for width in widths:
         height = max(1, round(img.height * width / img.width))
@@ -316,6 +320,7 @@ def process(image_id: int) -> None:
             image.original,
             "products",
             written,
+            full_width=True,
         )
     except Exception as exc:
         logger.exception("Image %s could not be processed", image_id)
@@ -335,6 +340,34 @@ def process(image_id: int) -> None:
     )
     if not updated:  # deleted while we worked: its delete did not know these files
         _schedule_names(written)
+
+
+def add_full_width_copies() -> tuple[int, list[int]]:
+    """Remake the derivatives of ready photos that lack their full-width copy.
+    Returns how many gained one and the ids that could not be read; those keep what
+    they had.
+    """
+    added, failed = 0, []
+    for photo in ProductPhoto.objects.filter(status=ProductPhoto.Status.READY):
+        full = min(photo.width, WIDTHS[-1])
+        if any(d["width"] == full for d in photo.derivatives):
+            continue
+        written: list[str] = []
+        try:
+            derivatives, _, _ = make_derivatives(
+                photo.original,
+                "products",
+                written,
+                full_width=True,
+            )
+        except Exception:
+            logger.exception("Image %s could not be remade", photo.pk)
+            _schedule_names(written)
+            failed.append(photo.pk)
+            continue
+        ProductPhoto.objects.filter(pk=photo.pk).update(derivatives=derivatives)
+        added += 1
+    return added, failed
 
 
 # --- editing ------------------------------------------------------------------
