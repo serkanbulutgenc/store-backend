@@ -29,6 +29,7 @@ from store_backend.catalog.models import AttributeKind
 from store_backend.catalog.models import AttributeOption
 from store_backend.catalog.models import AttributeValue
 from store_backend.services import audit
+from store_backend.services import product_dates
 from store_backend.services import search
 
 if TYPE_CHECKING:
@@ -399,8 +400,11 @@ def set_values(product: Product, items: Iterable[ValueInput]) -> list[dict]:
     new_rows: list[AttributeValue] = []
     for item in items:
         new_rows.extend(_rows_for(attributes[item.attribute_id], item, product))
+    shown = blocks_for(product)
     AttributeValue.objects.filter(product=product, attribute_id__in=seen).delete()
     AttributeValue.objects.bulk_create(new_rows)
+    if blocks_for(product) != shown:
+        product_dates.touch(product.pk)
     search.reindex(product)
     return values_for(product)
 

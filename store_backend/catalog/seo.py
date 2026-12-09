@@ -10,8 +10,10 @@ from django.views.decorators.http import require_GET
 
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
+from store_backend.services import campaign_pages
 from store_backend.services import catalog
 from store_backend.services import categories
+from store_backend.services import collections
 from store_backend.services import static_pages
 
 DISALLOWED = (
@@ -58,6 +60,15 @@ def sitemap_xml(request):
         (catalog.product_path(slug), updated.date().isoformat())
         for slug, updated in products
     ]
+    entries += [
+        (collections.path(c), None) for c in collections.public().order_by("slug")
+    ]
+    entries.append(("/kampanyalar", None))
+    entries += [
+        (campaign_pages.path(page), None)
+        for page in campaign_pages.running().order_by("slug")
+    ]
+    entries.append(("/iletisim", None))
     entries += static_pages.sitemap_entries()
     body = "".join(
         f"<url><loc>{escape(origin + path)}</loc>"
