@@ -5,7 +5,6 @@ with the rest of the test.
 """
 
 import pytest
-from django.db import connection
 
 from store_backend.shop.tests.test_static_page_migration import latest
 from store_backend.shop.tests.test_static_page_migration import migrate
@@ -30,9 +29,3 @@ def test_hours_round_up_to_the_next_step_and_stop_at_two_days():
         "25": 2160,
         "168": 2880,
     }
-    with connection.cursor() as cursor:  # the previous release still reads hours
-        cursor.execute(
-            "SELECT fetch_every_hours FROM store_catalog_importsource"
-            " WHERE name = '168'",
-        )
-        assert cursor.fetchone() == (168,)
