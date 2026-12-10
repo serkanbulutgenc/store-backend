@@ -7,7 +7,8 @@ a Campaign's targets into Products, so the pricing slice reuses it.
 
 from __future__ import annotations
 
-from datetime import datetime  # noqa: TC003
+from datetime import datetime
+from datetime import timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 from typing import NoReturn
@@ -26,6 +27,7 @@ from store_backend.catalog.models import CollectionProduct
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import VariantProfile
 from store_backend.services import audit
+from store_backend.services import product_dates
 from store_backend.services.pricing import kurus
 from store_backend.shop.models import OrderLineSnapshot
 
@@ -38,10 +40,30 @@ STATUSES = ("active", "inactive", "scheduled", "ended")
 NAME_MAX = 200
 MIN_PERCENTAGE = Decimal(1)
 MAX_PERCENTAGE = Decimal(99)
+# How far back a passed start or end is still dated: longer than the task could be
+# down, short enough that old Campaigns cost nothing and date nothing.
+BOUNDARY_WINDOW = timedelta(days=7)
 
 
 def _refuse(field: str, message: str) -> NoReturn:
     raise UnprocessableError(message, fields={field: [message]})
+
+
+def _discounts(campaign: Campaign) -> set[tuple[int, Decimal]]:
+    """What the Campaign takes off right now, as (Product, percentage) pairs."""
+    if status(campaign) != "active":
+        return set()
+    return {(pk, campaign.percentage) for pk in affected_product_ids(campaign)}
+
+
+def _date_repriced(
+    before: set[tuple[int, Decimal]],
+    after: set[tuple[int, Decimal]],
+) -> None:
+    """Move the date of the Products whose discount changed. One that a larger Campaign
+    also reaches keeps its price and is dated all the same."""
+    for product_id in {pk for pk, _ in before ^ after}:
+        product_dates.touch(product_id)
 
 
 def _get(campaign_id: int) -> Campaign:
@@ -154,6 +176,7 @@ def create(  # noqa: PLR0913
         is_active=is_active,
     )
     _set_targets(campaign, product_ids, category_ids, collection_ids)
+    _date_repriced(set(), _discounts(campaign))
     audit.record(
         actor,
         audit.Action.CAMPAIGN_CREATED,
@@ -169,6 +192,7 @@ def edit(actor: User, campaign_id: int, **changes) -> Campaign:
     """Change what was sent; anything left out stays. Target lists replace the old."""
     campaign = _get(campaign_id)
     before = _snapshot(campaign)
+    discounts = _discounts(campaign)
     targets = {
         key: changes.pop(key)
         for key in ("product_ids", "category_ids", "collection_ids")
@@ -198,6 +222,7 @@ def edit(actor: User, campaign_id: int, **changes) -> Campaign:
             _set_targets(campaign, **merged)
     else:
         campaign.save()
+    _date_repriced(discounts, _discounts(campaign))
     audit.record(
         actor,
         audit.Action.CAMPAIGN_EDITED,
@@ -222,8 +247,10 @@ def deactivate(actor: User, campaign_id: int) -> Campaign:
 def _switch(actor: User, campaign_id: int, *, on: bool) -> Campaign:
     campaign = _get(campaign_id)
     if campaign.is_active != on:
+        discounts = _discounts(campaign)
         campaign.is_active = on
         campaign.save(update_fields=["is_active", "updated_at"])
+        _date_repriced(discounts, _discounts(campaign))
         audit.record(
             actor,
             audit.Action.CAMPAIGN_ACTIVATED
@@ -258,7 +285,25 @@ def delete(actor: User, campaign_id: int) -> None:
         summary=f"Kampanya silindi: {campaign.name}",
         before=_snapshot(campaign),
     )
+    _date_repriced(_discounts(campaign), set())
     campaign.delete()
+
+
+def date_boundaries() -> None:
+    """Date the Products of every switched-on Campaign that lately started or ended:
+    their price changed with nothing saved. Safe to run again."""
+    now = timezone.now()
+    since = now - BOUNDARY_WINDOW
+    passed = Q(starts_at__gt=since, starts_at__lte=now) | Q(
+        ends_at__gt=since,
+        ends_at__lte=now,
+    )
+    for campaign in Campaign.objects.filter(passed, is_active=True):
+        ended = campaign.ends_at is not None and campaign.ends_at <= now
+        product_dates.at_least(
+            affected_product_ids(campaign),
+            campaign.ends_at if ended else campaign.starts_at,
+        )
 
 
 def status(campaign: Campaign) -> str:
