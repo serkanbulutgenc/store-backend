@@ -15,6 +15,7 @@ from store_backend.catalog.tests.test_google_feed import make_product
 from store_backend.catalog.tests.test_media import make_file
 from store_backend.services import catalog
 from store_backend.services import media
+from store_backend.services.google_feed import plain_text
 from store_backend.staff.tests.conftest import staff_member
 
 pytestmark = pytest.mark.django_db
@@ -185,3 +186,17 @@ def test_the_image_sent_is_what_the_small_image_flag_judges(api_for, black):
 def test_a_line_with_a_pipe_above_a_list_is_not_a_table(client, black):
     written = "Kumaş: pamuk | Yıkama: 30°\n- Ütülenebilir\n- Kurutma yok"
     assert described(client, black, written) == written
+
+
+@pytest.mark.parametrize(
+    ("markdown", "text"),
+    [
+        # A `*` with a word before it and punctuation after it opens nothing.
+        ("Not*: yıkamayın. Detay*: ütülemeyin", "Not*: yıkamayın. Detay*: ütülemeyin"),
+        ("Beden*, renk*: seçin", "Beden*, renk*: seçin"),
+        ("*Yumuşak* ve *(ince)* keten", "Yumuşak ve (ince) keten"),
+        ("*Not:* soğuk yıkayın", "Not: soğuk yıkayın"),
+    ],
+)
+def test_only_a_pair_of_asterisks_around_text_is_formatting(markdown, text):
+    assert plain_text(markdown) == text

@@ -75,3 +75,11 @@ def fetch_due_sources() -> dict[str, int]:
     from store_backend.services import import_scheduled  # noqa: PLC0415
 
     return import_scheduled.sweep()
+
+
+@shared_task
+def date_campaign_boundaries() -> None:
+    """Move the date of Products whose Campaign has just started or ended."""
+    from store_backend.services import campaign_admin  # noqa: PLC0415
+
+    campaign_admin.date_boundaries()
