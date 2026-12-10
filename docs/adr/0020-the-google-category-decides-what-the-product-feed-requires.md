@@ -1,0 +1,3 @@
+# The Google category, not the Product class, decides what the Product feed requires
+
+Google sets its required fields by its own product category, which each Category already carries or inherits. So the feed asks for colour, size, gender and age group according to the Google category in effect. A Product with no Google category is sent without these checks and flagged. Clothing whose class has no colour-meaning Option takes a fixed per-Product "colour for Google" field, since a class's Options are locked once it has Products (gender and age group stay fixed fields, see 0017). Rejected: a "clothing / shoes / other" setting on the Product class, which repeats the Category's answer and can contradict it.
