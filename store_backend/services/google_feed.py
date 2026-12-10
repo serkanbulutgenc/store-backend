@@ -63,7 +63,14 @@ _MARKDOWN_RULES = (
     # A mark is formatting only as a pair hugging its text; a lone one is text. An
     # underscore inside a word never is.
     (re.compile(r"(\*\*|~~|`)(?=\S)(.+?)(?<=\S)\1"), r"\2"),
-    (re.compile(r"\*(?=[^\s*])(.+?)(?<=[^\s*])\*"), r"\1"),
+    # A `*` between a word and punctuation ("Not*:") can only close, one between
+    # punctuation and a word only open, as in CommonMark.
+    (
+        re.compile(
+            r"\*(?=[^\s*])(?!(?<=\w\*)[^\w\s])(.+?)(?<=[^\s*])\*(?!(?<=[^\w\s]\*)\w)",
+        ),
+        r"\1",
+    ),
     (re.compile(r"(?<!\w)(__|_)(?=\S)(.+?)(?<=\S)\1(?!\w)"), r"\2"),
 )
 
