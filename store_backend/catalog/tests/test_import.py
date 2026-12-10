@@ -8,7 +8,6 @@ from http import HTTPStatus
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
 from oscar.apps.catalogue.models import Category
 from oscar.apps.catalogue.models import Product
 
@@ -110,20 +109,13 @@ def test_confirm_creates_one_draft_product_with_variants_and_audited_stock(
     assert (entry.after or {})["variants_to_create"] == 3  # noqa: PLR2004
 
 
-def supplier_rows() -> int:
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM store_catalog_supplier")
-        return cursor.fetchone()[0]
-
-
-def test_an_old_file_with_a_supplier_column_imports_and_creates_no_supplier(
+def test_an_old_file_with_a_supplier_column_still_imports(
     owner,
     colours,
 ):
     plan = catalog_import.run(owner, "stok.csv", csv_bytes())
     assert plan.errors == []
     assert variants() == 3  # noqa: PLR2004
-    assert supplier_rows() == 0
 
 
 # --- one bad row changes nothing -------------------------------------------------

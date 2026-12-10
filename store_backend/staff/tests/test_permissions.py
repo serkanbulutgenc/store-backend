@@ -1,10 +1,8 @@
 from django.contrib.auth.models import Group
+from django.contrib.auth.models import Permission
 
 from store_backend.staff.permissions import OWNER_ONLY
 from store_backend.staff.permissions import Perm
-
-# Rows kept for one release so that a rollback still works (store-infra#282).
-RETIRED = {"manage_suppliers"}
 
 
 def codenames(group_name: str) -> set[str]:
@@ -22,7 +20,11 @@ def test_owner_and_staff_groups_are_seeded_by_migration(db):
 
 
 def test_owner_has_every_named_permission(db):
-    assert codenames("Owner") == {p.value for p in Perm} | RETIRED
+    assert codenames("Owner") == {p.value for p in Perm}
+
+
+def test_no_permission_is_left_from_suppliers(db):
+    assert not Permission.objects.filter(codename="manage_suppliers").exists()
 
 
 def test_staff_has_everything_except_owner_only(db):
