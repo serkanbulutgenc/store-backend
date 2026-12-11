@@ -444,6 +444,37 @@ class OrderLineSnapshot(_KdvSnapshot):
         return f"KDV snapshot of line {self.line_id}"
 
 
+class OrderLineOption(models.Model):
+    """One option of the Variant an Order line sold, as it read at placement."""
+
+    class Meaning(models.TextChoices):
+        COLOUR = "colour", "Renk"
+        SIZE = "size", "Beden"
+
+    line = models.ForeignKey(
+        "order.Line",
+        on_delete=models.CASCADE,
+        related_name="saved_options",
+    )
+    position = models.PositiveSmallIntegerField()
+    name = models.CharField(max_length=128)
+    value = models.CharField(max_length=128)
+    # Empty for an Option no screen or report needs to find.
+    meaning = models.CharField(max_length=16, choices=Meaning.choices, blank=True)
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["line", "position"],
+                name="one_saved_option_per_line_position",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name}: {self.value} on line {self.line_id}"
+
+
 class OrderFeeSnapshot(_KdvSnapshot):
     """The KDV split of a shipping or COD fee line."""
 

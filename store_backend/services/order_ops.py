@@ -173,6 +173,7 @@ def detail_queryset() -> QuerySet[Order]:
         "surcharges",
         "lines__product__parent",
         "lines__product__variant_profile__colour",
+        "lines__saved_options",
     )
 
 

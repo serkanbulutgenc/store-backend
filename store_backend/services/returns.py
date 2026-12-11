@@ -24,6 +24,7 @@ from store_backend.api.errors import ConflictError
 from store_backend.api.errors import NotFoundError
 from store_backend.api.errors import UnprocessableError
 from store_backend.services import audit
+from store_backend.services import line_options
 from store_backend.services import order_ops
 from store_backend.services import outbox
 from store_backend.services import pre_information
@@ -237,10 +238,13 @@ def available_actions(request: ReturnRequest) -> list[str]:
 
 def _email_context(request: ReturnRequest) -> dict[str, Any]:
     """What the return emails say about a request: reason, lines, who pays shipping."""
-    lines = request.lines.select_related(
-        "order_line__product__parent",
-        "order_line__product__variant_profile__colour",
-    ).order_by("pk")
+    lines = (
+        request.lines.select_related(
+            "order_line__product__parent",
+        )
+        .prefetch_related("order_line__saved_options")
+        .order_by("pk")
+    )
     return {
         "reason_label": ReturnReason(request.reason).label,
         "reject_reason": request.reject_reason,
@@ -248,8 +252,7 @@ def _email_context(request: ReturnRequest) -> dict[str, Any]:
         "return_lines": [
             {
                 "title": row.order_line.product.parent.title,
-                "colour": row.order_line.product.variant_profile.colour.name,
-                "size": row.order_line.product.variant_profile.size,
+                **line_options.colour_and_size(row.order_line),
                 "quantity": row.quantity,
             }
             for row in lines
