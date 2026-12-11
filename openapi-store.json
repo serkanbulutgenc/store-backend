@@ -1346,6 +1346,14 @@
             },
             "title": "Sizes",
             "type": "array"
+          },
+          "variant_options": {
+            "description": "One filter per Option the results use, in the class's order.",
+            "items": {
+              "$ref": "#/components/schemas/VariantOptionFacet"
+            },
+            "title": "Variant Options",
+            "type": "array"
           }
         },
         "required": [
@@ -1353,7 +1361,8 @@
           "sizes",
           "brands",
           "price",
-          "attributes"
+          "attributes",
+          "variant_options"
         ],
         "title": "FacetsOut",
         "type": "object"
@@ -2761,6 +2770,14 @@
             "title": "Option",
             "type": "array"
           },
+          "option_value": {
+            "description": "Variant Option value ids: any of one Option's, all Options, met by one Variant. `colour` and `size` still filter.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Option Value",
+            "type": "array"
+          },
           "page": {
             "default": 1,
             "minimum": 1,
@@ -3911,6 +3928,80 @@
           "returns"
         ],
         "title": "TrackingOut",
+        "type": "object"
+      },
+      "VariantOptionFacet": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "meaning": {
+            "description": "colour, size, material, pattern or empty.",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/VariantOptionValueFacet"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "meaning",
+          "values"
+        ],
+        "title": "VariantOptionFacet",
+        "type": "object"
+      },
+      "VariantOptionValueFacet": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The swatch; colour Options only.",
+            "title": "Hex Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "selected": {
+            "description": "Chosen by `option_value`, or by an old `colour` or `size` link.",
+            "title": "Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hex_code",
+          "count",
+          "selected"
+        ],
+        "title": "VariantOptionValueFacet",
         "type": "object"
       },
       "VoucherIn": {
@@ -5301,6 +5392,20 @@
                 "type": "integer"
               },
               "title": "Option",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Variant Option value ids: any of one Option's, all Options, met by one Variant. `colour` and `size` still filter.",
+            "in": "query",
+            "name": "option_value",
+            "required": false,
+            "schema": {
+              "description": "Variant Option value ids: any of one Option's, all Options, met by one Variant. `colour` and `size` still filter.",
+              "items": {
+                "type": "integer"
+              },
+              "title": "Option Value",
               "type": "array"
             }
           },

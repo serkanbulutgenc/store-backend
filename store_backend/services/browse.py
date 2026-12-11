@@ -1,10 +1,11 @@
 """Storefront product listing: filters, sorting, product cards and facet counts.
 
 Filters come in two kinds. Product filters (category, text, brand, price) apply to the
-Product. Variant filters (colour, size, in stock) must all be met by *one* Variant of
-the Product, so "black" and "M" means a black Variant in size M. Facet counts for a
-dimension respect every other active filter but not that dimension's own, so Shoppers
-can see what widening a choice would add.
+Product. Variant filters (Option values, the old colour and size, in stock) must all be
+met by *one* Variant of the Product, so "black" and "M" means a black Variant in size M;
+chosen values of one Option widen the choice, values of different Options narrow it.
+Facet counts for a dimension respect every other active filter but not that
+dimension's own, so Shoppers can see what widening a choice would add.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ from store_backend.catalog.models import Brand
 from store_backend.catalog.models import CategoryProfile
 from store_backend.catalog.models import ClassOption
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import Option
 from store_backend.catalog.models import OptionMeaning
 from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import ProductPhoto
@@ -94,6 +96,9 @@ class Filters:
     options: list[int] = field(default_factory=list)
     # Selected option ids grouped by attribute; filled in by `resolve`.
     groups: dict[int, list[int]] = field(default_factory=dict)
+    # Chosen Option values (ids), and the same by Option; filled in by `resolve`.
+    option_values: list[int] = field(default_factory=list)
+    value_groups: dict[int, list[int]] = field(default_factory=dict)
     # The winning Campaign percentage per Product, resolved once per request by
     # `resolve` so that the many pools of one listing do not each look the rules up.
     campaign_pct: Any = None
@@ -112,6 +117,13 @@ def resolve(f: Filters) -> Filters:
         f = replace(f, matches=search.engine_matches(f.q))
     if f.campaign_pct is None:
         f = replace(f, campaign_pct=campaign_pricing.percentage_sql())
+    if f.option_values and not f.value_groups:
+        value_groups: dict[int, list[int]] = {}
+        for option_id, value_id in OptionValue.objects.filter(
+            pk__in=f.option_values,
+        ).values_list("option_id", "pk"):
+            value_groups.setdefault(option_id, []).append(value_id)
+        f = replace(f, value_groups=value_groups)
     if not f.options or f.groups:
         return f
     groups: dict[int, list[int]] = {}
@@ -131,6 +143,7 @@ def _variants(
     *,
     colours: list[int] | None = None,
     sizes: list[str] | None = None,
+    value_groups: dict[int, list[int]] | None = None,
     in_stock: bool = False,
 ) -> QuerySet[VariantProfile]:
     """Variants meeting the given variant filters (a blank filter is not applied)."""
@@ -141,6 +154,15 @@ def _variants(
         qs = qs.filter(colour_id__in=colours)
     if sizes:
         qs = qs.filter(size__in=sizes)
+    for value_ids in (value_groups or {}).values():
+        qs = qs.filter(
+            Exists(
+                VariantOptionValue.objects.filter(
+                    variant=OuterRef("pk"),
+                    value_id__in=value_ids,
+                ),
+            ),
+        )
     if in_stock:
         qs = qs.filter(available__gt=0)
     return qs
@@ -236,6 +258,7 @@ def _with_matching_variant(
     variants = _variants(
         colours=f.colours if colours else None,
         sizes=f.sizes if sizes else None,
+        value_groups=f.value_groups,
         in_stock=f.in_stock,
     ).filter(parent=OuterRef("product_id"))
     return qs.filter(Exists(variants))
@@ -252,7 +275,7 @@ def matching(f: Filters) -> QuerySet[ProductProfile]:
 def _colour_facet(f: Filters) -> list[dict]:
     pool = _pool(f).values("product_id")
     rows = (
-        _variants(sizes=f.sizes, in_stock=f.in_stock)
+        _variants(sizes=f.sizes, value_groups=f.value_groups, in_stock=f.in_stock)
         .filter(parent__in=pool)
         .values("colour_id")
         .annotate(n=Count("parent", distinct=True))
@@ -275,7 +298,7 @@ def _colour_facet(f: Filters) -> list[dict]:
 def _size_facet(f: Filters) -> list[dict]:
     pool = _pool(f).values("product_id")
     rows = (
-        _variants(colours=f.colours, in_stock=f.in_stock)
+        _variants(colours=f.colours, value_groups=f.value_groups, in_stock=f.in_stock)
         .filter(parent__in=pool)
         .values("size")
         .annotate(n=Count("parent", distinct=True))
@@ -284,6 +307,71 @@ def _size_facet(f: Filters) -> list[dict]:
         ({"size": r["size"], "count": r["n"]} for r in rows),
         key=lambda s: (_SIZE_ORDER.get(s["size"], len(_SIZE_ORDER)), s["size"]),
     )
+
+
+def _chosen_values(f: Filters, option: Option) -> set[int]:
+    """The Option's values the Shopper chose, by id or by an old colour/size link."""
+    chosen = {v for v in f.option_values if v in set(f.value_groups.get(option.pk, ()))}
+    if option.meaning == OptionMeaning.COLOUR and f.colours:
+        codes = Colour.objects.filter(pk__in=f.colours).values("code")
+        chosen.update(option.values.filter(code__in=codes).values_list("pk", flat=True))
+    if option.meaning == OptionMeaning.SIZE and f.sizes:
+        wanted = {size.lower() for size in f.sizes}
+        chosen.update(v.pk for v in option.values.all() if v.name.lower() in wanted)
+    return chosen
+
+
+def _option_facets(f: Filters) -> list[dict]:
+    """One facet per Option the matching Products' Variants use, each value with the
+    Products it would show. Like the other facets, an Option's counts ignore its own
+    choice (and the old colour or size link of its kind) but respect every other
+    filter."""
+    pool = _pool(f).values("product_id")
+    present = (
+        VariantOptionValue.objects.filter(variant__parent__in=pool)
+        .values_list("option_id", flat=True)
+        .distinct()
+    )
+    facets = []
+    for option in (
+        Option.objects.filter(pk__in=present)
+        .annotate(first_position=Min("class_options__position"))
+        .order_by(F("first_position").asc(nulls_last=True), "pk")
+    ):
+        is_colour = option.meaning == OptionMeaning.COLOUR
+        variants = _variants(
+            colours=None if is_colour else f.colours,
+            sizes=None if option.meaning == OptionMeaning.SIZE else f.sizes,
+            value_groups={k: v for k, v in f.value_groups.items() if k != option.pk},
+            in_stock=f.in_stock,
+        ).filter(parent__in=pool)
+        counts = dict(
+            VariantOptionValue.objects.filter(option=option, variant__in=variants)
+            .values_list("value_id")
+            .annotate(n=Count("variant__parent", distinct=True))
+            .values_list("value_id", "n"),
+        )
+        chosen = _chosen_values(f, option)
+        values = [
+            {
+                "id": v.pk,
+                "name": v.name,
+                "hex_code": (v.hex_code or None) if is_colour else None,
+                "count": counts.get(v.pk, 0),
+                "selected": v.pk in chosen,
+            }
+            for v in option.values.filter(pk__in=counts.keys() | chosen)
+        ]
+        if values:
+            facets.append(
+                {
+                    "id": option.pk,
+                    "name": option.name,
+                    "meaning": option.meaning,
+                    "values": values,
+                },
+            )
+    return facets
 
 
 def _brand_facet(f: Filters) -> list[dict]:
@@ -645,6 +733,7 @@ def listing(f: Filters, *, sort: str = "newest", page: int = 1) -> dict:
             "brands": _brand_facet(f),
             "price": _price_range(f),
             "attributes": _attribute_facets(f),
+            "variant_options": _option_facets(f),
         },
     }
 
