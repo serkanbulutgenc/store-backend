@@ -95,12 +95,32 @@ class AttributeFacet(Schema):
     options: list[OptionFacet]
 
 
+class VariantOptionValueFacet(Schema):
+    id: int
+    name: str
+    hex_code: str | None = Field(description="The swatch; colour Options only.")
+    count: int
+    selected: bool = Field(
+        description="Chosen by `option_value`, or by an old `colour` or `size` link.",
+    )
+
+
+class VariantOptionFacet(Schema):
+    id: int
+    name: str
+    meaning: str = Field(description="colour, size, material, pattern or empty.")
+    values: list[VariantOptionValueFacet]
+
+
 class FacetsOut(Schema):
     colours: list[ColourFacet]
     sizes: list[SizeFacet]
     brands: list[BrandFacet]
     price: PriceFacet
     attributes: list[AttributeFacet]
+    variant_options: list[VariantOptionFacet] = Field(
+        description="One filter per Option the results use, in the class's order.",
+    )
 
 
 class ProductPageOut(Schema):
@@ -120,6 +140,13 @@ class ProductListQuery(Schema):
     option: list[int] = Field(
         default_factory=list,
         description="Attribute option ids: any of one attribute's, all attributes.",
+    )
+    option_value: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Variant Option value ids: any of one Option's, all Options, met by one "
+            "Variant. `colour` and `size` still filter."
+        ),
     )
     price_min: Decimal | None = Field(None, ge=0)
     price_max: Decimal | None = Field(None, ge=0)
@@ -151,6 +178,7 @@ def list_products(request, params: Query[ProductListQuery]):
         sizes=params.size,
         brands=params.brand,
         options=params.option,
+        option_values=params.option_value,
         price_min=params.price_min,
         price_max=params.price_max,
         in_stock=params.in_stock,
