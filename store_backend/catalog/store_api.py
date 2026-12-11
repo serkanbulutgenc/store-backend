@@ -236,9 +236,29 @@ class CrumbOut(Schema):
 class PagePhotoOut(Schema):
     id: int
     colour_id: int | None
+    option_value_id: int | None = Field(
+        description="The Photo-changing Option's value this Photo shows; none: all.",
+    )
     is_primary: bool
     alt: str
     sizes: list[ImageSizeOut]
+
+
+class OptionValueOut(Schema):
+    id: int
+    name: str
+    hex_code: str | None = Field(description="The swatch; colour Options only.")
+    sold_out: bool = Field(description="No Variant with this value can be bought.")
+
+
+class PageOptionOut(Schema):
+    id: int
+    name: str
+    meaning: str = Field(description="colour, size, material, pattern or empty.")
+    changes_photos: bool
+    values: list[OptionValueOut] = Field(
+        description="The values this Product's Variants use, in the Option's order.",
+    )
 
 
 class PageVariantOut(Schema):
@@ -249,6 +269,9 @@ class PageVariantOut(Schema):
     )
     colour: SwatchOut
     size: str
+    option_value_ids: list[int] = Field(
+        description="The Variant's value of each Option, in the class's Option order.",
+    )
     path: str = Field(
         description="The product page with this colour and size chosen.",
     )
@@ -268,6 +291,7 @@ class ProductDetailOut(ProductCardOut):
     colours: list[PageColourOut] = Field(
         description="Every colour of the Product; a card lists only those in stock.",
     )
+    options: list[PageOptionOut]
     description: str
     feed_group_id: str = Field(
         description="The Product's grouping of Variants in the Product feed.",

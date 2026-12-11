@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from oscar.apps.catalogue.models import ProductClass
 
+from store_backend.catalog.models import Option
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import catalog
@@ -41,21 +42,33 @@ def paths(client, slug):
     return {(v["colour"]["id"], v["size"]): v["path"] for v in variants}
 
 
-def test_a_variant_links_to_its_product_page_with_its_colour_and_size(client):
+def link(slug, *pairs):
+    """`/urun/<slug>?o<Option id>=<value id>` for each (Option name, value name)."""
+    query = "&".join(
+        f"o{option.pk}={option.values.get(name=value).pk}"
+        for option, value in (
+            (Option.objects.get(name=name), value) for name, value in pairs
+        )
+    )
+    return f"/urun/{slug}?{query}"
+
+
+def test_a_variant_links_to_its_product_page_with_a_value_of_every_option(client):
     black = catalog.create_colour("Siyah", "#000000")
     red = catalog.create_colour("Kırmızı", "#FF0000")
     published("Elbise", "Giyim", [(black, "M"), (red, "L")])
     assert paths(client, "elbise") == {
-        (black.pk, "M"): f"/urun/elbise?colour={black.pk}&size=M",
-        (red.pk, "L"): f"/urun/elbise?colour={red.pk}&size=L",
+        (black.pk, "M"): link("elbise", ("Renk", "Siyah"), ("Beden", "M")),
+        (red.pk, "L"): link("elbise", ("Renk", "Kırmızı"), ("Beden", "L")),
     }
 
 
-def test_a_size_with_a_space_is_encoded(client):
+def test_a_class_with_only_a_colour_links_by_colour_alone(client):
     black = catalog.create_colour("Siyah", "#000000")
     published("Çanta", "Aksesuar", [(black, "Tek Ebat")])
-    assert paths(client, "canta")[(black.pk, "Tek Ebat")] == (
-        f"/urun/canta?colour={black.pk}&size=Tek%20Ebat"
+    assert paths(client, "canta")[(black.pk, "Tek Ebat")] == link(
+        "canta",
+        ("Renk", "Siyah"),
     )
 
 
@@ -72,6 +85,8 @@ def test_the_link_follows_a_renamed_slug_and_ignores_the_sku(client, api_for):
     assert paths(client, "elbise")[(black.pk, "M")] == before
 
     catalog.rename_slug(product, "yeni-elbise")
-    assert paths(client, "yeni-elbise")[(black.pk, "M")] == (
-        f"/urun/yeni-elbise?colour={black.pk}&size=M"
+    assert paths(client, "yeni-elbise")[(black.pk, "M")] == link(
+        "yeni-elbise",
+        ("Renk", "Siyah"),
+        ("Beden", "M"),
     )

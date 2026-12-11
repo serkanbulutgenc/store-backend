@@ -12,7 +12,6 @@ import re
 from decimal import Decimal
 from decimal import InvalidOperation
 from typing import TYPE_CHECKING
-from urllib.parse import quote
 from urllib.parse import urlencode
 
 from django.db import IntegrityError
@@ -310,14 +309,14 @@ def product_path(slug: str) -> str:
     return f"/urun/{slug}"
 
 
-def variant_path(slug: str, colour_id: int, size: str) -> str:
-    """The product page opened with this colour and size chosen.
-
-    Colour is its ID and size its text, never the SKU, so editing a SKU or renaming a
-    colour leaves the link working. The canonical address stays `product_path`.
+def variant_path(slug: str, pairs: list[tuple[int, int]]) -> str:
+    """The product page opened with these Option values chosen: one `o<option id>`
+    parameter per Option, holding the value's ID. IDs, never names or the SKU, so
+    renaming a value or editing a SKU leaves the link working. (`option=` is taken: it
+    carries Attribute choices.) The canonical address stays `product_path`.
     """
-    query = urlencode({"colour": colour_id, "size": size}, quote_via=quote)
-    return f"{product_path(slug)}?{query}"
+    query = urlencode({f"o{option}": value for option, value in pairs})
+    return f"{product_path(slug)}?{query}" if query else product_path(slug)
 
 
 def kdv_rate_for(product: Product) -> Decimal:
