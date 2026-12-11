@@ -23,6 +23,7 @@ from oscar.core.prices import Price
 
 from store_backend.catalog.strategy import CURRENCY
 from store_backend.services import campaign_pricing
+from store_backend.services import line_options
 from store_backend.services import payment
 from store_backend.services import pricing
 from store_backend.services import stock
@@ -92,6 +93,7 @@ class _SnapshotOrderCreator(OrderCreator):
         order_line.unit_price_incl_tax = snap.unit_price_incl
         order_line.unit_price_excl_tax = snap.unit_price_excl
         order_line.save()
+        line_options.save(order_line, basket_line.product)
         won = self.priced[basket_line.pk].winner
         OrderLineSnapshot.objects.create(
             line=order_line,

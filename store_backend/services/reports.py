@@ -25,7 +25,6 @@ from django.db.models import F
 from django.db.models import Min
 from django.db.models import Q
 from django.db.models import Sum
-from django.db.models import Value
 from django.db.models.functions import Coalesce
 from django.db.models.functions import TruncDay
 from django.db.models.functions import TruncMonth
@@ -39,6 +38,7 @@ from oscar.apps.order.models import OrderDiscount
 from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Campaign
 from store_backend.services import audit
+from store_backend.services import line_options
 from store_backend.services import pricing
 from store_backend.services.accountant_export import safe
 from store_backend.services.order_context import PAYMENT_WINDOW
@@ -631,10 +631,6 @@ def _by_parent_product(prefix: str):
     return Coalesce(f"{prefix}product__parent_id", f"{prefix}product_id")
 
 
-def _by_size(prefix: str):
-    return Coalesce(f"{prefix}product__variant_profile__size", Value(""))
-
-
 def _ranked(found: dict, name) -> list[dict]:
     rows = [
         {
@@ -662,7 +658,7 @@ def _returns(period: Period) -> dict:
     shipped_orders = Order.objects.filter(pk__in=_shipped(period).values("pk"))
     products = _shipped_and_returned(shipped_orders, _by_parent_product)
     titles = _item_titles(products, {k: v["label"] for k, v in products.items()})
-    sizes = _shipped_and_returned(shipped_orders, _by_size)
+    sizes = _shipped_and_returned(shipped_orders, line_options.size_expression)
     before = period.before()
     return {
         "range": {"start": period.start, "end": period.end},

@@ -20,6 +20,7 @@ from store_backend.api.ratelimit import count_attempt
 from store_backend.services import basket_campaigns
 from store_backend.services import checkout as checkout_service
 from store_backend.services import contact
+from store_backend.services import line_options
 from store_backend.services import payment
 from store_backend.services import pricing
 from store_backend.services import shop_settings
@@ -167,16 +168,16 @@ def placed_summary(order) -> dict:
     order_lines = list(
         order.lines.select_related(
             "product__parent",
-            "product__variant_profile__colour",
-        ).order_by("pk"),
+        )
+        .prefetch_related("saved_options")
+        .order_by("pk"),
     )
     lines = [
         {
             "id": line.pk,
             "sku": line.partner_sku or line.upc,
             "title": line.product.parent.title,
-            "colour": line.product.variant_profile.colour.name,
-            "size": line.product.variant_profile.size,
+            **line_options.colour_and_size(line),
             "quantity": line.quantity,
             "unit_price": line.unit_price_incl_tax,
             "line_total": line.line_price_before_discounts_incl_tax,

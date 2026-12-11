@@ -22,6 +22,7 @@ from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
 from store_backend.services import bulk
 from store_backend.services import invoicing
+from store_backend.services import line_options
 from store_backend.services import order_ops
 from store_backend.services import payment
 from store_backend.services import pricing
@@ -276,8 +277,7 @@ def _lines(order) -> list[dict]:
         {
             "sku": line.partner_sku or line.upc,
             "title": line.product.parent.title,
-            "colour": line.product.variant_profile.colour.name,
-            "size": line.product.variant_profile.size,
+            **line_options.colour_and_size(line),
             "quantity": line.quantity,
             "unit_price": line.unit_price_incl_tax,
             "line_total": line.line_price_incl_tax,

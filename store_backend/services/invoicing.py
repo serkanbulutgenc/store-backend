@@ -19,6 +19,7 @@ from django.utils import timezone
 from store_backend.api.errors import ConflictError
 from store_backend.api.errors import UnprocessableError
 from store_backend.services import audit
+from store_backend.services import line_options
 from store_backend.services import order_ops
 from store_backend.services import pricing
 from store_backend.shop.models import Invoice
@@ -210,8 +211,8 @@ def sheet(order: Order) -> dict:
 
 
 def _describe(line) -> str:
-    profile = line.product.variant_profile
-    return f"{line.product.parent.title} {profile.colour.name} {profile.size}".strip()
+    options = line_options.colour_and_size(line).values()
+    return " ".join(part for part in (line.product.parent.title, *options) if part)
 
 
 def _unit_excl(snap) -> Decimal:

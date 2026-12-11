@@ -15,6 +15,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from store_backend.services import basket_campaigns
+from store_backend.services import line_options
 from store_backend.services import payment
 from store_backend.services import pre_information
 from store_backend.services import tracking
@@ -44,8 +45,7 @@ def build(order: Order, store: StoreSettings) -> dict[str, Any]:
     lines = [
         {
             "title": line.product.parent.title,
-            "colour": line.product.variant_profile.colour.name,
-            "size": line.product.variant_profile.size,
+            **line_options.colour_and_size(line),
             "quantity": line.quantity,
             "total": pre_information.format_try(
                 line.line_price_before_discounts_incl_tax,
