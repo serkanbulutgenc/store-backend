@@ -94,6 +94,41 @@ def test_owner_with_totp_gets_every_permission(owner, api_for):
     assert body["permissions"] == sorted(expected)
 
 
+# --- The store's release -----------------------------------------------------------
+
+
+def test_the_owner_sees_which_release_the_store_runs(owner, api_for, settings):
+    settings.STORE_RELEASE = "v0.22.0"
+
+    body = api_for(owner, enrol=True).get("/api/admin/me").json()
+
+    assert body["release"] == "v0.22.0"
+
+
+def test_staff_do_not_see_the_release(staff_user, api_for, settings):
+    settings.STORE_RELEASE = "v0.22.0"
+
+    body = api_for(staff_user).get("/api/admin/me").json()
+
+    assert body["release"] is None
+
+
+def test_an_owner_without_totp_does_not_see_the_release_yet(owner, api_for, settings):
+    settings.STORE_RELEASE = "v0.22.0"
+
+    body = api_for(owner).get("/api/admin/me").json()
+
+    assert body["release"] is None
+
+
+def test_with_no_release_name_there_is_none_to_show(owner, api_for, settings):
+    settings.STORE_RELEASE = ""
+
+    body = api_for(owner, enrol=True).get("/api/admin/me").json()
+
+    assert body["release"] is None
+
+
 def test_owner_with_totp_must_pass_the_second_factor_at_login(owner, log_in):
     enrol_totp(owner)
 
