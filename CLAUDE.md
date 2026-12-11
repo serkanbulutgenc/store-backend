@@ -16,7 +16,7 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 
 - `dev` is the default branch. Branch from `dev`, open PRs into `dev`, squash merge.
 - `main` changes only through a `dev` -> `main` PR merged with a merge commit; never push to `main` directly. A merge to `main` publishes `sha-<commit>` images.
-- Versions are git tags (`vX.Y.Z`) cut by the manual **Release** workflow on `main`. Do not edit version files by hand.
+- This repo is not versioned: do not tag it or edit version files. A Release is a tag in `store-infra` naming the `sha-` images (its README, "Releases").
 - Both branches are protected by rulesets (PR plus passing checks, no force-push, no bypass). Do not loosen them without asking.
 - Dependabot PRs target `dev`.
-- Background: `store-infra/docs/adr/0001-dev-branch-and-tag-versioning.md`.
+- Background: `store-infra/docs/adr/0001-dev-branch-and-tag-versioning.md` (branches) and `0004-one-version-number-per-release.md` (versions).

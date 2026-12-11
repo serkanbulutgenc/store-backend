@@ -1,14 +1,12 @@
 name: Publish image
 
-# Versioned images for the deploy script. Every merge to main is published as
-# sha-<commit>; a pushed v* tag is published under that tag too. Production never
-# runs `latest`, so none is pushed.
+# Images for store-infra's Releases. Every merge to main is published as sha-<commit>;
+# a Release names those. Production never runs `latest`, so none is pushed.
 on:
   push:
     branches: ['main']
-    tags: ['v*']
     paths-ignore: ['docs/**']
-  # The Release workflow dispatches this on the new tag (a tag pushed with GITHUB_TOKEN starts nothing).
+  # Run by hand to publish an image again.
   workflow_dispatch:
 
 concurrency:
@@ -39,7 +37,6 @@ jobs:
           images: ghcr.io/${{ github.repository_owner }}/store-backend
           tags: |
             type=sha,prefix=sha-,format=short
-            type=ref,event=tag
 
       - uses: docker/build-push-action@v7
         with:
