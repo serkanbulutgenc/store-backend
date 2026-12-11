@@ -5,6 +5,7 @@ from datetime import date
 from datetime import datetime
 from typing import Literal
 
+from django.conf import settings
 from ninja import Field
 from ninja import Query
 from ninja import Router
@@ -29,6 +30,7 @@ class MeOut(Schema):
     permissions: list[str]
     mfa_required: bool
     mfa_enrolled: bool
+    release: str | None
 
 
 class StaffUserOut(Schema):
@@ -97,14 +99,19 @@ def get_me(request):
     still enforces every permission. An Owner without TOTP gets an empty list.
     """
     user = request.auth
+    role = accounts.role(user)
     return {
         "id": user.pk,
         "email": user.email,
         "name": user.name,
-        "role": accounts.role(user),
+        "role": role,
         "permissions": accounts.usable_permissions(user),
         "mfa_required": accounts.mfa_required(user),
         "mfa_enrolled": accounts.mfa_enrolled(user),
+        # Only the Owner, once two-factor is set up; None too when no name is set.
+        "release": (settings.STORE_RELEASE or None)
+        if role == "owner" and not accounts.mfa_blocked(user)
+        else None,
     }
 
 

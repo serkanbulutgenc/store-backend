@@ -283,6 +283,9 @@ STOREFRONT_URL = env("STOREFRONT_URL", default="http://localhost:3000")
 # Shared secret the relay's bounce/complaint webhook sends as a Bearer token.
 # Empty: the webhook refuses everything.
 EMAIL_WEBHOOK_SECRET = env("EMAIL_WEBHOOK_SECRET", default="")
+# The Release this Installation runs, set by store-infra's deploy script. The images do not
+# know the number. Empty in development and on a server not yet on releases.
+STORE_RELEASE = env("STORE_RELEASE", default="")
 
 # ADMIN
 # ------------------------------------------------------------------------------
