@@ -1774,6 +1774,43 @@
         "title": "OptionFacet",
         "type": "object"
       },
+      "OptionValueOut": {
+        "properties": {
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The swatch; colour Options only.",
+            "title": "Hex Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sold_out": {
+            "description": "No Variant with this value can be bought.",
+            "title": "Sold Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hex_code",
+          "sold_out"
+        ],
+        "title": "OptionValueOut",
+        "type": "object"
+      },
       "OrderAddressOut": {
         "properties": {
           "full_name": {
@@ -1980,6 +2017,44 @@
         "title": "PageColourOut",
         "type": "object"
       },
+      "PageOptionOut": {
+        "properties": {
+          "changes_photos": {
+            "title": "Changes Photos",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "meaning": {
+            "description": "colour, size, material, pattern or empty.",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "description": "The values this Product's Variants use, in the Option's order.",
+            "items": {
+              "$ref": "#/components/schemas/OptionValueOut"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "meaning",
+          "changes_photos",
+          "values"
+        ],
+        "title": "PageOptionOut",
+        "type": "object"
+      },
       "PagePhotoOut": {
         "properties": {
           "alt": {
@@ -2005,6 +2080,18 @@
             "title": "Is Primary",
             "type": "boolean"
           },
+          "option_value_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Photo-changing Option's value this Photo shows; none: all.",
+            "title": "Option Value Id"
+          },
           "sizes": {
             "items": {
               "$ref": "#/components/schemas/ImageSizeOut"
@@ -2016,6 +2103,7 @@
         "required": [
           "id",
           "colour_id",
+          "option_value_id",
           "is_primary",
           "alt",
           "sizes"
@@ -2063,6 +2151,14 @@
           "in_stock": {
             "title": "In Stock",
             "type": "boolean"
+          },
+          "option_value_ids": {
+            "description": "The Variant's value of each Option, in the class's Option order.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Option Value Ids",
+            "type": "array"
           },
           "path": {
             "description": "The product page with this colour and size chosen.",
@@ -2118,6 +2214,7 @@
           "gtin",
           "colour",
           "size",
+          "option_value_ids",
           "path",
           "price",
           "shelf_price",
@@ -2517,6 +2614,13 @@
             ],
             "title": "Old Price"
           },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PageOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
           "photos": {
             "items": {
               "$ref": "#/components/schemas/PagePhotoOut"
@@ -2595,6 +2699,7 @@
           "colours",
           "rating_average",
           "rating_count",
+          "options",
           "description",
           "feed_group_id",
           "brand",

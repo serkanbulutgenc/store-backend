@@ -269,7 +269,7 @@ def _sale_fields(
 def entries() -> list[dict[str, str | list[str]]]:
     profiles = _profiles()
     parent_ids = [p.product_id for p in profiles]
-    variants = browse.variants_by_product(parent_ids)
+    variants = browse.variants_by_product(parent_ids, with_options=True)
     photos = browse.photos_by_product(parent_ids)
     profiles = [
         p
@@ -302,7 +302,7 @@ def entries() -> list[dict[str, str | list[str]]]:
                 "title": _title(product.title, v["colour"].name, v["size"]),
                 "description": plain_text(product.description or ""),
                 "link": _absolute(
-                    catalog.variant_path(profile.slug, v["colour"].pk, v["size"]),
+                    catalog.variant_path(profile.slug, browse.option_pairs(v)),
                 ),
                 "price": _price(browse.variant_shelf(v, profile)),
                 "availability": "in_stock" if v["available"] > 0 else "out_of_stock",

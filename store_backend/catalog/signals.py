@@ -14,6 +14,8 @@ from oscar.apps.order.models import Line
 
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import ProductClassProfile
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import VariantProfile
@@ -127,3 +129,48 @@ def create_category_profile(sender, instance: Category, created, **kwargs) -> No
         category=instance,
         defaults={"sort_order": top + 1},
     )
+
+
+# --- Options mirror Colours, sizes, Variants and Photos (store-infra#347) -----------
+
+
+@receiver(post_save, sender=Colour)
+def mirror_colour(sender, instance: Colour, **kwargs) -> None:
+    if not kwargs.get("raw"):
+        from store_backend.services import options  # noqa: PLC0415
+
+        options.sync_colour(instance)
+
+
+@receiver(post_delete, sender=Colour)
+def mirror_colour_delete(sender, instance: Colour, **kwargs) -> None:
+    from store_backend.services import options  # noqa: PLC0415
+
+    options.drop_colour(instance)
+
+
+@receiver(post_save, sender=VariantProfile)
+def mirror_variant(sender, instance: VariantProfile, **kwargs) -> None:
+    if not kwargs.get("raw"):
+        from store_backend.services import options  # noqa: PLC0415
+
+        options.sync_variant(instance)
+
+
+@receiver(post_save, sender=ProductPhoto)
+def mirror_photo(sender, instance: ProductPhoto, **kwargs) -> None:
+    if not kwargs.get("raw"):
+        from store_backend.services import options  # noqa: PLC0415
+
+        options.sync_photo(instance)
+
+
+@receiver(post_save, sender=ProductClassProfile)
+def mirror_class(sender, instance: ProductClassProfile, **kwargs) -> None:
+    """A class saved while the store has Options picks them; a new store has none."""
+    if kwargs.get("raw"):
+        return
+    from store_backend.services import options  # noqa: PLC0415
+
+    if Option.objects.exists():
+        options.sync_class(instance.product_class)

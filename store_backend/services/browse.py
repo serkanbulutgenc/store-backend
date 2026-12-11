@@ -42,11 +42,15 @@ from store_backend.catalog.models import AttributeOption
 from store_backend.catalog.models import AttributeValue
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import CategoryProfile
+from store_backend.catalog.models import ClassOption
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import OptionMeaning
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import SlugRedirect
+from store_backend.catalog.models import VariantOptionValue
 from store_backend.catalog.models import VariantProfile
 from store_backend.catalog.sizes import SIZES
 from store_backend.services import attributes
@@ -427,6 +431,63 @@ def page_colours(variants: list) -> list[dict]:
     ]
 
 
+def page_options(product, variants: list) -> list[dict]:
+    """The class's Options in order, each with the values this Product's Variants use.
+    `variants` come from `variants_by_product(with_options=True)`."""
+    picks = (
+        ClassOption.objects.filter(product_class_id=product.product_class_id)
+        .select_related("option")
+        .order_by("position")
+    )
+    options = []
+    for pick in picks:
+        used: dict[int, OptionValue] = {}
+        sold_out: dict[int, bool] = {}
+        for v in variants:
+            value = v["option_values"].get(pick.option_id)
+            if value is not None:
+                used[value.pk] = value
+                sold_out[value.pk] = (
+                    sold_out.get(value.pk, True) and v["available"] <= 0
+                )
+        is_colour = pick.option.meaning == OptionMeaning.COLOUR
+        options.append(
+            {
+                "id": pick.option_id,
+                "name": pick.option.name,
+                "meaning": pick.option.meaning,
+                "changes_photos": pick.changes_photos,
+                "values": [
+                    {
+                        "id": value.pk,
+                        "name": value.name,
+                        "hex_code": (value.hex_code or None) if is_colour else None,
+                        "sold_out": sold_out[value.pk],
+                    }
+                    for value in sorted(
+                        used.values(),
+                        key=lambda value: (value.sort_order, value.pk),
+                    )
+                ],
+            },
+        )
+    return options
+
+
+def option_value_ids(variant: dict, options: list[dict]) -> list[int]:
+    """The Variant's value of each Option, in the class's order."""
+    return [
+        variant["option_values"][o["id"]].pk
+        for o in options
+        if o["id"] in variant["option_values"]
+    ]
+
+
+def option_pairs(variant: dict) -> list[tuple[int, int]]:
+    """(Option id, value id) pairs, for a link that opens the page on this Variant."""
+    return sorted((o, value.pk) for o, value in variant["option_values"].items())
+
+
 def variant_shelf(variant: dict, profile: ProductProfile) -> Decimal:
     override = variant["price_override"]
     return override if override is not None else profile.shelf_price
@@ -439,7 +500,11 @@ def variant_price(variant: dict, profile: ProductProfile) -> Decimal:
     return campaign_pricing.discounted(shelf, profile.campaign_pct)
 
 
-def variants_by_product(parent_ids: list[int]) -> dict[int, list[dict]]:
+def variants_by_product(
+    parent_ids: list[int],
+    *,
+    with_options: bool = False,
+) -> dict[int, list[dict]]:
     out: dict[int, list[dict]] = {pk: [] for pk in parent_ids}
     rows = (
         _variants()
@@ -460,6 +525,15 @@ def variants_by_product(parent_ids: list[int]) -> dict[int, list[dict]]:
                 "price_override": v.price_override,
             },
         )
+    if with_options:
+        found: dict[int, dict[int, OptionValue]] = {}
+        for link in VariantOptionValue.objects.filter(
+            variant__parent_id__in=parent_ids,
+        ).select_related("variant", "value"):
+            found.setdefault(link.variant.product_id, {})[link.option_id] = link.value
+        for rows in out.values():
+            for v in rows:
+                v["option_values"] = found.get(v["id"], {})
     return out
 
 
@@ -716,7 +790,7 @@ def detail(slug: str) -> dict:
             raise NotFoundError
         return detail(current)
     product = profile.product
-    variants = variants_by_product([product.pk])[product.pk]
+    variants = variants_by_product([product.pk], with_options=True)[product.pk]
     photos = photos_by_product([product.pk])[product.pk]
     card = product_card(
         profile,
@@ -727,9 +801,11 @@ def detail(slug: str) -> dict:
     category = categories.visible().filter(productcategory__product=product).first()
     crumbs = [*category.get_ancestors(), category] if category is not None else []
     threshold = profile.low_stock_threshold
+    options = page_options(product, variants)
     return {
         **card,
         "colours": page_colours(variants),
+        "options": options,
         "description": product.description or "",
         "feed_group_id": catalog.feed_group_id(product.pk),
         "brand": (
@@ -744,7 +820,11 @@ def detail(slug: str) -> dict:
         "breadcrumbs": [{"name": c.name, "slug": c.slug} for c in crumbs],
         "is_hygiene": product.product_class.profile.is_hygiene,
         "has_size_guide": size_guides.effective_guide(profile) is not None,
-        "fit_note": profile.fit_note,
+        "fit_note": (
+            profile.fit_note
+            if size_guides.has_size_option(product.product_class_id)
+            else ""
+        ),
         "attributes": attributes.blocks_for(product),
         "variants": [
             {
@@ -757,7 +837,8 @@ def detail(slug: str) -> dict:
                     "hex_code": v["colour"].hex_code,
                 },
                 "size": v["size"],
-                "path": catalog.variant_path(profile.slug, v["colour"].pk, v["size"]),
+                "option_value_ids": option_value_ids(v, options),
+                "path": catalog.variant_path(profile.slug, option_pairs(v)),
                 "price": variant_price(v, profile),
                 "shelf_price": variant_shelf(v, profile)
                 if profile.campaign_pct
@@ -775,6 +856,7 @@ def detail(slug: str) -> dict:
             {
                 "id": p.pk,
                 "colour_id": p.colour_id,
+                "option_value_id": p.option_value_id,
                 "is_primary": p.is_primary,
                 **(card_image([p]) or {"alt": "", "sizes": []}),
             }

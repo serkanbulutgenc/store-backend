@@ -10,6 +10,7 @@ from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.catalog.models import Campaign
 from store_backend.catalog.models import CategoryProfile
+from store_backend.catalog.models import Option
 from store_backend.catalog.models import ProductClassProfile
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
@@ -107,8 +108,12 @@ def test_an_entry_describes_its_variant_for_google(client, settings):
     entry = one(client)
     assert entry["title"] == "Yazlık Elbise - Kırmızı, M"
     assert entry["description"] == "Hafif kumaş\n\n- pamuk\n- bakım"
+    renk = Option.objects.get(name="Renk")
+    beden = Option.objects.get(name="Beden")
     assert entry["link"] == (
-        f"https://aura.example/urun/yazlik-elbise?colour={red.pk}&size=M"
+        f"https://aura.example/urun/yazlik-elbise"
+        f"?o{renk.pk}={renk.values.get(name='Kırmızı').pk}"
+        f"&o{beden.pk}={beden.values.get(name='M').pk}"
     )
     assert entry["image_link"] == "https://aura.example/media/products/test.jpg"
     assert entry["availability"] == "in_stock"

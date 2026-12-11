@@ -280,6 +280,132 @@ class VariantProfile(models.Model):
         return self.sku
 
 
+class OptionMeaning(models.TextChoices):
+    """What the feed, swatches and Size guide read; names are free text (ADR 0018)."""
+
+    COLOUR = "colour", "Colour"
+    SIZE = "size", "Size"
+    MATERIAL = "material", "Material"
+    PATTERN = "pattern", "Pattern"
+
+
+class Option(models.Model):
+    """A way Variants differ, shared by the whole store: Renk, Beden, Numara."""
+
+    name = models.CharField(max_length=64)
+    meaning = models.CharField(max_length=16, choices=OptionMeaning, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="catalog_option_name"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class OptionValue(models.Model):
+    """One entry of an Option, such as Kırmızı or M."""
+
+    option = models.ForeignKey(Option, on_delete=models.CASCADE, related_name="values")
+    name = models.CharField(max_length=64)
+    code = models.CharField(max_length=16, help_text="Joined into SKUs.")
+    hex_code = models.CharField(
+        max_length=7,
+        blank=True,
+        help_text="Swatch of a colour Option.",
+    )
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                "option",
+                Lower("name"),
+                name="catalog_option_value_name",
+            ),
+            models.UniqueConstraint("option", "code", name="catalog_option_value_code"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ClassOption(models.Model):
+    """One of the zero to three Options a Product class picks, in order."""
+
+    product_class = models.ForeignKey(
+        "catalogue.ProductClass",
+        on_delete=models.CASCADE,
+        related_name="class_options",
+    )
+    option = models.ForeignKey(
+        Option,
+        on_delete=models.PROTECT,
+        related_name="class_options",
+    )
+    position = models.PositiveSmallIntegerField()
+    changes_photos = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["product_class", "position"]
+        constraints = [
+            models.UniqueConstraint(
+                "product_class",
+                "option",
+                name="catalog_class_option_once",
+            ),
+            models.UniqueConstraint(
+                "product_class",
+                "position",
+                name="catalog_class_option_position",
+            ),
+            models.CheckConstraint(
+                condition=Q(position__lt=3),
+                name="catalog_class_option_max_three",
+            ),
+            models.UniqueConstraint(
+                "product_class",
+                condition=Q(changes_photos=True),
+                name="catalog_class_one_photo_option",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.product_class}: {self.option}"
+
+
+class VariantOptionValue(models.Model):
+    """A Variant's value for one Option; one per Option of its class."""
+
+    variant = models.ForeignKey(
+        VariantProfile,
+        on_delete=models.CASCADE,
+        related_name="option_values",
+    )
+    option = models.ForeignKey(Option, on_delete=models.PROTECT, related_name="+")
+    value = models.ForeignKey(
+        OptionValue,
+        on_delete=models.PROTECT,
+        related_name="variant_values",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                "variant",
+                "option",
+                name="catalog_variant_option_once",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.variant_id} {self.value}"
+
+
 class ProductPhoto(models.Model):
     """A photo of a Product, optionally tagged with a Colour.
 
@@ -300,6 +426,15 @@ class ProductPhoto(models.Model):
     )
     colour = models.ForeignKey(
         Colour,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    # The same tag on the new tables (store-infra#347): a value of the Photo-changing
+    # Option. `colour` goes once nothing reads it.
+    option_value = models.ForeignKey(
+        "OptionValue",
         null=True,
         blank=True,
         on_delete=models.PROTECT,
