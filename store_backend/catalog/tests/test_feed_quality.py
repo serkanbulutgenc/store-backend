@@ -9,6 +9,7 @@ import pytest
 from defusedxml import ElementTree
 
 from store_backend.catalog.models import Campaign
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import VariantProfile
 from store_backend.catalog.tests.test_google_feed import items
 from store_backend.catalog.tests.test_google_feed import make_product
@@ -200,3 +201,22 @@ def test_a_line_with_a_pipe_above_a_list_is_not_a_table(client, black):
 )
 def test_only_a_pair_of_asterisks_around_text_is_formatting(markdown, text):
     assert plain_text(markdown) == text
+
+
+def test_colour_and_size_are_the_names_of_the_options_values(client, black):
+    make_product("Keten Elbise", [(black, "M", 1)])
+    OptionValue.objects.filter(name="Siyah").update(name="Gece")
+    OptionValue.objects.filter(name="M").update(name="Orta")
+    (entry,) = items(client)
+    assert entry["color"] == "Gece"
+    assert entry["size"] == "Orta"
+    assert entry["title"] == "Keten Elbise - Gece, Orta"
+
+
+def test_feed_ids_and_groups_follow_the_variants_not_the_options(client, black):
+    product, _ = make_product("Keten Elbise", [(black, "M", 1)])
+    (before,) = items(client)
+    OptionValue.objects.filter(name="M").update(name="Orta")
+    (after,) = items(client)
+    assert after["id"] == before["id"]
+    assert after["item_group_id"] == before["item_group_id"] == f"p{product.pk}"

@@ -132,7 +132,7 @@ def test_a_sold_out_variant_is_out_of_stock(client):
     assert one(client)["availability"] == "out_of_stock"
 
 
-def test_a_one_size_variant_says_so(client):
+def test_a_one_size_variant_sends_no_size(client):
     red = catalog.create_colour("Kırmızı", "#FF0000")
     product = catalog.create_product(
         title="Çanta",
@@ -149,7 +149,10 @@ def test_a_one_size_variant_says_so(client):
     ProductProfile.objects.filter(product=product).update(
         status=ProductStatus.PUBLISHED,
     )
-    assert one(client)["size"] == "one_size"
+    entry = one(client)
+    assert "size" not in entry
+    assert entry["color"] == "Kırmızı"
+    assert "one_size" not in entry.values()
 
 
 def test_a_google_category_is_sent_when_the_category_has_one(client):
