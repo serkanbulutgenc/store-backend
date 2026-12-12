@@ -5,8 +5,10 @@ from oscar.apps.catalogue.models import ProductClass
 from oscar.apps.order.models import Order
 
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
+from store_backend.catalog.models import VariantOptionValue
 from store_backend.catalog.models import VariantProfile
 from store_backend.messaging.models import Message
 from store_backend.services import catalog
@@ -139,7 +141,6 @@ def saved(placed):
         ("Giyim", "S", "Beden"),
         ("Ayakkabı", "38", "Numara"),
         ("Sütyen", "75B", "Sütyen bedeni"),
-        ("Aksesuar", "Tek Ebat", "Beden"),
     ],
 )
 def test_an_order_line_saves_its_options(shop, class_name, size, option):
@@ -148,11 +149,23 @@ def test_an_order_line_saves_its_options(shop, class_name, size, option):
     assert saved(placed) == [("Renk", "Siyah", "colour"), (option, size, "size")]
 
 
+def test_a_one_size_line_saves_no_size(shop):
+    """A one-size class has no size Option, so its lines have none to save."""
+    placed = place(sold_as("Aksesuar", "Tek Ebat"))
+
+    assert saved(placed) == [("Renk", "Siyah", "colour")]
+
+
 def test_a_line_with_nothing_saved_reads_the_live_variant(shop, placed, staff, boss):
     """Only possible for an Order placed while rolled back to an older release."""
     deliver(staff, placed["number"])
     Order.objects.get(number=placed["number"]).lines.get().saved_options.all().delete()
     rename_and_resize(shop[1]["M"])
+    xxl = OptionValue.objects.get(option__name="Beden", name="XXL")
+    VariantOptionValue.objects.filter(
+        variant__product=shop[1]["M"],
+        option__name="Beden",
+    ).update(value=xxl)
 
     body = Guest().get(f"{LINK}/{placed['tracking_token']}").json()
 

@@ -7,6 +7,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from typing import Any
 
+from store_backend.catalog.models import ClassOption
+from store_backend.catalog.models import OptionMeaning
 from store_backend.catalog.sizes import sizes_for
 from store_backend.services import attributes
 from store_backend.services import campaign_pricing
@@ -18,6 +20,7 @@ from store_backend.services import gtin
 from store_backend.services import media
 from store_backend.services import stock
 from store_backend.services import stock_alerts
+from store_backend.services import variant_options
 
 if TYPE_CHECKING:
     from oscar.apps.catalogue.models import Category
@@ -27,6 +30,7 @@ if TYPE_CHECKING:
     from store_backend.catalog.models import Brand
     from store_backend.catalog.models import CategoryProfile
     from store_backend.catalog.models import Colour
+    from store_backend.catalog.models import OptionValue
     from store_backend.catalog.models import ProductPhoto
 
 
@@ -123,8 +127,40 @@ def category_image_dict(p: CategoryProfile) -> dict | None:
     }
 
 
+def class_option_dicts(pc: ProductClass) -> list[dict]:
+    """The class's Options in order, each with its values for a picker."""
+    picks = (
+        ClassOption.objects.filter(product_class=pc)
+        .select_related("option")
+        .prefetch_related("option__values")
+        .order_by("position")
+    )
+    out = []
+    for pick in picks:
+        is_colour = pick.option.meaning == OptionMeaning.COLOUR
+        out.append(
+            {
+                "id": pick.option_id,
+                "name": pick.option.name,
+                "meaning": pick.option.meaning,
+                "changes_photos": pick.changes_photos,
+                "values": [
+                    {
+                        "id": v.pk,
+                        "name": v.name,
+                        "hex_code": (v.hex_code or None) if is_colour else None,
+                        "is_active": v.is_active,
+                    }
+                    for v in pick.option.values.all()
+                ],
+            },
+        )
+    return out
+
+
 def product_class_dict(pc: ProductClass, product_count: int | None = None) -> dict:
     return {
+        "options": class_option_dicts(pc),
         "id": pc.pk,
         "name": pc.name,
         "size_scheme": pc.profile.size_scheme,
@@ -160,8 +196,9 @@ def variant_dict(v: Product, waiting: int | None = None) -> dict:
         "barcode_is_valid_gtin": (
             None if not vp.barcode else gtin.is_valid_gtin(vp.barcode)
         ),
-        "colour": colour_dict(vp.colour),
+        "colour": colour_dict(vp.colour) if vp.colour else None,
         "size": vp.size,
+        "options": variant_options.of_variant(v),
         "price_override": vp.price_override,
         "stock": {
             "on_hand": on_hand,
@@ -241,16 +278,46 @@ def list_dict(p: Product, winners: dict[int, campaign_pricing.Winner]) -> dict:
 
 
 def low_stock_dict(v: Product) -> dict:
+    options = variant_options.of_variant(v)
     return {
         "variant_id": v.pk,
         "product_id": v.parent_id,
         "product_title": v.parent.title,
         "sku": v.variant_profile.sku,
-        "colour": v.variant_profile.colour.name,
+        "colour": variant_options.colour_of(options)["name"],
         "size": v.variant_profile.size,
+        "options": options,
         "on_hand": v.free,
         "threshold": v.parent.profile.low_stock_threshold,
     }
+
+
+def _value_dict(value: OptionValue | None) -> dict | None:
+    if value is None:
+        return None
+    is_colour = value.option.meaning == OptionMeaning.COLOUR
+    return {
+        "id": value.pk,
+        "name": value.name,
+        "hex_code": (value.hex_code or None) if is_colour else None,
+    }
+
+
+def value_dicts(values: list[OptionValue]) -> list[dict]:
+    """Option values as a Variant lists them, for a combination that was skipped."""
+    return [
+        {
+            "option_id": v.option_id,
+            "value_id": v.pk,
+            "name": v.option.name,
+            "value": v.name,
+            "meaning": v.option.meaning,
+            "hex_code": (v.hex_code or None)
+            if v.option.meaning == OptionMeaning.COLOUR
+            else None,
+        }
+        for v in values
+    ]
 
 
 def image_dict(image: ProductPhoto) -> dict:
@@ -258,6 +325,7 @@ def image_dict(image: ProductPhoto) -> dict:
         "id": image.pk,
         "product_id": image.product_id,
         "colour": colour_dict(image.colour) if image.colour else None,
+        "option_value": _value_dict(image.option_value),
         "sort_order": image.sort_order,
         "is_primary": image.is_primary,
         "status": image.status,

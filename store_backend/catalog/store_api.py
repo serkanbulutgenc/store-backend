@@ -95,12 +95,32 @@ class AttributeFacet(Schema):
     options: list[OptionFacet]
 
 
+class VariantOptionValueFacet(Schema):
+    id: int
+    name: str
+    hex_code: str | None = Field(description="The swatch; colour Options only.")
+    count: int
+    selected: bool = Field(
+        description="Chosen by `option_value`, or by an old `colour` or `size` link.",
+    )
+
+
+class VariantOptionFacet(Schema):
+    id: int
+    name: str
+    meaning: str = Field(description="colour, size, material, pattern or empty.")
+    values: list[VariantOptionValueFacet]
+
+
 class FacetsOut(Schema):
     colours: list[ColourFacet]
     sizes: list[SizeFacet]
     brands: list[BrandFacet]
     price: PriceFacet
     attributes: list[AttributeFacet]
+    variant_options: list[VariantOptionFacet] = Field(
+        description="One filter per Option the results use, in the class's order.",
+    )
 
 
 class ProductPageOut(Schema):
@@ -120,6 +140,13 @@ class ProductListQuery(Schema):
     option: list[int] = Field(
         default_factory=list,
         description="Attribute option ids: any of one attribute's, all attributes.",
+    )
+    option_value: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Variant Option value ids: any of one Option's, all Options, met by one "
+            "Variant. `colour` and `size` still filter."
+        ),
     )
     price_min: Decimal | None = Field(None, ge=0)
     price_max: Decimal | None = Field(None, ge=0)
@@ -151,6 +178,7 @@ def list_products(request, params: Query[ProductListQuery]):
         sizes=params.size,
         brands=params.brand,
         options=params.option,
+        option_values=params.option_value,
         price_min=params.price_min,
         price_max=params.price_max,
         in_stock=params.in_stock,
@@ -236,9 +264,29 @@ class CrumbOut(Schema):
 class PagePhotoOut(Schema):
     id: int
     colour_id: int | None
+    option_value_id: int | None = Field(
+        description="The Photo-changing Option's value this Photo shows; none: all.",
+    )
     is_primary: bool
     alt: str
     sizes: list[ImageSizeOut]
+
+
+class OptionValueOut(Schema):
+    id: int
+    name: str
+    hex_code: str | None = Field(description="The swatch; colour Options only.")
+    sold_out: bool = Field(description="No Variant with this value can be bought.")
+
+
+class PageOptionOut(Schema):
+    id: int
+    name: str
+    meaning: str = Field(description="colour, size, material, pattern or empty.")
+    changes_photos: bool
+    values: list[OptionValueOut] = Field(
+        description="The values this Product's Variants use, in the Option's order.",
+    )
 
 
 class PageVariantOut(Schema):
@@ -247,8 +295,11 @@ class PageVariantOut(Schema):
     gtin: str | None = Field(
         description="The barcode, when a Product feed would send it as a GTIN.",
     )
-    colour: SwatchOut
-    size: str
+    colour: SwatchOut | None = Field(description="Only with a colour Option.")
+    size: str = Field(description="Empty without a size Option.")
+    option_value_ids: list[int] = Field(
+        description="The Variant's value of each Option, in the class's Option order.",
+    )
     path: str = Field(
         description="The product page with this colour and size chosen.",
     )
@@ -268,6 +319,7 @@ class ProductDetailOut(ProductCardOut):
     colours: list[PageColourOut] = Field(
         description="Every colour of the Product; a card lists only those in stock.",
     )
+    options: list[PageOptionOut]
     description: str
     feed_group_id: str = Field(
         description="The Product's grouping of Variants in the Product feed.",

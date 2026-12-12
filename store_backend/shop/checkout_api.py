@@ -111,11 +111,19 @@ def _address(data: AddressIn | None) -> contact.Address | None:
     return contact.Address(**data.dict()) if data else None
 
 
+class LineOptionOut(Schema):
+    name: str
+    value: str
+
+
 class PlacedLineOut(Schema):
     sku: str
     title: str
     colour: str
     size: str
+    options: list[LineOptionOut] = Field(
+        description="Every option the line was sold with, as it read at placement.",
+    )
     quantity: int
     unit_price: Money
     line_total: Money = Field(
@@ -177,7 +185,7 @@ def placed_summary(order) -> dict:
             "id": line.pk,
             "sku": line.partner_sku or line.upc,
             "title": line.product.parent.title,
-            **line_options.colour_and_size(line),
+            **line_options.describe(line),
             "quantity": line.quantity,
             "unit_price": line.unit_price_incl_tax,
             "line_total": line.line_price_before_discounts_incl_tax,

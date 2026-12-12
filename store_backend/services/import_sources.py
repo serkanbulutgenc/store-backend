@@ -22,10 +22,10 @@ from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.api.errors import ConflictError
 from store_backend.api.errors import UnprocessableError
-from store_backend.catalog.models import Colour
 from store_backend.catalog.models import ImportRun
 from store_backend.catalog.models import ImportSource
-from store_backend.catalog.sizes import SIZES
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionValue
 from store_backend.services import safe_fetch
 from store_backend.services import xml_inspect
 
@@ -54,7 +54,7 @@ FETCH_TYPES = (
 MARKUP_MIN = Decimal("0.01")
 MARKUP_MAX = Decimal(20)
 ROUNDINGS = (1, 5, 10)
-KNOWN_SIZES = {size for sizes in SIZES.values() for size in sizes}
+OPTION_PREFIX = "option:"
 
 
 @dataclass(frozen=True)
@@ -77,14 +77,29 @@ FIELDS = (
     StoreField("gender", "Cinsiyet", "product"),
     StoreField("age_group", "Yaş grubu", "product"),
     StoreField("variant_code", "Varyant kodu", "variant", BOTH),
-    StoreField("colour", "Renk", "variant", BOTH),
-    StoreField("size", "Beden", "variant", BOTH),
     StoreField("barcode", "Barkod", "variant"),
     StoreField("stock", "Stok", "variant"),
     StoreField("variant_price", "Varyant fiyatı", "variant"),
     StoreField("variant_photos", "Varyant fotoğrafları", "variant", multiple=True),
 )
 KEYS = {f.key: f for f in FIELDS}
+
+
+def option_key(option_id: int) -> str:
+    """The mapping key of the file field that holds a Variant's value of this Option.
+    Options are the Owner's, so they are not in `FIELDS`."""
+    return f"{OPTION_PREFIX}{option_id}"
+
+
+def option_id_of(key: str) -> int | None:
+    """The Option a mapping key names, or None for a fixed store field."""
+    if key.startswith(OPTION_PREFIX) and key[len(OPTION_PREFIX) :].isdecimal():
+        return int(key[len(OPTION_PREFIX) :])
+    return None
+
+
+def level_of(key: str) -> str:
+    return "variant" if option_id_of(key) is not None else KEYS[key].level
 
 
 @dataclass(frozen=True)
@@ -94,8 +109,8 @@ class Overwritable:
     default: bool
 
 
-# What a re-import may be allowed to overwrite. Category, photos, barcode, colour and
-# size are not offered: moving a product is the Owner's call, the rest identify it.
+# What a re-import may be allowed to overwrite. Category, photos, barcode and Option
+# values are not offered: moving a product is the Owner's call, the rest identify it.
 OVERWRITABLE = (
     Overwritable("cost_price", "Maliyet fiyatı", default=True),
     Overwritable("price", "Satış fiyatı (kaynağın fiyat kuralıyla)", default=False),
@@ -286,30 +301,60 @@ def _clean_matches(data: dict) -> dict:
                 )
             ),
         }
-    colours = {
-        _value(value, "colour_matches"): _exists(Colour, pk, "colour_matches", "Renk")
-        for value, pk in (data.get("colour_matches") or {}).items()
-    }
-    sizes = {}
-    for value, size in (data.get("size_matches") or {}).items():
-        if size not in KNOWN_SIZES:
-            raise _bad("size_matches", f"Bilinmeyen beden: {size}")
-        sizes[_value(value, "size_matches")] = size
     return {
         "default_product_class_id": default,
         "category_matches": categories,
-        "colour_matches": colours,
-        "size_matches": sizes,
+        "option_matches": _clean_option_matches(data.get("option_matches") or {}),
     }
 
 
+def _clean_option_matches(raw: dict) -> dict[str, dict[str, int]]:
+    """Option id -> file value -> that Option's value id, each of them existing."""
+    out: dict[str, dict[str, int]] = {}
+    for option_id, matches in raw.items():
+        if (
+            not str(option_id).isdecimal()
+            or not Option.objects.filter(
+                pk=int(option_id),
+            ).exists()
+        ):
+            raise _bad("option_matches", "Seçenek bulunamadı.")
+        found = {}
+        for file_value, value_id in (matches or {}).items():
+            if not isinstance(value_id, int) or isinstance(value_id, bool):
+                raise _bad("option_matches", "Değer seçin.")
+            if not OptionValue.objects.filter(
+                pk=value_id,
+                option_id=int(option_id),
+            ).exists():
+                raise _bad("option_matches", "Değer bu seçeneğe ait değil.")
+            found[_value(file_value, "option_matches")] = value_id
+        if found:
+            out[str(int(option_id))] = found
+    return out
+
+
+def _option_path(value: object) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if len(text) > PATH_MAX or not _FIELD_PATH.match(text):
+        raise _bad("mapping", "Seçenek için geçerli bir alan yolu değil.")
+    return text
+
+
 def _clean_mapping(raw: dict, shape: str) -> dict[str, str]:
-    unknown = sorted(set(raw) - set(KEYS))
+    unknown = sorted(k for k in raw if k not in KEYS and option_id_of(k) is None)
     if unknown:
         raise _bad("mapping", f"Bilinmeyen alan: {unknown[0]}")
+    option_ids = {i for k in raw if (i := option_id_of(k)) is not None}
+    if option_ids - set(
+        Option.objects.filter(pk__in=option_ids).values_list("pk", flat=True),
+    ):
+        raise _bad("mapping", "Eşlenen seçenek bulunamadı.")
     mapping = {}
     for key, value in raw.items():
-        path = _field_path(key, value)
+        path = _field_path(key, value) if key in KEYS else _option_path(value)
         if path:
             mapping[key] = path
     missing = [f for f in FIELDS if shape in f.required_for and f.key not in mapping]
@@ -346,8 +391,7 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         "mapping": source.mapping,
         "default_product_class": source.default_product_class_id,
         "category_matches": source.category_matches,
-        "colour_matches": source.colour_matches,
-        "size_matches": source.size_matches,
+        "option_matches": source.option_matches,
         "stock_mode": source.stock_mode,
         "price_markup": source.price_markup,
         "price_round": source.price_round,
@@ -365,6 +409,32 @@ def update(source: ImportSource, changes: dict) -> ImportSource:
         setattr(source, key, value)
     source.save()
     return source
+
+
+def forget_option(option_id: int) -> None:
+    """A deleted Option leaves every source's mapping and matches (they would refuse
+    each later save, and the editor shows no field to clear them)."""
+    key = option_key(option_id)
+    for source in ImportSource.objects.all():
+        if key in source.mapping or str(option_id) in source.option_matches:
+            source.mapping = {k: v for k, v in source.mapping.items() if k != key}
+            source.option_matches = {
+                k: v for k, v in source.option_matches.items() if k != str(option_id)
+            }
+            source.save(update_fields=["mapping", "option_matches"])
+
+
+def forget_value(value_id: int) -> None:
+    """A deleted Option value leaves every source's matches."""
+    for source in ImportSource.objects.exclude(option_matches={}):
+        pruned = {
+            option_id: {f: v for f, v in matches.items() if v != value_id}
+            for option_id, matches in source.option_matches.items()
+        }
+        pruned = {k: v for k, v in pruned.items() if v}
+        if pruned != source.option_matches:
+            source.option_matches = pruned
+            source.save(update_fields=["option_matches"])
 
 
 def price_for(file_price: Decimal, markup: Decimal | None, step: int = 1) -> Decimal:

@@ -10,21 +10,27 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from oscar.apps.catalogue.models import Category
 from oscar.apps.catalogue.models import Product
+from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Brand
+from store_backend.catalog.models import ClassOption
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionValue
+from store_backend.catalog.models import ProductClassProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import VariantProfile
 from store_backend.services import audit
 from store_backend.services import catalog
 from store_backend.services import catalog_import
+from store_backend.services import options
 from store_backend.staff.models import AuditEntry
 from store_backend.staff.tests.conftest import staff_member
 
 pytestmark = pytest.mark.django_db
 
 HEADER = (
-    "product_name,category,brand,supplier,product_class,colour,size,sku,"
+    "product_name,category,brand,supplier,product_class,Renk,Beden,sku,"
     "shelf_price_try,kdv_class,quantity,notes\n"
 )
 ROWS = (
@@ -48,6 +54,8 @@ def owner():
 def colours():
     catalog.create_colour("Siyah", "#000000")
     catalog.create_colour("Kırmızı", "#FF0000")
+    for product_class in ProductClass.objects.all():
+        options.sync_class(product_class)  # a new store has no class Options yet
 
 
 def variants():
@@ -125,7 +133,7 @@ def test_one_bad_row_changes_nothing_and_names_row_and_column(owner, colours):
     bad = ROWS + "Elbise,Kadın > Elbise,Moda,Ted A,Giyim,Mor,M,,99.90,,1,\n"
     with pytest.raises(UnprocessableError) as caught:
         catalog_import.run(owner, "stok.csv", csv_bytes(bad))
-    assert "Satır 5, colour" in caught.value.fields["file"][0]
+    assert "Satır 5, renk" in caught.value.fields["file"][0]
     assert Product.objects.count() == 0
     assert Brand.objects.count() == 0
     assert AuditEntry.objects.filter(action=audit.Action.CATALOGUE_IMPORT).count() == 0
@@ -136,7 +144,7 @@ def test_one_bad_row_changes_nothing_and_names_row_and_column(owner, colours):
     [
         ("E,K,,,Giyim,Siyah,M,,abc,,1,\n", "shelf_price_try"),
         ("E,K,,,Giyim,Siyah,M,,-5,,1,\n", "shelf_price_try"),
-        ("E,K,,,Giyim,Siyah,38,,10,,1,\n", "size"),
+        ("E,K,,,Giyim,Siyah,38,,10,,1,\n", "beden"),
         ("E,K,,,Bilinmez,Siyah,M,,10,,1,\n", "product_class"),
         ("E,K,,,Giyim,Siyah,M,,10,,-1,\n", "quantity"),
         ("E,K,,,Giyim,Siyah,M,,10,150,1,\n", "kdv_class"),
@@ -151,7 +159,7 @@ def test_row_errors_name_the_column(colours, row, column):
 
 def test_duplicate_variant_rows_in_the_file_are_errors(colours):
     plan = catalog_import.preview(csv_bytes(ROWS + ROWS.splitlines()[0] + "\n"))
-    assert [(e.row, e.column) for e in plan.errors] == [(5, "size")]
+    assert [(e.row, e.column) for e in plan.errors] == [(5, "beden")]
 
 
 def test_missing_required_column_rejects_the_file(colours):
@@ -568,3 +576,110 @@ def test_the_preview_endpoint_reports_products_changed(api_for, owner, colours):
 
     assert preview.status_code == HTTPStatus.OK
     assert preview.json()["counts"]["products_changed"] == 1
+
+
+# --- one column per Option -------------------------------------------------------
+
+
+def make_class(name: str, *option_names: str) -> ProductClass:
+    """A Product class that picks exactly these Options (made as the Owner would)."""
+    product_class = ProductClass.objects.create(name=name)
+    ProductClassProfile.objects.update_or_create(
+        product_class=product_class,
+        defaults={"options_managed": True, "default_kdv_rate": 20},
+    )
+    for position, option_name in enumerate(option_names):
+        option = Option.objects.get(name=option_name)
+        ClassOption.objects.create(
+            product_class=product_class,
+            option=option,
+            position=position,
+        )
+    return product_class
+
+
+@pytest.fixture
+def material():
+    option = Option.objects.create(name="Kumaş Türü", meaning="material")
+    for n, name in enumerate(("Pamuk", "Keten")):
+        OptionValue.objects.create(option=option, name=name, code=f"P{n}")
+    return option
+
+
+def test_a_column_per_option_names_the_variants_values(owner, colours, material):
+    make_class("Ev Tekstili", "Renk", "Kumaş Türü")
+    raw = (
+        "product_name,category,product_class,renk,kumaş türü,shelf_price_try,quantity\n"
+        "Nevresim,Ev,Ev Tekstili,Siyah,Pamuk,300,4\n"
+        "Nevresim,Ev,Ev Tekstili,Siyah,Keten,320,2\n"
+    ).encode()
+    plan = catalog_import.run(owner, "ev.csv", raw)
+    assert plan.errors == []
+    product = Product.objects.get(title="Nevresim")
+    values = {
+        tuple(
+            vp.option_values.order_by("option_id").values_list(
+                "value__name",
+                flat=True,
+            ),
+        )
+        for vp in VariantProfile.objects.filter(parent=product)
+    }
+    assert values == {("Siyah", "Pamuk"), ("Siyah", "Keten")}
+
+
+def test_a_class_option_with_no_column_is_a_row_error(colours, material):
+    make_class("Ev Tekstili", "Renk", "Kumaş Türü")
+    raw = (
+        b"product_name,category,product_class,renk,shelf_price_try,quantity\n"
+        b"Nevresim,Ev,Ev Tekstili,Siyah,300,4\n"
+    )
+    plan = catalog_import.preview(raw)
+    assert [(e.row, e.column) for e in plan.errors] == [(2, "kumaş_türü")]
+
+
+def test_an_unknown_or_inactive_option_value_is_a_row_error(colours, material):
+    OptionValue.objects.filter(name="Keten").update(is_active=False)
+    make_class("Ev Tekstili", "Renk", "Kumaş Türü")
+    head = (
+        "product_name,category,product_class,renk,kumaş_türü,shelf_price_try,quantity\n"
+    )
+    plan = catalog_import.preview(
+        (
+            head
+            + "N,Ev,Ev Tekstili,Siyah,Keten,300,4\n"
+            + "N,Ev,Ev Tekstili,Siyah,Yün,300,4\n"
+        ).encode(),
+    )
+    assert [(e.row, e.column) for e in plan.errors] == [
+        (2, "kumaş_türü"),
+        (3, "kumaş_türü"),
+    ]
+
+
+def test_a_column_for_an_option_the_class_lacks_is_ignored(owner, colours, material):
+    make_class("Ev Tekstili", "Renk")
+    raw = (
+        "product_name,category,product_class,renk,kumaş türü,shelf_price_try,quantity\n"
+        "Nevresim,Ev,Ev Tekstili,Siyah,Yün,300,4\n"
+    ).encode()
+    assert catalog_import.run(owner, "ev.csv", raw).errors == []
+
+
+def test_a_class_without_options_gets_one_variant_and_needs_no_columns(owner):
+    make_class("Aksesuar Tek")
+    raw = (
+        "product_name,category,product_class,shelf_price_try,quantity\n"
+        "Şapka,Aksesuar,Aksesuar Tek,100,6\n"
+    ).encode()
+    plan = catalog_import.run(owner, "a.csv", raw)
+    assert plan.errors == []
+    assert VariantProfile.objects.filter(parent__title="Şapka").count() == 1
+    assert stock_of(VariantProfile.objects.get(parent__title="Şapka").sku) == 6  # noqa: PLR2004
+    again = catalog_import.preview(raw)  # the same file is no change
+    assert [ln.action for ln in again.lines] == ["unchanged"]
+
+
+def test_the_preview_rows_name_the_option_values(api_for, owner, colours):
+    response = upload(api_for(owner, enrol=True), f"{BASE}/preview", csv_bytes())
+    assert response.json()["rows"][0]["options"] == "Siyah, M"

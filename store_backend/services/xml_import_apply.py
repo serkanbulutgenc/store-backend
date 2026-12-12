@@ -35,6 +35,7 @@ from store_backend.catalog.models import Colour
 from store_backend.catalog.models import ImportedItem
 from store_backend.catalog.models import ImportedVariant
 from store_backend.catalog.models import ImportRun
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import VariantProfile
 from store_backend.services import audit
 from store_backend.services import catalog
@@ -359,10 +360,24 @@ def _store_photo(run: ImportRun, job: dict) -> str | None:
             allowed_types=PHOTO_TYPES,
             deadline=PHOTO_DEADLINE,
         )
-        colour = Colour.objects.get(pk=job["colour_id"]) if job["colour_id"] else None
+        value = (
+            OptionValue.objects.get(pk=job["option_value_id"])
+            if job.get("option_value_id")
+            else None
+        )
+        # A job queued before Options existed carries the old Colour tag.
+        colour = (
+            Colour.objects.get(pk=job["colour_id"]) if job.get("colour_id") else None
+        )
         with transaction.atomic():
             product = Product.objects.get(pk=job["product_id"])
-            media.upload(run.created_by, product, io.BytesIO(got.data), colour=colour)
+            media.upload(
+                run.created_by,
+                product,
+                io.BytesIO(got.data),
+                colour=colour,
+                option_value=value,
+            )
     except safe_fetch.FetchError as error:
         return error.message
     except ApiError as error:
@@ -412,15 +427,10 @@ def _create(run: ImportRun, item: dict) -> tuple[str, list[dict]]:
     jobs = [_job(item, product, url, None) for url in item["photos"]]
     for planned in item["variants"]:
         jobs.extend(
-            _job(item, product, url, planned["colour_id"]) for url in planned["photos"]
+            _job(item, product, url, planned["photo_value_id"])
+            for url in planned["photos"]
         )
-        variant = catalog.create_variant(
-            product,
-            colour=Colour.objects.get(pk=planned["colour_id"]),
-            size=planned["size"],
-            barcode=planned["barcode"],
-            price_override=Decimal(planned["price"]) if planned["price"] else None,
-        )
+        variant = _new_variant(run, product, planned)
         ImportedVariant.objects.create(
             source=source,
             code=planned["code"],
@@ -436,12 +446,33 @@ def _create(run: ImportRun, item: dict) -> tuple[str, list[dict]]:
     return "created", jobs
 
 
-def _job(item: dict, product: Product, url: str, colour_id: int | None) -> dict:
+def _new_variant(run: ImportRun, product: Product, planned: dict) -> Product:
+    """The Variant for one planned combination of Option values. A class with no
+    Options already has its one Variant, made with the Product: fill that in."""
+    override = Decimal(planned["price"]) if planned["price"] else None
+    if catalog.has_no_options(product.product_class):
+        made = VariantProfile.objects.filter(parent=product).first()
+        if made is not None:
+            return catalog.update_variant(
+                run.created_by,
+                made.product,
+                barcode=planned["barcode"],
+                price_override=override,
+            )
+    return catalog.create_variant_from_values(
+        product,
+        value_ids=planned["value_ids"],
+        barcode=planned["barcode"],
+        price_override=override,
+    )
+
+
+def _job(item: dict, product: Product, url: str, option_value_id: int | None) -> dict:
     return {
         "code": item["code"],
         "product_id": product.pk,
         "url": url,
-        "colour_id": colour_id,
+        "option_value_id": option_value_id,
     }
 
 

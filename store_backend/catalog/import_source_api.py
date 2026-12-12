@@ -89,8 +89,7 @@ class ImportSourceIn(Schema):
     mapping: dict[str, str] = Field(default_factory=dict)
     default_product_class: int | None = None
     category_matches: dict[str, CategoryMatch] = Field(default_factory=dict)
-    colour_matches: dict[str, int] = Field(default_factory=dict)
-    size_matches: dict[str, str] = Field(default_factory=dict)
+    option_matches: dict[str, dict[str, int]] = Field(default_factory=dict)
     stock_mode: str = "theirs"
     price_markup: Decimal | None = None
     price_round: int = 1
@@ -108,8 +107,7 @@ class ImportSourcePatch(Schema):
     mapping: dict[str, str] | None = None
     default_product_class: int | None = None
     category_matches: dict[str, CategoryMatch] | None = None
-    colour_matches: dict[str, int] | None = None
-    size_matches: dict[str, str] | None = None
+    option_matches: dict[str, dict[str, int]] | None = None
     stock_mode: str | None = None
     price_markup: Decimal | None = None
     price_round: int | None = None
@@ -145,8 +143,7 @@ class ImportSourceOut(Schema):
     mapping: dict[str, str]
     default_product_class: int | None = Field(None, alias="default_product_class_id")
     category_matches: dict[str, CategoryMatch]
-    colour_matches: dict[str, int]
-    size_matches: dict[str, str]
+    option_matches: dict[str, dict[str, int]]  # Option id -> file value -> value id
     stock_mode: str
     price_markup: Decimal | None
     price_round: int
@@ -258,8 +255,8 @@ def delete_import_source(request, source_id: int):
 
 class PlannedVariantOut(Schema):
     code: str
-    colour: str
-    size: str
+    value_ids: list[int]
+    options: list[str]  # the values' names, in the class's Option order
     barcode: str | None
     barcode_exists: bool
     file_stock: int | None
@@ -319,10 +316,15 @@ class FileValueOut(Schema):
     matched: bool
 
 
+class OptionFileValuesOut(Schema):
+    option_id: int
+    name: str
+    values: list[FileValueOut]
+
+
 class FileValuesOut(Schema):
     categories: list[FileValueOut]
-    colours: list[FileValueOut]
-    sizes: list[FileValueOut]
+    options: list[OptionFileValuesOut]  # one per Option the source maps a field to
 
 
 class PreviewOut(Schema):
@@ -349,7 +351,7 @@ def _preview(source: ImportSource, raw: bytes) -> dict:
     planned = xml_import.plan(source, raw)
     return {
         "counts": planned.counts(),
-        "values": planned.values,
+        "values": {"categories": planned.categories, "options": planned.options},
         "missing": planned.missing,
         "brake": {"tripped": planned.brake.tripped, "reasons": planned.brake.reasons},
         "items": planned.items,

@@ -35,12 +35,14 @@ from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import CategoryProfile
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import PendingFileRemoval
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import options
 from store_backend.services import product_dates
 
 if TYPE_CHECKING:
@@ -215,6 +217,17 @@ def upload_description_image(file: UploadedFile) -> str:
 # --- upload -------------------------------------------------------------------
 
 
+def _check_photo_value(product: Product, value: OptionValue) -> None:
+    """Only a value of the class's Photo-changing Option can tag a Photo."""
+    option = options.photo_option(product.product_class)
+    if option is None or value.option_id != option.pk:
+        msg = "Bu değer bu ürünün fotoğrafını değiştiren seçeneğe ait değil."
+        raise UnprocessableError(msg, fields={"option_value_id": [msg]})
+    if not value.is_active:
+        msg = "Pasif değer seçilemez."
+        raise UnprocessableError(msg, fields={"option_value_id": [msg]})
+
+
 @transaction.atomic
 def upload(
     actor: User,
@@ -222,8 +235,14 @@ def upload(
     file: UploadedFile,
     *,
     colour: Colour | None = None,
+    option_value: OptionValue | None = None,
 ) -> ProductPhoto:
-    """Validate and store the original, then queue the derivative job."""
+    """Validate and store the original, then queue the derivative job. A Photo may be
+    tagged with a value of the class's Photo-changing Option (`option_value`); `colour`
+    is the old tag, which only an import still sends."""
+    if option_value is not None:
+        _check_photo_value(product, option_value)
+        colour = options.legacy_colour(option_value)
     data = file.read(MAX_BYTES + 1)
     data, extension, width, height = _inspect(data)
     Product.objects.select_for_update().get(pk=product.pk)  # serialise uploads
@@ -235,6 +254,7 @@ def upload(
     image = ProductPhoto.objects.create(
         product=product,
         colour=colour,
+        option_value=option_value,
         sort_order=top + 1,
         is_primary=not existing.exists(),
         original=name,
@@ -381,6 +401,7 @@ _UNSET = object()
 def _editable(image: ProductPhoto) -> dict:
     return {
         "colour_id": image.colour_id,
+        "option_value_id": image.option_value_id,
         "alt_text": image.alt_text,
         "is_primary": image.is_primary,
     }
@@ -391,7 +412,7 @@ def _on_page(product_id: int) -> list[tuple]:
     return list(
         _ready_images(product_id)
         .order_by("sort_order", "pk")
-        .values_list("pk", "colour_id", "alt_text", "is_primary"),
+        .values_list("pk", "option_value_id", "colour_id", "alt_text", "is_primary"),
     )
 
 
@@ -401,11 +422,12 @@ def _date_if_changed(product_id: int, before: list[tuple]) -> None:
 
 
 @transaction.atomic
-def update(
+def update(  # noqa: PLR0913
     actor: User,
     image: ProductPhoto,
     *,
     colour: Colour | object | None = _UNSET,
+    option_value: OptionValue | object | None = _UNSET,
     alt_text: str | object = _UNSET,
     is_primary: bool | object = _UNSET,
 ) -> ProductPhoto:
@@ -413,6 +435,15 @@ def update(
     shown = _on_page(image.product_id)
     if colour is not _UNSET:
         image.colour = colour  # type: ignore[assignment]
+        if option_value is _UNSET:  # the old tag alone: its value follows
+            image.option_value = (
+                options.colour_value(colour) if colour else None  # type: ignore[arg-type]
+            )
+    if option_value is not _UNSET:
+        if option_value is not None:
+            _check_photo_value(image.product, option_value)  # type: ignore[arg-type]
+        image.option_value = option_value  # type: ignore[assignment]
+        image.colour = options.legacy_colour(option_value)  # type: ignore[arg-type]
     if alt_text is not _UNSET:
         alt = str(alt_text).strip()
         if len(alt) > MAX_ALT_LENGTH:

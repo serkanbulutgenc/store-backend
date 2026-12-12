@@ -34,6 +34,7 @@ from store_backend.services import pre_information
 from store_backend.services import shop_settings
 from store_backend.services import static_pages
 from store_backend.services import stock
+from store_backend.services import variant_options
 from store_backend.shop.models import AlertConsent
 from store_backend.shop.models import StockAlert
 
@@ -121,14 +122,12 @@ def _active(email: str):
 
 def _send_confirm(alert: StockAlert, variant: Product) -> None:
     base = settings.STOREFRONT_URL.rstrip("/")
-    profile = variant.variant_profile
     outbox.enqueue(
         "stock_alert_confirm",
         to=alert.email,
         context={
             "product": variant.parent.title,
-            "colour": profile.colour.name,
-            "size": profile.size,
+            "options_text": variant_options.text(variant_options.of_variant(variant)),
             "confirm_url": f"{base}/stok-bildirimi/onayla?token={alert.confirm_token}",
         },
     )
@@ -282,11 +281,9 @@ def notify_back(variant: Product) -> int:
     if not rows:
         return 0
     base = settings.STOREFRONT_URL.rstrip("/")
-    profile = variant.variant_profile
     context = {
         "product": variant.parent.title,
-        "colour": profile.colour.name,
-        "size": profile.size,
+        "options_text": variant_options.text(variant_options.of_variant(variant)),
         "price": pre_information.format_try(campaign_pricing.unit_price(variant)),
         "product_url": base + catalog.product_path(variant.parent.profile.slug),
     }

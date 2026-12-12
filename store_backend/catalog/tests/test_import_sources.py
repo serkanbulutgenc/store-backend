@@ -8,6 +8,8 @@ from http import HTTPStatus
 import pytest
 
 from store_backend.catalog.models import ImportSource
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionValue
 from store_backend.services import catalog
 from store_backend.services import product_classes
 from store_backend.staff.tests.conftest import staff_member
@@ -22,8 +24,6 @@ NESTED_MAPPING = {
     "category": "category",
     "price": "price",
     "variant_code": "@sku",
-    "colour": "colour",
-    "size": "size",
     "barcode": "barcode",
     "photos": "images/image",
 }
@@ -45,8 +45,6 @@ FLAT_MAPPING = {
     "category": "cat",
     "price": "price",
     "variant_code": "sku",
-    "colour": "colour",
-    "size": "size",
 }
 
 
@@ -82,7 +80,8 @@ def refused(response, key=None):
 def test_the_store_fields_say_which_are_required_for_each_shape(owner_api):
     rows = {f["key"]: f for f in owner_api.get(f"{URL}/fields").json()}
     assert rows["title"]["level"] == "product"
-    assert rows["colour"]["level"] == "variant"
+    assert rows["barcode"]["level"] == "variant"
+    assert "colour" not in rows  # Options are mapped per Option, not as fields
     assert rows["photos"]["multiple"] is True
     assert rows["title"]["required_for"] == ["nested", "flat"]
     assert rows["product_code"]["required_for"] == ["nested"]
@@ -124,7 +123,7 @@ def test_a_nested_mapping_needs_every_required_product_field(owner_api, key, mis
     assert ImportSource.objects.count() == 0
 
 
-@pytest.mark.parametrize("key", ["variant_code", "colour", "size"])
+@pytest.mark.parametrize("key", ["variant_code"])
 def test_a_nested_mapping_needs_every_required_variant_field(owner_api, key):
     mapping = {k: v for k, v in NESTED_MAPPING.items() if k != key}
     refused(create(owner_api, nested(mapping=mapping)), key)
@@ -280,8 +279,16 @@ def store_values():
         default_kdv_rate=10,
     )
     dress = catalog.create_category("Elbise")
-    red = catalog.create_colour("Kırmızı", "#FF0000")
-    return {"clothing": clothing, "shoes": shoes, "dress": dress, "red": red}
+    catalog.create_colour("Kırmızı", "#FF0000")
+    renk = Option.objects.get(name="Renk")
+    red = renk.values.get(name="Kırmızı")
+    return {
+        "clothing": clothing,
+        "shoes": shoes,
+        "dress": dress,
+        "renk": renk,
+        "red": red,
+    }
 
 
 def test_the_owner_saves_matches_with_the_source_and_reads_them_back(
@@ -296,8 +303,9 @@ def test_the_owner_saves_matches_with_the_source_and_reads_them_back(
             "Kadın > Elbise": {"category": v["dress"].pk, "product_class": None},
             "Ayakkabı": {"category": v["dress"].pk, "product_class": v["shoes"].pk},
         },
-        "colour_matches": {"Kırmızı": v["red"].pk, "Kızıl": v["red"].pk},
-        "size_matches": {"Medium": "M", "40": "40"},
+        "option_matches": {
+            str(v["renk"].pk): {"Kırmızı": v["red"].pk, "Kızıl": v["red"].pk},
+        },
     }
     response = owner_api.patch(f"{URL}/{saved['id']}", matches)
     assert response.status_code == HTTPStatus.OK
@@ -311,15 +319,15 @@ def test_the_owner_saves_matches_with_the_source_and_reads_them_back(
     [
         ({"default_product_class": 999999}, "default_product_class"),
         ({"category_matches": {"A": {"category": 999999}}}, "category_matches"),
-        ({"colour_matches": {"Kırmızı": 999999}}, "colour_matches"),
-        ({"size_matches": {"Medium": "Giant"}}, "size_matches"),
-        ({"colour_matches": {"  ": 1}}, "colour_matches"),
+        ({"option_matches": {"999999": {"Kırmızı": 1}}}, "option_matches"),
+        ({"option_matches": {"1": {"Kırmızı": 999999}}}, "option_matches"),
+        ({"option_matches": {"1": {"  ": 1}}}, "option_matches"),
     ],
 )
 def test_a_match_must_point_at_something_that_exists(owner_api, matches, key):
     saved = create(owner_api, nested()).json()
     refused(owner_api.patch(f"{URL}/{saved['id']}", matches), key)
-    assert ImportSource.objects.get(pk=saved["id"]).colour_matches == {}
+    assert ImportSource.objects.get(pk=saved["id"]).option_matches == {}
 
 
 def test_a_category_match_may_leave_the_class_to_the_sources_default(
@@ -602,3 +610,70 @@ def test_the_time_of_the_last_scheduled_fetch_cannot_be_set_from_outside(owner_a
         {"last_scheduled_at": "2026-12-01T00:00:00Z"},
     )
     assert ImportSource.objects.get().last_scheduled_at is None
+
+
+# --- Options --------------------------------------------------------------------
+
+
+@pytest.fixture
+def renk():
+    option = Option.objects.create(name="Renk", meaning="colour")
+    kirmizi = OptionValue.objects.create(option=option, name="Kırmızı", code="KRM")
+    return option, kirmizi
+
+
+def test_a_source_maps_a_file_field_and_values_to_each_option(owner_api, renk):
+    option, value = renk
+    mapping = {**NESTED_MAPPING, f"option:{option.pk}": "colour"}
+    matches = {str(option.pk): {"Red": value.pk}}
+    response = create(owner_api, nested(mapping=mapping, option_matches=matches))
+    assert response.status_code == HTTPStatus.CREATED, response.content
+    saved = owner_api.get(f"{URL}/{response.json()['id']}").json()
+    assert saved["mapping"][f"option:{option.pk}"] == "colour"
+    assert saved["option_matches"] == matches
+
+
+def test_a_mapping_for_an_option_that_does_not_exist_is_refused(owner_api):
+    mapping = {**NESTED_MAPPING, "option:999": "colour"}
+    refused(create(owner_api, nested(mapping=mapping)), "mapping")
+
+
+def test_the_old_colour_and_size_fields_are_no_longer_mapping_keys(owner_api):
+    for key in ("colour", "size"):
+        refused(create(owner_api, nested(mapping={**NESTED_MAPPING, key: "x"})), key)
+
+
+def test_a_value_of_another_option_cannot_be_matched(owner_api, renk):
+    option, _ = renk
+    other = Option.objects.create(name="Beden", meaning="size")
+    wrong = OptionValue.objects.create(option=other, name="M", code="M")
+    body = nested(option_matches={str(option.pk): {"Red": wrong.pk}})
+    refused(create(owner_api, body), "option_matches")
+
+
+def test_deleting_an_option_or_value_clears_it_from_every_source(owner_api, renk):
+    from store_backend.services import option_admin  # noqa: PLC0415
+
+    option, value = renk
+    other = OptionValue.objects.create(option=option, name="Mavi", code="MAV")
+    mapping = {**NESTED_MAPPING, f"option:{option.pk}": "colour"}
+    matches = {str(option.pk): {"Red": value.pk, "Blue": other.pk}}
+    saved = create(owner_api, nested(mapping=mapping, option_matches=matches)).json()
+    owner = staff_member("Owner")
+
+    option_admin.delete_value(owner, other.pk)
+    assert ImportSource.objects.get(pk=saved["id"]).option_matches == {
+        str(option.pk): {"Red": value.pk},
+    }
+
+    solo = Option.objects.create(name="Kumaş", meaning="material")
+    body = nested(name="B", mapping={**mapping, f"option:{solo.pk}": "fabric"})
+    other_saved = create(owner_api, body).json()
+    option_admin.delete_option(owner, solo.pk)
+    source = ImportSource.objects.get(pk=other_saved["id"])
+    assert f"option:{solo.pk}" not in source.mapping
+    # Saving it again is no longer refused for the Option that is gone.
+    assert (
+        owner_api.patch(f"{URL}/{source.pk}", {"name": "C"}).status_code
+        == HTTPStatus.OK
+    )

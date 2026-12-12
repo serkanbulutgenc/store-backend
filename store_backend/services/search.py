@@ -29,6 +29,7 @@ from oscar.apps.catalogue.models import ProductCategory
 
 from store_backend.catalog.models import AttributeValue
 from store_backend.catalog.models import ProductProfile
+from store_backend.catalog.models import VariantOptionValue
 from store_backend.catalog.models import VariantProfile
 
 if TYPE_CHECKING:
@@ -61,10 +62,15 @@ def document_for(profile: ProductProfile) -> str:
     for category in product.categories.all():
         parts.append(category.name)
         parts.extend(a.name for a in category.get_ancestors())
-    for variant in VariantProfile.objects.filter(parent=product).select_related(
-        "colour",
-    ):
-        parts.extend([variant.colour.name, variant.sku])
+    parts.extend(
+        VariantProfile.objects.filter(parent=product).values_list("sku", flat=True),
+    )
+    # Every Option value of the Variants: a colour, a size, a fabric.
+    parts.extend(
+        VariantOptionValue.objects.filter(variant__parent=product)
+        .values_list("value__name", flat=True)
+        .distinct(),
+    )
     # Attribute values: free text and the labels of chosen options.
     parts.extend(
         row.text or row.option.label

@@ -23,6 +23,8 @@ from django.utils import timezone
 from store_backend.api.errors import ConflictError
 from store_backend.api.errors import NotFoundError
 from store_backend.api.errors import UnprocessableError
+from store_backend.catalog.models import ClassOption
+from store_backend.catalog.models import OptionMeaning
 from store_backend.services import audit
 from store_backend.services import line_options
 from store_backend.services import order_ops
@@ -86,6 +88,20 @@ def _already_asked(order: Order) -> dict[int, int]:
         .annotate(total=Sum("quantity"))
     )
     return {row["order_line_id"]: row["total"] for row in rows}
+
+
+def offers_wrong_size(order: Order) -> dict[int, bool]:
+    """Per Order line: whether "Beden uymadı" fits it, which is when the Product's
+    class has a size Option now (a one-size class has none)."""
+    lines = list(order.lines.select_related("product__parent"))
+    classes = {line.product.parent.product_class_id for line in lines}
+    sized = set(
+        ClassOption.objects.filter(
+            product_class_id__in=classes,
+            option__meaning=OptionMeaning.SIZE,
+        ).values_list("product_class_id", flat=True),
+    )
+    return {line.pk: line.product.parent.product_class_id in sized for line in lines}
 
 
 def returnable_quantities(
@@ -252,7 +268,7 @@ def _email_context(request: ReturnRequest) -> dict[str, Any]:
         "return_lines": [
             {
                 "title": row.order_line.product.parent.title,
-                **line_options.colour_and_size(row.order_line),
+                **line_options.describe(row.order_line),
                 "quantity": row.quantity,
             }
             for row in lines

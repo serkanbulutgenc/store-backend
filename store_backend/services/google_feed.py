@@ -14,9 +14,11 @@ from django.conf import settings
 from django.utils import timezone
 from oscar.apps.catalogue.models import ProductCategory
 
+from store_backend.catalog.models import ClassOption
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionMeaning
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
-from store_backend.catalog.sizes import ONE_SIZE_LABEL
 from store_backend.services import browse
 from store_backend.services import campaign_pricing
 from store_backend.services import catalog
@@ -28,7 +30,6 @@ if TYPE_CHECKING:
     from decimal import Decimal
 
 NAMESPACE = "http://base.google.com/ns/1.0"
-ONE_SIZE = "one_size"
 CURRENCY = "TRY"
 ADDITIONAL_IMAGES_MAX = 10  # Google takes up to ten
 FEED_PATH = "/feeds/google.xml"
@@ -109,12 +110,13 @@ def _is_small(photo: ProductPhoto) -> bool:
     return min(width, height) < MIN_IMAGE_SIDE
 
 
-def _image_urls(photos: list[ProductPhoto], colour_id: int) -> list[str]:
-    """The largest copy of each ready photo of this colour, then the shared ones; if
-    the colour has none and nothing is shared, whatever the Product has."""
+def _image_urls(photos: list[ProductPhoto], value_id: int | None) -> list[str]:
+    """The largest copy of each ready photo of the Variant's value of the Photo-changing
+    Option, then the shared ones; if that value has none and nothing is shared, whatever
+    the Product has."""
     ready = [p for p in photos if p.status == ProductPhoto.Status.READY]
-    own = [p for p in ready if p.colour_id in (None, colour_id)] or ready
-    own.sort(key=lambda p: (p.colour_id is None, not p.is_primary, p.sort_order))
+    own = [p for p in ready if p.option_value_id in (None, value_id)] or ready
+    own.sort(key=lambda p: (p.option_value_id is None, not p.is_primary, p.sort_order))
     urls = []
     for photo in own:
         copy = _largest_copy(photo)
@@ -237,15 +239,27 @@ def _price(amount: Decimal) -> str:
     return f"{amount:.2f} {CURRENCY}"
 
 
-def _title(name: str, colour: str, size: str) -> str:
-    """ "Name - Colour, Size"; a one-size Variant has no size to name."""
-    details = colour if size == ONE_SIZE_LABEL else f"{colour}, {size}"
-    suffix = f" - {details}"
+def _title(name: str, details: list[str]) -> str:
+    """\"Name - Colour, Size\": the colour and size values the Variant has."""
+    suffix = f" - {', '.join(details)}" if details else ""
     room = TITLE_MAX - len(suffix)
     if len(name) > room:
         # The word that does not fit goes whole; colour and size are never cut.
         name = name[: room + 1].rsplit(" ", 1)[0][:room].rstrip()
     return name + suffix
+
+
+def _colour_and_size(variant: dict, meanings: dict[int, str]) -> dict[str, str]:
+    """The names of the Variant's values of the colour and size Options; a Variant
+    without one (a one-size Product has no size Option) sends nothing for it."""
+    found: dict[str, str] = {}
+    for option_id, value in variant["option_values"].items():
+        meaning = meanings.get(option_id)
+        if meaning == OptionMeaning.COLOUR:
+            found["color"] = value.name
+        elif meaning == OptionMeaning.SIZE:
+            found["size"] = value.name
+    return found
 
 
 def _sale_fields(
@@ -269,7 +283,7 @@ def _sale_fields(
 def entries() -> list[dict[str, str | list[str]]]:
     profiles = _profiles()
     parent_ids = [p.product_id for p in profiles]
-    variants = browse.variants_by_product(parent_ids)
+    variants = browse.variants_by_product(parent_ids, with_options=True)
     photos = browse.photos_by_product(parent_ids)
     profiles = [
         p
@@ -285,6 +299,13 @@ def entries() -> list[dict[str, str | list[str]]]:
     }
     on_sale = [p.product_id for p in profiles if p.campaign_pct]
     campaigns = campaign_pricing.winners(on_sale) if on_sale else {}
+    meanings = dict(Option.objects.values_list("pk", "meaning"))
+    photo_option = dict(
+        ClassOption.objects.filter(changes_photos=True).values_list(
+            "product_class_id",
+            "option_id",
+        ),
+    )
     rows: list[dict[str, str | list[str]]] = []
     for profile in profiles:
         product = profile.product
@@ -296,26 +317,35 @@ def entries() -> list[dict[str, str | list[str]]]:
         for v in variants[product.pk]:
             if _is_free(v, profile):
                 continue
+            shown = _colour_and_size(v, meanings)
             row = {
                 "id": v["feed_id"],
                 "item_group_id": catalog.feed_group_id(product.pk),
-                "title": _title(product.title, v["colour"].name, v["size"]),
+                "title": _title(
+                    product.title,
+                    [shown[k] for k in ("color", "size") if k in shown],
+                ),
                 "description": plain_text(product.description or ""),
                 "link": _absolute(
-                    catalog.variant_path(profile.slug, v["colour"].pk, v["size"]),
+                    catalog.variant_path(profile.slug, browse.option_pairs(v)),
                 ),
                 "price": _price(browse.variant_shelf(v, profile)),
                 "availability": "in_stock" if v["available"] > 0 else "out_of_stock",
                 "condition": "new",
-                "color": v["colour"].name,
-                "size": ONE_SIZE if v["size"] == ONE_SIZE_LABEL else v["size"],
+                **shown,
             }
             row.update(_sale_fields(v, profile, campaigns.get(product.pk)))
             if sendable := gtin.google_value(v["barcode"]):
                 row["gtin"] = sendable
             else:
                 row["identifier_exists"] = "no"
-            images = _image_urls(photos[product.pk], v["colour"].pk)
+            photo_value = v["option_values"].get(
+                photo_option.get(product.product_class_id),
+            )
+            images = _image_urls(
+                photos[product.pk],
+                photo_value.pk if photo_value else None,
+            )
             row["image_link"] = images[0]
             if extra := images[1 : 1 + ADDITIONAL_IMAGES_MAX]:
                 row["additional_image_link"] = extra

@@ -5,13 +5,18 @@
 plans the same file again and applies it in one transaction: any row error, or any
 failure while applying, leaves the catalogue untouched. Rows with the same product
 name and category become Variants of one Product; a Variant matches an existing one
-by `sku` when given, else by Product + colour + size. Re-uploading a corrected file
+by `sku` when given, else by Product + its Option values. Re-uploading a corrected file
 updates price and stock instead of duplicating.
 
 Columns (header names are case-insensitive; `,` `;` or tab separated, UTF-8):
 
-    product_name*, category*, product_class*, colour*, size*, shelf_price_try*,
-    quantity*, brand, sku, kdv_class, description, notes
+    product_name*, category*, product_class*, <one column per Option>*,
+    shelf_price_try*, quantity*, brand, sku, kdv_class, description, notes
+
+There is one column per Option of the row's Product class, headed by the Option's name
+(`Renk`, `Beden`; case-insensitive), holding the name of one of its values. A class
+with no Options needs none. A column for an Option the row's class does not have is
+ignored, so one file may mix classes.
 
 `quantity` is the on-hand count to end up with; the difference goes through
 `stock.adjust`, so it is audited. `kdv_class` is empty for the Product class default
@@ -23,8 +28,9 @@ Dashboard instead. `fit_note` is the Product's one-line Fit note (at most 120
 characters, rows of one Product must agree); empty or missing leaves it as it is. Size
 guides are not importable: a `size_guide` column is ignored. `notes` is ignored, and so
 is the `supplier` column of older files. Brands and categories that do not exist (every
-missing ancestor too) are created on confirm; colours are never created (a colour needs
-a swatch), sizes must be in the class's scheme, and Products are created as drafts.
+missing ancestor too) are created on confirm; Option values are never created (a colour
+needs a swatch; add them on the Options screen) and an inactive one is refused. Products
+are created as drafts.
 """
 
 from __future__ import annotations
@@ -45,9 +51,9 @@ from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Brand
-from store_backend.catalog.models import Colour
+from store_backend.catalog.models import ClassOption
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import VariantProfile
-from store_backend.catalog.sizes import sizes_for
 from store_backend.services import audit
 from store_backend.services import catalog
 from store_backend.services import size_guides
@@ -64,8 +70,6 @@ REQUIRED = (
     "product_name",
     "category",
     "product_class",
-    "colour",
-    "size",
     "shelf_price_try",
     "quantity",
 )
@@ -88,13 +92,13 @@ class Line:
     name: str
     category: tuple[str, ...]
     pclass: ProductClass
-    colour: Colour
-    size: str
+    values: tuple[OptionValue, ...]  # one per Option of the class, in its order
     price: Decimal
     quantity: int
     brand: str
     sku: str
     kdv: Decimal | None
+    column: str  # where a repeated combination is reported: the last Option's column
     description: str | None = None  # None: the file has no description column
     fit_note: str = ""  # empty: leave the Product's Fit note as it is
     variant: VariantProfile | None = None  # the matched existing Variant
@@ -230,7 +234,8 @@ def _decimal(text: str) -> Decimal | None:
 @dataclass
 class _Catalogue:
     classes: dict[str, ProductClass]
-    colours: dict[str, Colour]
+    # per class id: its Options in order, each with its values by normalised name
+    options: dict[int, list[tuple[str, dict[str, OptionValue]]]]
     brands: set[str]
     by_path: dict[tuple[str, ...], Category]
 
@@ -243,12 +248,24 @@ class _Catalogue:
             key = (*keys.get(c.path[: -c.steplen], ()), _key(c.name))
             keys[c.path] = key
             by_path[key] = c
+        values: dict[int, dict[str, OptionValue]] = {}
+        for value in OptionValue.objects.all():
+            values.setdefault(value.option_id, {})[_key(value.name)] = value
+        options: dict[int, list[tuple[str, dict[str, OptionValue]]]] = {}
+        picks = ClassOption.objects.select_related("option").order_by(
+            "product_class_id",
+            "position",
+        )
+        for pick in picks:
+            options.setdefault(pick.product_class_id, []).append(
+                (pick.option.name, values.get(pick.option_id, {})),
+            )
         return cls(
             classes={
                 _key(pc.name): pc
                 for pc in ProductClass.objects.select_related("profile")
             },
-            colours={_key(c.name): c for c in Colour.objects.all()},
+            options=options,
             brands={_key(b.name) for b in Brand.objects.all()},
             by_path=by_path,
         )
@@ -290,14 +307,23 @@ def _parse_line(  # noqa: C901, PLR0912
     pclass = cat.classes.get(_key(get("product_class")))
     if pclass is None:
         bad("product_class", "Bilinmeyen ürün sınıfı.")
-    colour = cat.colours.get(_key(get("colour")))
-    if colour is None:
-        bad("colour", "Bilinmeyen renk; önce Renkler ekranından ekleyin.")
-    elif not colour.is_active:
-        bad("colour", "Bu renk kullanımda değil.")
-    size = get("size")
-    if pclass is not None and size not in sizes_for(pclass.profile.size_scheme):
-        bad("size", "Bu ürün sınıfı için geçersiz beden.")
+    chosen: list[OptionValue] = []
+    column = "product_class"
+    for option_name, known in cat.options.get(pclass.pk, []) if pclass else []:
+        column = _key(option_name).replace(" ", "_")
+        if column not in values:
+            bad(column, f"Eksik sütun: {option_name}.")
+            continue
+        value = known.get(_key(get(column)))
+        if value is None:
+            bad(
+                column,
+                f"Bilinmeyen {option_name} değeri; önce Seçenekler ekranından ekleyin.",
+            )
+        elif not value.is_active:
+            bad(column, f"Bu {option_name} değeri kullanımda değil.")
+        else:
+            chosen.append(value)
     price = _decimal(get("shelf_price_try"))
     if price is None or price <= 0:
         bad("shelf_price_try", "Geçerli bir fiyat girin (en fazla 2 ondalık).")
@@ -336,13 +362,13 @@ def _parse_line(  # noqa: C901, PLR0912
         name=name,
         category=path,  # type: ignore[arg-type]
         pclass=pclass,
-        colour=colour,  # type: ignore[arg-type]
-        size=size,
+        values=tuple(chosen),
         price=price,  # type: ignore[arg-type]
         quantity=quantity,  # type: ignore[arg-type]
         brand=get("brand"),
         sku=get("sku"),
         kdv=kdv,
+        column=column,
         description=description,
         fit_note=fit_note,
     )
@@ -408,7 +434,7 @@ def _match_products(
     plans: list[ProductPlan],
     cat: _Catalogue,
     errors: list[RowError],
-) -> dict[int, dict[tuple[int, str], VariantProfile]]:
+) -> dict[int, dict[frozenset[int], VariantProfile]]:
     """Attach existing Products and Variants; returns variants by product pk."""
     names = {_key(p.name) for p in plans}
     existing: dict[tuple[str, int], Product] = {}
@@ -424,7 +450,7 @@ def _match_products(
             continue
         for category in product.categories.all():
             existing.setdefault((_key(product.title), category.pk), product)
-    by_product: dict[int, dict[tuple[int, str], VariantProfile]] = {}
+    by_product: dict[int, dict[frozenset[int], VariantProfile]] = {}
     for plan in plans:
         category = cat.category(plan.category)
         if category is None:
@@ -445,27 +471,47 @@ def _match_products(
         plan.product = product
         by_product[product.pk] = {}
     if by_product:
-        for vp in VariantProfile.objects.filter(parent_id__in=by_product):
-            by_product[vp.parent_id][vp.colour_id, vp.size] = vp
+        existing_variants = VariantProfile.objects.filter(
+            parent_id__in=by_product,
+        ).prefetch_related("option_values")
+        for vp in existing_variants:
+            by_product[vp.parent_id][_slot_of(vp)] = vp
     return by_product
+
+
+def _slot_of(vp: VariantProfile) -> frozenset[int]:
+    """The Option values a Variant has: what tells it from its siblings."""
+    return frozenset(ov.value_id for ov in vp.option_values.all())
 
 
 def _match_variants(  # noqa: C901
     plans: list[ProductPlan],
-    by_product: dict[int, dict[tuple[int, str], VariantProfile]],
+    by_product: dict[int, dict[frozenset[int], VariantProfile]],
     errors: list[RowError],
 ) -> None:
     skus = {ln.sku for p in plans for ln in p.lines if ln.sku}
-    by_sku = {vp.sku: vp for vp in VariantProfile.objects.filter(sku__in=skus)}
+    by_sku = {
+        vp.sku: vp
+        for vp in VariantProfile.objects.filter(sku__in=skus).prefetch_related(
+            "option_values",
+        )
+    }
     seen_sku: set[str] = set()
     for plan in plans:
         known = by_product.get(plan.product.pk, {}) if plan.product else {}
-        seen: set[tuple[int, str]] = set()
+        seen: set[frozenset[int]] = set()
         for ln in plan.lines:
-            slot = (ln.colour.pk, ln.size)
+            slot = frozenset(v.pk for v in ln.values)
             if slot in seen:
                 errors.append(
-                    RowError(ln.row, "size", "Bu renk ve beden dosyada tekrar ediyor."),
+                    RowError(
+                        ln.row,
+                        ln.column,
+                        "Bu seçenek değerleri dosyada tekrar ediyor."
+                        if ln.values
+                        else "Bu ürün sınıfının seçeneği yok; ürünün tek varyantı "
+                        "olur. Seçenekleri Seçenekler ekranından seçin.",
+                    ),
                 )
                 continue
             seen.add(slot)
@@ -482,12 +528,12 @@ def _match_variants(  # noqa: C901
                 same = (
                     plan.product is not None and by_given.parent_id == plan.product.pk
                 )
-                if not same or (by_given.colour_id, by_given.size) != slot:
+                if not same or _slot_of(by_given) != slot:
                     errors.append(
                         RowError(
                             ln.row,
                             "sku",
-                            "Bu SKU başka bir ürün, renk veya bedene ait.",
+                            "Bu SKU başka bir ürüne veya seçenek değerlerine ait.",
                         ),
                     )
                     continue
@@ -497,7 +543,8 @@ def _match_variants(  # noqa: C901
                     RowError(
                         ln.row,
                         "sku",
-                        f"Bu ürün, renk ve beden zaten {match.sku} SKU'su ile var.",
+                        "Bu ürün ve seçenek değerleri zaten "
+                        f"{match.sku} SKU'su ile var.",
                     ),
                 )
                 continue
@@ -626,6 +673,28 @@ def _ensure_parents(plan: Plan) -> tuple[dict, dict]:
     return brands, categories
 
 
+def _new_variant(
+    actor: User,
+    product: Product,
+    ln: Line,
+    override: Decimal | None,
+) -> Product:
+    """The Variant a line creates. A class with no Options already has its one
+    Variant, made with the Product: the line fills that in."""
+    if catalog.has_no_options(product.product_class):
+        made = VariantProfile.objects.filter(parent=product).first()
+        if made is not None:
+            if ln.sku and ln.sku != made.sku:
+                catalog.update_variant(actor, made.product, sku=ln.sku)
+            return made.product
+    return catalog.create_variant_from_values(
+        product,
+        value_ids=[v.pk for v in ln.values],
+        sku=ln.sku or None,
+        price_override=override,
+    )
+
+
 def _apply_product(
     actor: User,
     p: ProductPlan,
@@ -651,13 +720,7 @@ def _apply_product(
     for ln in p.lines:
         override = None if ln.price == p.price else ln.price
         if ln.variant is None:
-            variant = catalog.create_variant(
-                p.product,
-                colour=ln.colour,
-                size=ln.size,
-                sku=ln.sku or None,
-                price_override=override,
-            )
+            variant = _new_variant(actor, p.product, ln, override)
             current = 0
         else:
             variant = ln.variant.product

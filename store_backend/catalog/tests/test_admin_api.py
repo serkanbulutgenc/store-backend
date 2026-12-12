@@ -6,9 +6,11 @@ import pytest
 from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.catalog.models import ProductStatus
+from store_backend.catalog.sizes import SizeScheme
 from store_backend.catalog.tests.conftest import add_ready_photo
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import options
 from store_backend.staff.models import AuditEntry
 from store_backend.staff.tests.conftest import staff_member
 
@@ -183,15 +185,17 @@ def test_create_product_and_variant_via_api(staff_api, seed):
     created = staff_api.post(f"{BASE}/products", new_product_body(seed)).json()
     assert created["slug"] == "yeni-elbise"
     assert created["status"] == ProductStatus.DRAFT
+    renk_id = options.colour_value(seed["colour"]).pk
+    size_id = options.size_value(options.size_option(SizeScheme.LETTERS), "L").pk
     response = staff_api.post(
         f"{BASE}/products/{created['id']}/variants",
-        {"colour_id": seed["colour"].pk, "size": "L", "stock": 3},
+        {"value_ids": [renk_id, size_id], "stock": 3},
     )
     assert response.status_code == HTTPStatus.CREATED
     assert response.json()["stock"] == {"on_hand": 3, "allocated": 0, "waiting": 0}
     bad = staff_api.post(
         f"{BASE}/products/{created['id']}/variants",
-        {"colour_id": seed["colour"].pk, "size": "42"},
+        {"value_ids": [renk_id]},  # no size
     )
     assert bad.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 

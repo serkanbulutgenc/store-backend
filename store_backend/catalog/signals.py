@@ -14,8 +14,12 @@ from oscar.apps.order.models import Line
 
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionValue
+from store_backend.catalog.models import ProductClassProfile
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
+from store_backend.catalog.models import VariantOptionValue
 from store_backend.catalog.models import VariantProfile
 
 
@@ -41,7 +45,7 @@ def schedule_file_removal(sender, instance: ProductPhoto, **kwargs) -> None:
 
 
 # --- storefront search text -----------------------------------------------------
-# The search text covers the title, brand, category names, colours and SKUs, so
+# The search text covers the title, brand, category names, Option values and SKUs, so
 # anything that changes one of them rebuilds the affected Products' text.
 
 
@@ -100,6 +104,27 @@ def reindex_on_colour(sender, instance: Colour, **kwargs) -> None:
         search.reindex_where(product_id__in=parents)
 
 
+@receiver(post_save, sender=VariantOptionValue)
+@receiver(post_delete, sender=VariantOptionValue)
+def reindex_on_variant_value(sender, instance: VariantOptionValue, **kwargs) -> None:
+    if kwargs.get("raw"):
+        return
+    parent = VariantProfile.objects.filter(pk=instance.variant_id).first()
+    if parent is not None and Product.objects.filter(pk=parent.parent_id).exists():
+        _reindex(parent.parent)
+
+
+@receiver(post_save, sender=OptionValue)
+def reindex_on_option_value(sender, instance: OptionValue, **kwargs) -> None:
+    from store_backend.services import search  # noqa: PLC0415
+
+    if not kwargs.get("raw"):
+        parents = VariantProfile.objects.filter(
+            option_values__value=instance,
+        ).values("parent_id")
+        search.reindex_where(product_id__in=parents)
+
+
 @receiver(post_save, sender=Category)
 def reindex_on_category(sender, instance: Category, **kwargs) -> None:
     from store_backend.services import search  # noqa: PLC0415
@@ -127,3 +152,52 @@ def create_category_profile(sender, instance: Category, created, **kwargs) -> No
         category=instance,
         defaults={"sort_order": top + 1},
     )
+
+
+# --- Options mirror Colours, sizes, Variants and Photos (store-infra#347) -----------
+
+
+@receiver(post_save, sender=Colour)
+def mirror_colour(sender, instance: Colour, **kwargs) -> None:
+    if not kwargs.get("raw"):
+        from store_backend.services import options  # noqa: PLC0415
+
+        options.sync_colour(instance)
+
+
+@receiver(post_delete, sender=Colour)
+def mirror_colour_delete(sender, instance: Colour, **kwargs) -> None:
+    from store_backend.services import options  # noqa: PLC0415
+
+    options.drop_colour(instance)
+
+
+@receiver(post_save, sender=VariantProfile)
+def mirror_variant(sender, instance: VariantProfile, **kwargs) -> None:
+    """A Variant made from its old colour and size (an import) gets the Option values
+    to match. One made from Option values (`skip_option_mirror`) already has them, and
+    a later save never touches them: colour and size are fixed after creation."""
+    skip = getattr(instance, "skip_option_mirror", False)
+    if kwargs.get("created") and not kwargs.get("raw") and not skip:
+        from store_backend.services import options  # noqa: PLC0415
+
+        options.sync_variant(instance)
+
+
+@receiver(post_save, sender=ProductPhoto)
+def mirror_photo(sender, instance: ProductPhoto, **kwargs) -> None:
+    if not kwargs.get("raw"):
+        from store_backend.services import options  # noqa: PLC0415
+
+        options.sync_photo(instance)
+
+
+@receiver(post_save, sender=ProductClassProfile)
+def mirror_class(sender, instance: ProductClassProfile, **kwargs) -> None:
+    """A class saved while the store has Options picks them; a new store has none."""
+    if kwargs.get("raw"):
+        return
+    from store_backend.services import options  # noqa: PLC0415
+
+    if Option.objects.exists():
+        options.sync_class(instance.product_class)

@@ -2,7 +2,7 @@
 {% block content %}İstediğiniz ürün yeniden stokta.
 
 {{ product }}
-{{ colour }}, {{ size }}
+{{ options_text }}
 {{ price }}
 
 Ürüne git: {{ product_url }}

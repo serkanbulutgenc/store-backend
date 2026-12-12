@@ -27,6 +27,7 @@ from store_backend.services import order_ops
 from store_backend.services import reports
 from store_backend.services import returns
 from store_backend.services import stock
+from store_backend.services import variant_options
 from store_backend.shop.models import ContactMessage
 from store_backend.shop.models import ContactReplyState
 from store_backend.shop.models import Invoice
@@ -122,19 +123,22 @@ def invoice_attention() -> dict:
     )
 
 
+def _low_stock_row(v) -> dict:
+    shown = variant_options.of_variant(v)
+    return {
+        "variant_id": v.pk,
+        "product_id": v.parent_id,
+        "title": v.parent.title,
+        "sku": v.variant_profile.sku,
+        "colour": variant_options.colour_of(shown)["name"],
+        "size": v.variant_profile.size,
+        "options": shown,
+        "on_hand": v.free,
+    }
+
+
 def low_stock() -> dict:
-    return _capped(
-        stock.low_stock_variants(),
-        lambda v: {
-            "variant_id": v.pk,
-            "product_id": v.parent_id,
-            "title": v.parent.title,
-            "sku": v.variant_profile.sku,
-            "colour": v.variant_profile.colour.name,
-            "size": v.variant_profile.size,
-            "on_hand": v.free,
-        },
-    )
+    return _capped(stock.low_stock_variants(), _low_stock_row)
 
 
 def products_without_photos() -> dict:

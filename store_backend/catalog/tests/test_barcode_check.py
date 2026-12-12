@@ -7,7 +7,9 @@ from http import HTTPStatus
 import pytest
 from oscar.apps.catalogue.models import ProductClass
 
+from store_backend.catalog.sizes import SizeScheme
 from store_backend.services import catalog
+from store_backend.services import options
 from store_backend.staff.tests.conftest import staff_member
 
 pytestmark = pytest.mark.django_db
@@ -37,10 +39,15 @@ def colour():
     return catalog.create_colour("Siyah", "#000000")
 
 
+def size_id(size):
+    return options.size_value(options.size_option(SizeScheme.LETTERS), size).pk
+
+
 def add(api, product, colour, size, **extra):
+    options.sync_class(product.product_class)  # a new store has no class Options yet
     return api.post(
         f"{BASE}/products/{product.pk}/variants",
-        {"colour_id": colour.pk, "size": size, **extra},
+        {"value_ids": [options.colour_value(colour).pk, size_id(size)], **extra},
     )
 
 
