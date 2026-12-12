@@ -14,6 +14,7 @@ from django.conf import settings
 from django.utils import timezone
 from oscar.apps.catalogue.models import ProductCategory
 
+from store_backend.catalog.models import ClassOption
 from store_backend.catalog.models import Option
 from store_backend.catalog.models import OptionMeaning
 from store_backend.catalog.models import ProductPhoto
@@ -109,12 +110,13 @@ def _is_small(photo: ProductPhoto) -> bool:
     return min(width, height) < MIN_IMAGE_SIDE
 
 
-def _image_urls(photos: list[ProductPhoto], colour_id: int) -> list[str]:
-    """The largest copy of each ready photo of this colour, then the shared ones; if
-    the colour has none and nothing is shared, whatever the Product has."""
+def _image_urls(photos: list[ProductPhoto], value_id: int | None) -> list[str]:
+    """The largest copy of each ready photo of the Variant's value of the Photo-changing
+    Option, then the shared ones; if that value has none and nothing is shared, whatever
+    the Product has."""
     ready = [p for p in photos if p.status == ProductPhoto.Status.READY]
-    own = [p for p in ready if p.colour_id in (None, colour_id)] or ready
-    own.sort(key=lambda p: (p.colour_id is None, not p.is_primary, p.sort_order))
+    own = [p for p in ready if p.option_value_id in (None, value_id)] or ready
+    own.sort(key=lambda p: (p.option_value_id is None, not p.is_primary, p.sort_order))
     urls = []
     for photo in own:
         copy = _largest_copy(photo)
@@ -298,6 +300,12 @@ def entries() -> list[dict[str, str | list[str]]]:
     on_sale = [p.product_id for p in profiles if p.campaign_pct]
     campaigns = campaign_pricing.winners(on_sale) if on_sale else {}
     meanings = dict(Option.objects.values_list("pk", "meaning"))
+    photo_option = dict(
+        ClassOption.objects.filter(changes_photos=True).values_list(
+            "product_class_id",
+            "option_id",
+        ),
+    )
     rows: list[dict[str, str | list[str]]] = []
     for profile in profiles:
         product = profile.product
@@ -331,7 +339,13 @@ def entries() -> list[dict[str, str | list[str]]]:
                 row["gtin"] = sendable
             else:
                 row["identifier_exists"] = "no"
-            images = _image_urls(photos[product.pk], v["colour"].pk)
+            photo_value = v["option_values"].get(
+                photo_option.get(product.product_class_id),
+            )
+            images = _image_urls(
+                photos[product.pk],
+                photo_value.pk if photo_value else None,
+            )
             row["image_link"] = images[0]
             if extra := images[1 : 1 + ADDITIONAL_IMAGES_MAX]:
                 row["additional_image_link"] = extra

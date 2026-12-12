@@ -3849,6 +3849,111 @@
         "title": "CategoryReorderIn",
         "type": "object"
       },
+      "ClassOptionOut": {
+        "properties": {
+          "changes_photos": {
+            "description": "Photos are tagged with its values.",
+            "title": "Changes Photos",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "meaning": {
+            "description": "colour, size, material, pattern or empty.",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ClassOptionValueOut"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "meaning",
+          "changes_photos",
+          "values"
+        ],
+        "title": "ClassOptionOut",
+        "type": "object"
+      },
+      "ClassOptionValueOut": {
+        "properties": {
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The swatch; colour Options only.",
+            "title": "Hex Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "description": "A deactivated value cannot be chosen.",
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hex_code",
+          "is_active"
+        ],
+        "title": "ClassOptionValueOut",
+        "type": "object"
+      },
+      "ClassOptionValueRefOut": {
+        "properties": {
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hex Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hex_code"
+        ],
+        "title": "ClassOptionValueRefOut",
+        "type": "object"
+      },
       "CollectionIn": {
         "properties": {
           "description": {
@@ -7623,6 +7728,28 @@
         "title": "OpenReturns",
         "type": "object"
       },
+      "OptionChoicesIn": {
+        "properties": {
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          },
+          "value_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Value Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "option_id",
+          "value_ids"
+        ],
+        "title": "OptionChoicesIn",
+        "type": "object"
+      },
       "OrderAuditOut": {
         "properties": {
           "action": {
@@ -9891,6 +10018,14 @@
             "title": "Name",
             "type": "string"
           },
+          "options": {
+            "description": "The class's Options in order; Variants have one value of each.",
+            "items": {
+              "$ref": "#/components/schemas/ClassOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
           "product_count": {
             "anyOf": [
               {
@@ -9917,6 +10052,7 @@
         "required": [
           "id",
           "name",
+          "options",
           "size_scheme",
           "sizes",
           "default_kdv_rate",
@@ -10055,6 +10191,17 @@
             "title": "Is Primary",
             "type": "boolean"
           },
+          "option_value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassOptionValueRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value of the Photo-changing Option this Photo shows."
+          },
           "original_url": {
             "title": "Original Url",
             "type": "string"
@@ -10080,6 +10227,7 @@
           "id",
           "product_id",
           "colour",
+          "option_value",
           "sort_order",
           "is_primary",
           "status",
@@ -10107,17 +10255,6 @@
             ],
             "title": "Alt Text"
           },
-          "colour_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Colour Id"
-          },
           "is_primary": {
             "anyOf": [
               {
@@ -10128,6 +10265,17 @@
               }
             ],
             "title": "Is Primary"
+          },
+          "option_value_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Value Id"
           }
         },
         "title": "ProductImagePatch",
@@ -12857,17 +13005,16 @@
       },
       "SkippedCombinationOut": {
         "properties": {
-          "colour": {
-            "$ref": "#/components/schemas/ColourOut"
-          },
-          "size": {
-            "title": "Size",
-            "type": "string"
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/VariantValueOut"
+            },
+            "title": "Options",
+            "type": "array"
           }
         },
         "required": [
-          "colour",
-          "size"
+          "options"
         ],
         "title": "SkippedCombinationOut",
         "type": "object"
@@ -13541,12 +13688,13 @@
       },
       "VariantGenerateIn": {
         "properties": {
-          "colour_ids": {
+          "choices": {
+            "description": "The values to combine, for every Option of the class.",
             "items": {
-              "type": "integer"
+              "$ref": "#/components/schemas/OptionChoicesIn"
             },
-            "maxItems": 50,
-            "title": "Colour Ids",
+            "maxItems": 3,
+            "title": "Choices",
             "type": "array"
           },
           "price_override": {
@@ -13564,14 +13712,6 @@
             ],
             "title": "Price Override"
           },
-          "sizes": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Sizes",
-            "type": "array"
-          },
           "stock": {
             "default": 0,
             "maximum": 100000,
@@ -13581,8 +13721,7 @@
           }
         },
         "required": [
-          "colour_ids",
-          "sizes"
+          "choices"
         ],
         "title": "VariantGenerateIn",
         "type": "object"
@@ -13624,10 +13763,6 @@
             ],
             "title": "Barcode"
           },
-          "colour_id": {
-            "title": "Colour Id",
-            "type": "integer"
-          },
           "price_override": {
             "anyOf": [
               {
@@ -13642,10 +13777,6 @@
               }
             ],
             "title": "Price Override"
-          },
-          "size": {
-            "title": "Size",
-            "type": "string"
           },
           "sku": {
             "anyOf": [
@@ -13663,11 +13794,19 @@
             "minimum": 0,
             "title": "Stock",
             "type": "integer"
+          },
+          "value_ids": {
+            "description": "One value of each Option of the Product's class.",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "title": "Value Ids",
+            "type": "array"
           }
         },
         "required": [
-          "colour_id",
-          "size"
+          "value_ids"
         ],
         "title": "VariantIn",
         "type": "object"
@@ -13728,7 +13867,15 @@
             "title": "Barcode Is Valid Gtin"
           },
           "colour": {
-            "$ref": "#/components/schemas/ColourOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColourOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only a class with a colour Option."
           },
           "id": {
             "title": "Id",
@@ -13737,6 +13884,14 @@
           "is_low_stock": {
             "title": "Is Low Stock",
             "type": "boolean"
+          },
+          "options": {
+            "description": "The Variant's value of each Option of its class, in order.",
+            "items": {
+              "$ref": "#/components/schemas/VariantValueOut"
+            },
+            "title": "Options",
+            "type": "array"
           },
           "price_override": {
             "anyOf": [
@@ -13777,6 +13932,7 @@
           "barcode_is_valid_gtin",
           "colour",
           "size",
+          "options",
           "price_override",
           "stock",
           "is_low_stock"
@@ -13825,6 +13981,53 @@
           }
         },
         "title": "VariantPatch",
+        "type": "object"
+      },
+      "VariantValueOut": {
+        "description": "The same for the Dashboard, which also needs the IDs to edit by.",
+        "properties": {
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The swatch; a colour Option's values only.",
+            "title": "Hex Code"
+          },
+          "meaning": {
+            "description": "colour, size, material, pattern or empty.",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "value_id": {
+            "title": "Value Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "option_id",
+          "value_id",
+          "meaning"
+        ],
+        "title": "VariantValueOut",
         "type": "object"
       },
       "VoucherAdminOut": {
@@ -23115,7 +23318,12 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
-                  "colour_id": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "option_value_id": {
                     "anyOf": [
                       {
                         "type": "integer"
@@ -23124,12 +23332,7 @@
                         "type": "null"
                       }
                     ],
-                    "title": "Colour Id"
-                  },
-                  "file": {
-                    "format": "binary",
-                    "title": "File",
-                    "type": "string"
+                    "title": "Option Value Id"
                   }
                 },
                 "required": [
@@ -23365,7 +23568,7 @@
     },
     "/api/admin/products/{product_id}/variants/generate": {
       "post": {
-        "description": "Create every missing colour x size Variant; existing ones are reported as\nskipped.",
+        "description": "Create every missing combination of the chosen Option values; existing ones are\nreported as skipped.",
         "operationId": "catalog_generate_variants",
         "parameters": [
           {

@@ -8,6 +8,7 @@ one transaction per use case and raises the API errors, so handlers only map the
 
 from __future__ import annotations
 
+import itertools
 import re
 from decimal import Decimal
 from decimal import InvalidOperation
@@ -32,11 +33,15 @@ from store_backend.api.errors import ConflictError
 from store_backend.api.errors import NotFoundError
 from store_backend.api.errors import UnprocessableError
 from store_backend.catalog.models import Brand
+from store_backend.catalog.models import ClassOption
 from store_backend.catalog.models import Colour
+from store_backend.catalog.models import OptionMeaning
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import SlugRedirect
+from store_backend.catalog.models import VariantOptionValue
 from store_backend.catalog.models import VariantProfile
 from store_backend.catalog.signals import has_orders
 from store_backend.catalog.sizes import sizes_for
@@ -550,55 +555,228 @@ def create_variant(  # noqa: PLR0913
     return variant
 
 
+VARIANTS_AT_ONCE = 500
+
+
+def class_options(product: Product) -> list[ClassOption]:
+    """The Options of the Product's class, in the class's order."""
+    return list(
+        ClassOption.objects.filter(product_class_id=product.product_class_id)
+        .select_related("option")
+        .order_by("position"),
+    )
+
+
+def _values_for(
+    picks: list[ClassOption],
+    ids_by_option: dict[int, list[int]],
+) -> dict[int, list[OptionValue]]:
+    """The values chosen for each Option of the class, checked: every Option has some,
+    nothing is outside the class, every value is the Option's own and in use."""
+    wanted = {pick.option_id for pick in picks}
+    if extra := set(ids_by_option) - wanted:
+        raise _invalid("values", f"Bu sınıfta olmayan seçenek: {sorted(extra)[0]}.")
+    chosen: dict[int, list[OptionValue]] = {}
+    for pick in picks:
+        ids = list(dict.fromkeys(ids_by_option.get(pick.option_id, [])))
+        if not ids:
+            raise _invalid("values", f"{pick.option.name} için değer seçin.")
+        found = {
+            v.pk: v
+            for v in OptionValue.objects.filter(pk__in=ids, option_id=pick.option_id)
+        }
+        if len(found) != len(ids):
+            raise _invalid("values", f"{pick.option.name}: kayıt bulunamadı.")
+        if any(not found[pk].is_active for pk in ids):
+            raise _invalid("values", f"{pick.option.name}: pasif değer seçilemez.")
+        chosen[pick.option_id] = [found[pk] for pk in ids]
+    return chosen
+
+
+def _value_sets(product: Product) -> set[frozenset[int]]:
+    """The set of value IDs of each Variant of the Product."""
+    sets: dict[int, set[int]] = {
+        pk: set()
+        for pk in VariantProfile.objects.filter(parent=product).values_list(
+            "pk",
+            flat=True,
+        )
+    }
+    for variant_id, value_id in VariantOptionValue.objects.filter(
+        variant__parent=product,
+    ).values_list("variant_id", "value_id"):
+        sets[variant_id].add(value_id)
+    return {frozenset(ids) for ids in sets.values()}
+
+
+def _legacy_columns(values: list[OptionValue]) -> tuple[Colour | None, str]:
+    """What the old colour and size columns hold for these values: only the colour or
+    size Option has one, and an Option-only class leaves them empty."""
+    colour, size = None, ""
+    for value in values:
+        meaning = value.option.meaning
+        if meaning == OptionMeaning.COLOUR:
+            colour = Colour.objects.filter(code=value.code).first()
+        elif meaning == OptionMeaning.SIZE:
+            size = value.name[:16]
+    return colour, size
+
+
+def sku_for(product: Product, values: list[OptionValue]) -> str:
+    """`AUR-000123-KRM-38`: the value codes in class order; a numeric suffix is added
+    if that code is taken."""
+    parts = [
+        v.code if v.option.meaning == OptionMeaning.COLOUR else _size_token(v.code)
+        for v in values
+    ]
+    base = "-".join([SKU_PREFIX, f"{product.pk:06d}", *parts])
+    return _unique_slug_like(base)
+
+
+@transaction.atomic
+def create_variant_from_values(  # noqa: PLR0913
+    product: Product,
+    *,
+    value_ids: list[int],
+    sku: str | None = None,
+    barcode: str | None = None,
+    stock: int = 0,
+    price_override: object | None = None,
+) -> Product:
+    """A Variant with one value of each Option of the Product's class, unique per
+    Product; deactivated values cannot be used. Existing SKUs never change."""
+    product = Product.objects.select_for_update().get(pk=product.pk)
+    picks = class_options(product)
+    option_of = dict(
+        OptionValue.objects.filter(pk__in=value_ids).values_list("pk", "option_id"),
+    )
+    if len(option_of) != len(set(value_ids)):
+        raise _invalid("values", "Kayıt bulunamadı.")
+    ids_by_option: dict[int, list[int]] = {}
+    for pk in dict.fromkeys(value_ids):
+        ids_by_option.setdefault(option_of[pk], []).append(pk)
+    if any(len(ids) > 1 for ids in ids_by_option.values()):
+        raise _invalid("values", "Her seçenek için tek değer seçin.")
+    chosen = _values_for(picks, ids_by_option)
+    values = [chosen[pick.option_id][0] for pick in picks]
+    return _create_with_values(
+        product,
+        values,
+        sku=sku,
+        barcode=barcode,
+        stock=stock,
+        price_override=price_override,
+    )
+
+
+def _create_with_values(  # noqa: PLR0913
+    product: Product,
+    values: list[OptionValue],
+    *,
+    sku: str | None,
+    barcode: str | None,
+    stock: int,
+    price_override: object | None,
+) -> Product:
+    if stock < 0:
+        raise _invalid("stock", "Stok negatif olamaz.")
+    if frozenset(v.pk for v in values) in _value_sets(product):
+        raise _conflict("values", "Bu değer birleşimi zaten var.", "variant_exists")
+    sku = sku.strip() if sku else None
+    if sku:
+        if VariantProfile.objects.filter(sku=sku).exists():
+            raise _conflict("sku", "Bu SKU zaten kullanılıyor.", "sku_taken")
+    else:
+        sku = sku_for(product, values)
+    barcode = barcode.strip() or None if barcode else None
+    if barcode and VariantProfile.objects.filter(barcode=barcode).exists():
+        raise _conflict("barcode", "Bu barkod zaten kullanılıyor.", "barcode_taken")
+    override = (
+        _money(price_override, "price_override") if price_override is not None else None
+    )
+    colour, size = _legacy_columns(values)
+    try:
+        with transaction.atomic():
+            variant = Product.objects.create(
+                structure=Product.CHILD,
+                parent=product,
+                upc=sku,
+                is_public=product.is_public,
+            )
+            profile = VariantProfile(
+                product=variant,
+                parent=product,
+                colour=colour,
+                size=size,
+                sku=sku,
+                barcode=barcode,
+                price_override=override,
+            )
+            profile.skip_option_mirror = True  # its values are the source, not copies
+            profile.save()
+            VariantOptionValue.objects.bulk_create(
+                VariantOptionValue(variant=profile, option_id=v.option_id, value=v)
+                for v in values
+            )
+    except IntegrityError:
+        msg = "Varyant kaydedilemedi: çakışan değer."
+        raise _conflict("sku", msg, "variant_conflict") from None
+    partner, _ = Partner.objects.get_or_create(name=PARTNER_NAME)
+    StockRecord.objects.create(
+        product=variant,
+        partner=partner,
+        partner_sku=sku,
+        num_in_stock=stock,
+        num_allocated=0,
+        price_currency="TRY",
+    )
+    product_dates.touch(product.pk)
+    return variant
+
+
 @transaction.atomic
 def generate_variants(
     product: Product,
     *,
-    colour_ids: list[int],
-    sizes: list[str],
+    choices: dict[int, list[int]],
     stock: int = 0,
     price_override: object | None = None,
-) -> tuple[list[Product], list[tuple[Colour, str]]]:
-    """Create every missing colour x size Variant of `product` in one transaction.
+) -> tuple[list[Product], list[list[OptionValue]]]:
+    """Create every missing combination of the chosen values, one value of each Option
+    of the class per Variant, in one transaction.
 
     Returns (created, skipped); existing combinations are skipped, not errors. The
-    whole request is refused if any colour is unknown or inactive or any size is
-    outside the class's scheme, before anything is created.
+    whole request is refused if a value is unknown, inactive or another Option's, an
+    Option has none, or the request would make more than 500 Variants, before anything
+    is created.
     """
-    colour_ids = list(dict.fromkeys(colour_ids))
-    sizes = list(dict.fromkeys(sizes))
-    if not colour_ids:
-        raise _invalid("colour_ids", "En az bir renk seçin.")
-    if not sizes:
-        raise _invalid("sizes", "En az bir beden seçin.")
-    colours = {c.pk: c for c in Colour.objects.filter(pk__in=colour_ids)}
-    if len(colours) != len(colour_ids):
-        raise _invalid("colour_ids", "Kayıt bulunamadı.")
-    if any(not c.is_active for c in colours.values()):
-        raise _invalid("colour_ids", "Pasif renk seçilemez.")
-    allowed = sizes_for(product.product_class.profile.size_scheme)
-    if any(size not in allowed for size in sizes):
-        raise _invalid("sizes", "Bu ürün sınıfı için geçersiz beden.")
-    existing = set(
-        VariantProfile.objects.filter(parent=product).values_list("colour_id", "size"),
-    )
+    product = Product.objects.select_for_update().get(pk=product.pk)
+    picks = class_options(product)
+    chosen = _values_for(picks, choices)
+    combos = list(itertools.product(*(chosen[pick.option_id] for pick in picks)))
+    if len(combos) > VARIANTS_AT_ONCE:
+        raise _invalid(
+            "values",
+            f"Tek seferde en çok {VARIANTS_AT_ONCE} varyant oluşturulabilir.",
+        )
+    existing = _value_sets(product)
     created: list[Product] = []
-    skipped: list[tuple[Colour, str]] = []
-    for colour_id in colour_ids:
-        for size in sizes:
-            colour = colours[colour_id]
-            if (colour_id, size) in existing:
-                skipped.append((colour, size))
-                continue
-            created.append(
-                create_variant(
-                    product,
-                    colour=colour,
-                    size=size,
-                    stock=stock,
-                    price_override=price_override,
-                ),
-            )
+    skipped: list[list[OptionValue]] = []
+    for combo in combos:
+        values = list(combo)
+        if frozenset(v.pk for v in values) in existing:
+            skipped.append(values)
+            continue
+        created.append(
+            _create_with_values(
+                product,
+                values,
+                sku=None,
+                barcode=None,
+                stock=stock,
+                price_override=price_override,
+            ),
+        )
     return created, skipped
 
 

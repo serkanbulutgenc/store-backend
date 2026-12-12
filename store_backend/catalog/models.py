@@ -255,8 +255,16 @@ class VariantProfile(models.Model):
         related_name="+",
         help_text="The Product.",
     )
-    colour = models.ForeignKey(Colour, on_delete=models.PROTECT, related_name="+")
-    size = models.CharField(max_length=16)
+    # Until the old columns go (store-infra#356): only an import still writes them, and
+    # the editor fills them only when the class has a colour or size Option.
+    colour = models.ForeignKey(
+        Colour,
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+    )
+    size = models.CharField(max_length=16, blank=True)
     sku = models.CharField(max_length=64, unique=True)
     # The Variant's ID in the Product feed: set once, never edited (ADR 0016).
     feed_id = models.CharField(
@@ -267,14 +275,6 @@ class VariantProfile(models.Model):
     )
     barcode = models.CharField(max_length=64, null=True, blank=True, unique=True)
     price_override = money_field(null=True, blank=True, help_text="KDV-inclusive.")
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["parent", "colour", "size"],
-                name="catalog_variant_unique",
-            ),
-        ]
 
     def __str__(self) -> str:
         return self.sku
@@ -445,7 +445,7 @@ class ProductPhoto(models.Model):
     alt_text = models.CharField(
         max_length=255,
         blank=True,
-        help_text="Empty means product name and colour.",
+        help_text="Empty means product name and the value it shows.",
     )
     original = models.CharField(max_length=255, help_text="Storage name.")
     width = models.PositiveIntegerField()
@@ -481,7 +481,9 @@ class ProductPhoto(models.Model):
         if self.alt_text:
             return self.alt_text
         parts = [self.product.title]
-        if self.colour is not None:
+        if self.option_value is not None:
+            parts.append(self.option_value.name)
+        elif self.colour is not None:
             parts.append(self.colour.name)
         return " ".join(parts)
 

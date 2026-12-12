@@ -34,10 +34,12 @@ from store_backend.api.ordering import apply_ordering
 from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
 from store_backend.api.variant_options import VariantOptionOut
+from store_backend.api.variant_options import VariantValueOut
 from store_backend.catalog.models import AgeGroup
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
 from store_backend.catalog.models import Gender
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductStatus
 from store_backend.services import attributes
@@ -225,9 +227,27 @@ class CategoryIn(Schema):
     parent_id: int | None = None
 
 
+class ClassOptionValueOut(Schema):
+    id: int
+    name: str
+    hex_code: str | None = Field(description="The swatch; colour Options only.")
+    is_active: bool = Field(description="A deactivated value cannot be chosen.")
+
+
+class ClassOptionOut(Schema):
+    id: int
+    name: str
+    meaning: str = Field(description="colour, size, material, pattern or empty.")
+    changes_photos: bool = Field(description="Photos are tagged with its values.")
+    values: list[ClassOptionValueOut]
+
+
 class ProductClassOut(Schema):
     id: int
     name: str
+    options: list[ClassOptionOut] = Field(
+        description="The class's Options in order; Variants have one value of each.",
+    )
     size_scheme: str
     sizes: list[str]
     default_kdv_rate: Money
@@ -375,8 +395,11 @@ class BulkProductResult(Schema):
 
 
 class VariantIn(Schema):
-    colour_id: int
-    size: str
+    value_ids: list[int] = Field(
+        ...,
+        max_length=3,
+        description="One value of each Option of the Product's class.",
+    )
     sku: str | None = None
     barcode: str | None = None
     stock: int = Field(0, ge=0)
@@ -394,16 +417,23 @@ class StockAdjustmentIn(Schema):
     reason: str = Field(..., max_length=200)
 
 
+class OptionChoicesIn(Schema):
+    option_id: int
+    value_ids: list[int] = Field(..., max_length=50)
+
+
 class VariantGenerateIn(Schema):
-    colour_ids: list[int] = Field(..., max_length=50)
-    sizes: list[str] = Field(..., max_length=50)
+    choices: list[OptionChoicesIn] = Field(
+        ...,
+        max_length=3,
+        description="The values to combine, for every Option of the class.",
+    )
     stock: int = Field(0, ge=0, le=100000)
     price_override: Money | None = None
 
 
 class SkippedCombinationOut(Schema):
-    colour: ColourOut
-    size: str
+    options: list[VariantValueOut]
 
 
 class VariantGenerateOut(Schema):
@@ -439,8 +469,11 @@ class VariantOut(Schema):
         description="Null without a barcode. A barcode that is not a valid GTIN is "
         "kept, but the Product feed will not send it.",
     )
-    colour: ColourOut
+    colour: ColourOut | None = Field(description="Only a class with a colour Option.")
     size: str
+    options: list[VariantValueOut] = Field(
+        description="The Variant's value of each Option of its class, in order.",
+    )
     price_override: Money | None
     stock: StockOut
     is_low_stock: bool
@@ -1175,11 +1208,9 @@ def set_product_status(request, product_id: int, data: StatusIn):
 )
 def create_variant(request, product_id: int, data: VariantIn):
     product = catalog.get_product(product_id)
-    colour = catalog.ref(Colour, data.colour_id, "colour_id")
-    variant = catalog.create_variant(
+    variant = catalog.create_variant_from_values(
         product,
-        colour=colour,
-        size=data.size,
+        value_ids=data.value_ids,
         sku=data.sku,
         barcode=data.barcode,
         stock=data.stock,
@@ -1195,19 +1226,18 @@ def create_variant(request, product_id: int, data: VariantIn):
     response={201: VariantGenerateOut},
 )
 def generate_variants(request, product_id: int, data: VariantGenerateIn):
-    """Create every missing colour x size Variant; existing ones are reported as
-    skipped."""
+    """Create every missing combination of the chosen Option values; existing ones are
+    reported as skipped."""
     product = catalog.get_product(product_id)
     created, skipped = catalog.generate_variants(
         product,
-        colour_ids=data.colour_ids,
-        sizes=data.sizes,
+        choices={c.option_id: c.value_ids for c in data.choices},
         stock=data.stock,
         price_override=data.price_override,
     )
     return 201, {
         "created": [views.variant_dict(catalog.get_variant(v.pk)) for v in created],
-        "skipped": [{"colour": views.colour_dict(c), "size": s} for c, s in skipped],
+        "skipped": [{"options": views.value_dicts(values)} for values in skipped],
     }
 
 
@@ -1288,10 +1318,19 @@ def list_low_stock(request):
 # --- product photos -------------------------------------------------------------
 
 
+class ClassOptionValueRefOut(Schema):
+    id: int
+    name: str
+    hex_code: str | None
+
+
 class ProductImageOut(Schema):
     id: int
     product_id: int
     colour: ColourOut | None
+    option_value: ClassOptionValueRefOut | None = Field(
+        description="The value of the Photo-changing Option this Photo shows.",
+    )
     sort_order: int
     is_primary: bool
     status: str
@@ -1305,7 +1344,7 @@ class ProductImageOut(Schema):
 
 
 class ProductImagePatch(Schema):
-    colour_id: int | None = None
+    option_value_id: int | None = None  # null: shown with every value
     alt_text: str | None = None
     is_primary: bool | None = None
 
@@ -1318,6 +1357,7 @@ def _images(product: Product) -> list[ProductPhoto]:
     return list(
         ProductPhoto.objects.filter(product=product).select_related(
             "colour",
+            "option_value__option",
             "product",
         ),
     )
@@ -1325,7 +1365,11 @@ def _images(product: Product) -> list[ProductPhoto]:
 
 def _image(pk: int) -> ProductPhoto:
     return get_object_or_404(
-        ProductPhoto.objects.select_related("colour", "product"),
+        ProductPhoto.objects.select_related(
+            "colour",
+            "option_value__option",
+            "product__product_class",
+        ),
         pk=pk,
     )
 
@@ -1350,14 +1394,14 @@ def upload_product_image(
     request,
     product_id: int,
     file: File[UploadedFile],
-    colour_id: Form[int | None] = None,
+    option_value_id: Form[int | None] = None,
 ):
     """One photo per request (JPEG, PNG or WebP); processing continues in the
     background and the image reports `processing` until its derivatives exist.
     """
     product = catalog.get_product(product_id)
-    colour = catalog.ref(Colour, colour_id, "colour_id")
-    image = media.upload(request.auth, product, file, colour=colour)
+    value = catalog.ref(OptionValue, option_value_id, "option_value_id")
+    image = media.upload(request.auth, product, file, option_value=value)
     return 201, views.image_dict(_image(image.pk))
 
 
@@ -1391,8 +1435,12 @@ def update_product_image(request, image_id: int, data: ProductImagePatch):
     image = _image(image_id)
     sent = data.model_dump(exclude_unset=True)
     changes: dict[str, Any] = {}
-    if "colour_id" in sent:
-        changes["colour"] = catalog.ref(Colour, sent["colour_id"], "colour_id")
+    if "option_value_id" in sent:
+        changes["option_value"] = catalog.ref(
+            OptionValue,
+            sent["option_value_id"],
+            "option_value_id",
+        )
     if sent.get("alt_text") is not None:
         changes["alt_text"] = sent["alt_text"]
     if sent.get("is_primary") is not None:

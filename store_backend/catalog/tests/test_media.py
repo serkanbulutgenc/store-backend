@@ -23,6 +23,7 @@ from store_backend.catalog.models import ProductStatus
 from store_backend.services import audit
 from store_backend.services import catalog
 from store_backend.services import media
+from store_backend.services import options
 from store_backend.staff.models import AuditEntry
 from store_backend.staff.tests.conftest import staff_member
 
@@ -418,12 +419,18 @@ def post_file(api, url, upload, **fields):
 
 def test_api_upload_list_patch_order_delete(staff_api, product, colour):
     url = f"{BASE}/products/{product.pk}/images"
-    first = post_file(staff_api, url, make_file(), colour_id=colour.pk)
+    first = post_file(
+        staff_api,
+        url,
+        make_file(),
+        option_value_id=options.colour_value(colour).pk,
+    )
     assert first.status_code == HTTPStatus.CREATED, first.content
     body = first.json()
     assert body["status"] == "processing"
     assert body["is_primary"] is True
     assert body["colour"]["id"] == colour.pk
+    assert body["option_value"]["name"] == "Siyah"
     assert body["alt_text"] == "Yazlık Elbise Siyah"
     assert body["original_url"].endswith(".jpg")
     second = post_file(staff_api, url, make_file()).json()
@@ -433,7 +440,7 @@ def test_api_upload_list_patch_order_delete(staff_api, product, colour):
 
     patched = staff_api.client.patch(
         f"{BASE}/images/{second['id']}",
-        {"alt_text": "Arkadan", "is_primary": True, "colour_id": None},
+        {"alt_text": "Arkadan", "is_primary": True, "option_value_id": None},
         content_type="application/json",
         headers=staff_api.headers,
     )
@@ -470,7 +477,7 @@ def test_api_unknown_colour_is_rejected(staff_api, product):
         staff_api,
         f"{BASE}/products/{product.pk}/images",
         make_file(),
-        colour_id=9999,
+        option_value_id=9999,
     )
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
