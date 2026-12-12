@@ -152,7 +152,7 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 
 **Product feed**: A file the store publishes at a fixed address for an outside service, such as Google Merchant Center, to read on its own schedule, listing what is for sale, one entry per Variant. _Avoid_: export (that is a file a Dashboard user downloads), XML (alone).
 
-**Import source**: One origin of XML product files, such as a supplier, with its saved **mapping** (which fields, categories, colours and sizes in the file mean which of the store's). It states whether the file's stock is the shop's own or the supplier's; a supplier's stock is information only and never changes the shop's stock. Owner-only. _Avoid_: feed (that is the Product feed, which goes out), integration.
+**Import source**: One origin of XML product files, such as a supplier, with its saved **mapping** (which fields, categories and values of each **Option** in the file mean which of the store's; a value with no saved match is matched by its exact name, and a value that matches nothing skips the Product). It states whether the file's stock is the shop's own or the supplier's; a supplier's stock is information only and never changes the shop's stock. Owner-only. _Avoid_: feed (that is the Product feed, which goes out), integration.
 
 **Phase 1**: First release. Payments by bank transfer and cash on delivery only.
 

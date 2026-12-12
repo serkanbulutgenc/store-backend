@@ -25,8 +25,7 @@ class ImportRowOut(Schema):
     row: int
     action: str  # create, update or unchanged
     product: str
-    colour: str
-    size: str
+    options: str  # the Option values, in the class's order: "Siyah, M"
     sku: str
 
 
@@ -55,8 +54,7 @@ def _out(plan: catalog_import.Plan) -> dict:
                 "row": ln.row,
                 "action": ln.action,
                 "product": ln.name,
-                "colour": ln.colour.name,
-                "size": ln.size,
+                "options": ", ".join(v.name for v in ln.values),
                 "sku": ln.variant.sku if ln.variant else ln.sku,
             }
             for ln in plan.lines

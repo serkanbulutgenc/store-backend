@@ -225,13 +225,15 @@ def test_a_class_that_changes_its_size_scheme_swaps_its_size_option(owner):
     assert picks("Çanta") == [("Renk", True)]
 
 
-def test_a_catalogue_import_keeps_the_options_in_step(owner):
+def test_a_catalogue_import_fills_the_options_of_the_class(owner):
     from store_backend.catalog.tests.test_import import ROWS  # noqa: PLC0415
     from store_backend.catalog.tests.test_import import csv_bytes  # noqa: PLC0415
     from store_backend.services import catalog_import  # noqa: PLC0415
 
     catalog.create_colour("Siyah", "#000000")
     catalog.create_colour("Kırmızı", "#FF0000")
+    for product_class in ProductClass.objects.all():
+        options.sync_class(product_class)  # the import fills the class's Options
 
     catalog_import.run(owner, "stok.csv", csv_bytes(ROWS))
 

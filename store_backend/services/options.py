@@ -130,10 +130,15 @@ def sync_colour(colour: Colour) -> None:
 
 
 def drop_colour(colour: Colour) -> None:
-    OptionValue.objects.filter(
+    from store_backend.services import import_sources  # noqa: PLC0415
+
+    values = OptionValue.objects.filter(
         option__name__iexact=COLOUR_OPTION,
         code=colour.code,
-    ).delete()
+    )
+    for value_id in values.values_list("pk", flat=True):
+        import_sources.forget_value(value_id)
+    values.delete()
 
 
 def sync_variant(variant: VariantProfile) -> None:

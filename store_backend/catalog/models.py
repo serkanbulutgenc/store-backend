@@ -1162,8 +1162,11 @@ class ImportSource(models.Model):
     mapping = models.JSONField(default=dict)
     # How the file's own values map to the store's, saved with the source:
     # Category: file value -> store Category id and Product class id (or none, for
-    # the source default). Colour: file value -> Colour id. Size: file value -> size.
+    # the source default). Option values: Option id -> file value -> OptionValue id.
+    # `colour_matches` and `size_matches` are the old form, carried into
+    # `option_matches` by migration 0049 and read by nothing now (store-infra#354).
     category_matches = models.JSONField(default=dict, blank=True)
+    option_matches = models.JSONField(default=dict, blank=True, db_default={})
     colour_matches = models.JSONField(default=dict, blank=True)
     size_matches = models.JSONField(default=dict, blank=True)
 

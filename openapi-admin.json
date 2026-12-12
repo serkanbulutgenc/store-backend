@@ -5000,25 +5000,17 @@
             "title": "Categories",
             "type": "array"
           },
-          "colours": {
+          "options": {
             "items": {
-              "$ref": "#/components/schemas/FileValueOut"
+              "$ref": "#/components/schemas/OptionFileValuesOut"
             },
-            "title": "Colours",
-            "type": "array"
-          },
-          "sizes": {
-            "items": {
-              "$ref": "#/components/schemas/FileValueOut"
-            },
-            "title": "Sizes",
+            "title": "Options",
             "type": "array"
           }
         },
         "required": [
           "categories",
-          "colours",
-          "sizes"
+          "options"
         ],
         "title": "FileValuesOut",
         "type": "object"
@@ -5819,8 +5811,8 @@
             "title": "Action",
             "type": "string"
           },
-          "colour": {
-            "title": "Colour",
+          "options": {
+            "title": "Options",
             "type": "string"
           },
           "product": {
@@ -5831,10 +5823,6 @@
             "title": "Row",
             "type": "integer"
           },
-          "size": {
-            "title": "Size",
-            "type": "string"
-          },
           "sku": {
             "title": "Sku",
             "type": "string"
@@ -5844,8 +5832,7 @@
           "row",
           "action",
           "product",
-          "colour",
-          "size",
+          "options",
           "sku"
         ],
         "title": "ImportRowOut",
@@ -5951,13 +5938,6 @@
             "title": "Category Matches",
             "type": "object"
           },
-          "colour_matches": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Colour Matches",
-            "type": "object"
-          },
           "default_product_class": {
             "anyOf": [
               {
@@ -6000,6 +5980,16 @@
             "title": "Name",
             "type": "string"
           },
+          "option_matches": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Option Matches",
+            "type": "object"
+          },
           "overwrite": {
             "anyOf": [
               {
@@ -6037,13 +6027,6 @@
             "title": "Shape",
             "type": "string"
           },
-          "size_matches": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Size Matches",
-            "type": "object"
-          },
           "stock_mode": {
             "default": "theirs",
             "title": "Stock Mode",
@@ -6075,13 +6058,6 @@
               "$ref": "#/components/schemas/CategoryMatch"
             },
             "title": "Category Matches",
-            "type": "object"
-          },
-          "colour_matches": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Colour Matches",
             "type": "object"
           },
           "default_product_class": {
@@ -6155,6 +6131,16 @@
             "title": "Name",
             "type": "string"
           },
+          "option_matches": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Option Matches",
+            "type": "object"
+          },
           "overwrite": {
             "items": {
               "type": "string"
@@ -6180,13 +6166,6 @@
           "shape": {
             "title": "Shape",
             "type": "string"
-          },
-          "size_matches": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Size Matches",
-            "type": "object"
           },
           "stock_mode": {
             "title": "Stock Mode",
@@ -6219,8 +6198,7 @@
           "group_field",
           "mapping",
           "category_matches",
-          "colour_matches",
-          "size_matches",
+          "option_matches",
           "stock_mode",
           "price_markup",
           "price_round",
@@ -6251,20 +6229,6 @@
               }
             ],
             "title": "Category Matches"
-          },
-          "colour_matches": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "integer"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Colour Matches"
           },
           "default_product_class": {
             "anyOf": [
@@ -6335,6 +6299,23 @@
             ],
             "title": "Name"
           },
+          "option_matches": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Matches"
+          },
           "overwrite": {
             "anyOf": [
               {
@@ -6384,20 +6365,6 @@
               }
             ],
             "title": "Shape"
-          },
-          "size_matches": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Size Matches"
           },
           "stock_mode": {
             "anyOf": [
@@ -7783,6 +7750,32 @@
           "value_ids"
         ],
         "title": "OptionChoicesIn",
+        "type": "object"
+      },
+      "OptionFileValuesOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/FileValueOut"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "option_id",
+          "name",
+          "values"
+        ],
+        "title": "OptionFileValuesOut",
         "type": "object"
       },
       "OptionIn": {
@@ -9935,10 +9928,6 @@
             "title": "Code",
             "type": "string"
           },
-          "colour": {
-            "title": "Colour",
-            "type": "string"
-          },
           "file_stock": {
             "anyOf": [
               {
@@ -9949,6 +9938,13 @@
               }
             ],
             "title": "File Stock"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
           },
           "photos": {
             "items": {
@@ -9968,19 +9964,22 @@
             ],
             "title": "Price"
           },
-          "size": {
-            "title": "Size",
-            "type": "string"
-          },
           "stock_applies": {
             "title": "Stock Applies",
             "type": "boolean"
+          },
+          "value_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Value Ids",
+            "type": "array"
           }
         },
         "required": [
           "code",
-          "colour",
-          "size",
+          "value_ids",
+          "options",
           "barcode",
           "barcode_exists",
           "file_stock",

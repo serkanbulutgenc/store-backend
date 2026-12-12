@@ -26,6 +26,7 @@ from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import VariantOptionValue
 from store_backend.services import audit
+from store_backend.services import import_sources
 from store_backend.services import product_classes
 
 if TYPE_CHECKING:
@@ -255,6 +256,7 @@ def delete_option(actor: User, option_id: int) -> None:
         summary=f"Seçenek silindi: {option.name}",
         before=_option_snapshot(option),
     )
+    import_sources.forget_option(option.pk)
     option.delete()  # its values go with it; none is in use
 
 
@@ -413,6 +415,7 @@ def delete_value(actor: User, value_id: int) -> None:
         summary=f"Değer silindi: {value.option.name} / {value.name}",
         before=_value_snapshot(value),
     )
+    import_sources.forget_value(value.pk)
     value.delete()
 
 

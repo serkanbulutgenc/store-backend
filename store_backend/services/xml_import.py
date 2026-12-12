@@ -6,8 +6,10 @@ barcode, so the product is not duplicated), **known** (the source brought it in 
 or **skipped** (with the reasons). Titles are never used to match. Nothing is written:
 `xml_import_apply` creates what the Owner ticked from the same plan.
 
-A size matches when the source maps the file's value to a store size, or when the value
-already is one of the Product class's sizes.
+A Variant's value of each Option of the Product class is read from the file field the
+source maps to that Option. A file value matches when the source maps it to a value of
+the Option, or else when it is exactly (ignoring case) the name of an active value. A
+value that matches neither skips the whole Product.
 """
 
 from __future__ import annotations
@@ -25,10 +27,11 @@ from oscar.apps.catalogue.models import ProductClass
 
 from store_backend.catalog.models import AgeGroup
 from store_backend.catalog.models import Brand
-from store_backend.catalog.models import Colour
+from store_backend.catalog.models import ClassOption
 from store_backend.catalog.models import Gender
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import VariantProfile
-from store_backend.catalog.sizes import sizes_for
 from store_backend.services import import_brake
 from store_backend.services import import_html
 from store_backend.services import import_sources
@@ -51,15 +54,15 @@ MAX_PRICE = Decimal("9999999.99")
 @dataclass
 class PlannedVariant:
     code: str
-    colour_id: int
-    colour: str
-    size: str
+    value_ids: list[int]  # one per Option of the class, in its order
+    options: list[str]  # the same values' names
     barcode: str | None
     barcode_exists: bool
     file_stock: int | None
     stock_applies: bool
     price: str | None = None  # the Variant's own selling price, when it differs
-    photos: list[str] = field(default_factory=list)  # tagged with this colour
+    photos: list[str] = field(default_factory=list)  # tagged with photo_value_id
+    photo_value_id: int | None = None  # its value of the Photo-changing Option
 
 
 @dataclass
@@ -79,7 +82,7 @@ class PlannedItem:
     description_cut: bool = False
     gender: str = ""
     age_group: str = ""
-    photos: list[str] = field(default_factory=list)  # shared by every colour
+    photos: list[str] = field(default_factory=list)  # shared by every variant
     variants: list[PlannedVariant] = field(default_factory=list)
     file_price: str | None = None  # the supplier's price: the Product's cost price
     product_id: int | None = None  # of a known item
@@ -94,11 +97,20 @@ class PlannedItem:
 
 @dataclass
 class FileValue:
-    """A value the file uses (a category, colour or size) and whether it is matched."""
+    """A value the file uses (a category or Option value) and whether it is matched."""
 
     value: str
     count: int
     matched: bool
+
+
+@dataclass
+class OptionFileValues:
+    """The values the file holds for one mapped Option."""
+
+    option_id: int
+    name: str
+    values: list[FileValue]
 
 
 @dataclass
@@ -112,7 +124,8 @@ class MissingItem:
 @dataclass
 class Plan:
     items: list[PlannedItem]
-    values: dict[str, list[FileValue]] = field(default_factory=dict)
+    categories: list[FileValue] = field(default_factory=list)
+    options: list[OptionFileValues] = field(default_factory=list)
     missing: list[MissingItem] = field(default_factory=list)
     brake: import_brake.Brake = field(default_factory=import_brake.Brake)
 
@@ -162,7 +175,15 @@ class _Context:
         self.source = source
         self.categories = {c.pk: c for c in Category.objects.all()}
         self.classes = {c.pk: c for c in ProductClass.objects.select_related("profile")}
-        self.colours = {c.pk: c for c in Colour.objects.all()}
+        self.picks: dict[int, list[ClassOption]] = {}
+        for pick in ClassOption.objects.select_related("option").order_by("position"):
+            self.picks.setdefault(pick.product_class_id, []).append(pick)
+        self.values_by_id = {v.pk: v for v in OptionValue.objects.all()}
+        self.values_by_name = {
+            (v.option_id, v.name.casefold()): v
+            for v in self.values_by_id.values()
+            if v.is_active
+        }
         self.brands = {b.name.lower() for b in Brand.objects.all()}
         wanted = {
             b
@@ -178,7 +199,19 @@ class _Context:
         )
         self.known = _known_items(source)
         self.seen_barcodes: set[str] = set()
+        self.seen_slots: set[frozenset[int]] = set()  # of the item being planned
         self.seen_photos: set[str] = set()  # of the item being planned
+
+    def match_value(self, option_id: int, file_value: str) -> OptionValue | None:
+        """The store value a file value stands for: the source's own match, else the
+        active value of that exact name. Never a value of another Option."""
+        chosen = self.source.option_matches.get(str(option_id), {}).get(file_value)
+        if chosen is not None:
+            value = self.values_by_id.get(chosen)
+            if value is not None and value.option_id == option_id and value.is_active:
+                return value
+            return None
+        return self.values_by_name.get((option_id, file_value.casefold()))
 
 
 def _known_items(source: ImportSource) -> dict[str, xml_reimport.Known]:
@@ -223,7 +256,8 @@ def plan(source: ImportSource, raw: bytes) -> Plan:
     ]
     return Plan(
         planned,
-        _file_values(source, items),
+        _categories(source, items),
+        _option_values(context, items),
         missing,
         import_brake.check(
             known=len(context.known),
@@ -250,28 +284,43 @@ def _price_changes(items: list[PlannedItem]) -> list[import_brake.PriceChange]:
     ]
 
 
-def _file_values(
+def _listed(counter: Counter, matched) -> list[FileValue]:
+    rows = [(v, n) for v, n in counter.items() if v]
+    rows.sort(key=lambda row: (-row[1], row[0]))
+    return [FileValue(v, n, matched(v)) for v, n in rows]
+
+
+def _categories(
     source: ImportSource,
     items: list[xml_items.RawItem],
-) -> dict[str, list[FileValue]]:
-    """Each category (per product), colour and size (per variant) the file uses."""
-    categories = Counter(_first(i.product, "category") for i in items)
-    colours = Counter(_first(v, "colour") for i in items for v in i.variants)
-    sizes = Counter(_first(v, "size") for i in items for v in i.variants)
+) -> list[FileValue]:
+    """Each category the file uses (per product) and whether it is matched."""
+    counter = Counter(_first(i.product, "category") for i in items)
+    return _listed(counter, lambda v: v in source.category_matches)
 
-    def listed(counter: Counter, matched) -> list[FileValue]:
-        rows = [(v, n) for v, n in counter.items() if v]
-        rows.sort(key=lambda row: (-row[1], row[0]))
-        return [FileValue(v, n, matched(v)) for v, n in rows]
 
-    return {
-        "categories": listed(categories, lambda v: v in source.category_matches),
-        "colours": listed(colours, lambda v: v in source.colour_matches),
-        "sizes": listed(
-            sizes,
-            lambda v: v in source.size_matches or v in import_sources.KNOWN_SIZES,
-        ),
-    }
+def _option_values(
+    ctx: _Context,
+    items: list[xml_items.RawItem],
+) -> list[OptionFileValues]:
+    """For each Option the source maps a field to, the values the file holds there."""
+    source = ctx.source
+    ids = [i for key in source.mapping if (i := import_sources.option_id_of(key))]
+    found = []
+    for option in Option.objects.filter(pk__in=ids).order_by("pk"):
+        key = import_sources.option_key(option.pk)
+        counter = Counter(_first(v, key) for i in items for v in i.variants)
+        found.append(
+            OptionFileValues(
+                option.pk,
+                option.name,
+                _listed(
+                    counter,
+                    lambda v, option=option: ctx.match_value(option.pk, v) is not None,
+                ),
+            ),
+        )
+    return found
 
 
 def _plan_item(ctx: _Context, raw: xml_items.RawItem) -> PlannedItem:  # noqa: C901, PLR0911
@@ -324,11 +373,12 @@ def _plan_item(ctx: _Context, raw: xml_items.RawItem) -> PlannedItem:  # noqa: C
 
     item.photos = list(dict.fromkeys(raw.product.get("photos", [])))
     ctx.seen_photos = set(item.photos)
+    ctx.seen_slots = set()
     if not raw.variants:
         return skip("Ürünün varyantı yok.")
-    sizes = sizes_for(pclass.profile.size_scheme)
+    picks = ctx.picks.get(pclass.pk, [])
     for variant in raw.variants:
-        reason = _plan_variant(ctx, item, variant, sizes, file_price)
+        reason = _plan_variant(ctx, item, variant, picks, file_price)
         if reason:
             item.variants = []
             return skip(reason)
@@ -344,7 +394,7 @@ def _plan_variant(
     ctx: _Context,
     item: PlannedItem,
     values: dict[str, list[str]],
-    sizes: list[str],
+    picks: list[ClassOption],
     file_price: Decimal,
 ) -> str | None:
     """Add the Variant to the item, or return why the whole item must be skipped."""
@@ -352,16 +402,24 @@ def _plan_variant(
     code = _first(values, "variant_code")
     if not code:
         return "Varyant kodu dosyada yok."
-    colour_value = _first(values, "colour")
-    colour = ctx.colours.get(source.colour_matches.get(colour_value))
-    if colour is None:
-        return f"Renk eşlenmedi: {colour_value or 'boş'} (varyant {code})."
-    size_value = _first(values, "size")
-    size = source.size_matches.get(size_value) or (
-        size_value if size_value in sizes else None
-    )
-    if size is None or size not in sizes:
-        return f"Beden eşlenmedi ya da bu ürün sınıfında yok: {size_value or 'boş'}."
+    chosen: list[OptionValue] = []
+    photo_value: OptionValue | None = None
+    for pick in picks:
+        name = pick.option.name
+        key = import_sources.option_key(pick.option_id)
+        if key not in source.mapping:
+            return f"{name} için dosyada bir alan eşlenmedi."
+        file_value = _first(values, key)
+        value = ctx.match_value(pick.option_id, file_value)
+        if value is None:
+            return f"{name} değeri eşlenmedi: {file_value or 'boş'} (varyant {code})."
+        chosen.append(value)
+        if pick.changes_photos:
+            photo_value = value
+    slot = frozenset(v.pk for v in chosen)
+    if slot in ctx.seen_slots:
+        return f"Aynı seçenek değerleri iki varyantta var (varyant {code})."
+    ctx.seen_slots.add(slot)
     barcode = _first(values, "barcode") or None
     exists = bool(barcode and barcode in ctx.barcodes)
     if barcode and not exists:
@@ -377,15 +435,15 @@ def _plan_variant(
     item.variants.append(
         PlannedVariant(
             code=code,
-            colour_id=colour.pk,
-            colour=colour.name,
-            size=size,
+            value_ids=[v.pk for v in chosen],
+            options=[v.name for v in chosen],
             barcode=barcode,
             barcode_exists=exists,
             file_stock=stock,
             stock_applies=source.stock_mode == "mine" and stock is not None,
             price=own_price,
             photos=_new_photos(ctx, values),
+            photo_value_id=photo_value.pk if photo_value else None,
         ),
     )
     return None
