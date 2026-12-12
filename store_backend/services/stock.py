@@ -26,6 +26,7 @@ from store_backend.api.errors import UnprocessableError
 from store_backend.services import audit
 from store_backend.services import outbox
 from store_backend.services import product_dates
+from store_backend.services import variant_options
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -279,6 +280,7 @@ def send_low_stock_digest() -> int:
             "title": v.parent.title,
             "colour": v.variant_profile.colour.name,
             "size": v.variant_profile.size,
+            "options_text": variant_options.text(variant_options.of_variant(v)),
             "sku": v.variant_profile.sku,
             "on_hand": v.free,
         }

@@ -27,6 +27,7 @@ from store_backend.services import order_ops
 from store_backend.services import reports
 from store_backend.services import returns
 from store_backend.services import stock
+from store_backend.services import variant_options
 from store_backend.shop.models import ContactMessage
 from store_backend.shop.models import ContactReplyState
 from store_backend.shop.models import Invoice
@@ -132,6 +133,7 @@ def low_stock() -> dict:
             "sku": v.variant_profile.sku,
             "colour": v.variant_profile.colour.name,
             "size": v.variant_profile.size,
+            "options": variant_options.of_variant(v),
             "on_hand": v.free,
         },
     )

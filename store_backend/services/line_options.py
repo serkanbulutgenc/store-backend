@@ -17,7 +17,8 @@ from django.db.models import Value
 from django.db.models import When
 from django.db.models.functions import Coalesce
 
-from store_backend.catalog.sizes import SizeScheme
+from store_backend.catalog.models import OptionMeaning
+from store_backend.services import variant_options
 from store_backend.shop.models import OrderLineOption
 
 if TYPE_CHECKING:
@@ -26,16 +27,19 @@ if TYPE_CHECKING:
 
 Meaning = OrderLineOption.Meaning
 
-SIZE_OPTION_NAMES = {SizeScheme.SHOES: "Numara", SizeScheme.BRA: "Sütyen bedeni"}
+# What a screen or report can find by meaning; any other Option is saved without one.
+_SAVED_MEANINGS = {
+    OptionMeaning.COLOUR: Meaning.COLOUR,
+    OptionMeaning.SIZE: Meaning.SIZE,
+}
 
 
 def of_variant(variant: Product) -> list[tuple[str, str, str]]:
-    """The (name, value, meaning) of each option of a live Variant."""
-    profile = variant.variant_profile
-    scheme = variant.parent.product_class.profile.size_scheme
+    """The (name, value, meaning) of each Option of a live Variant, in its class's
+    order."""
     return [
-        ("Renk", profile.colour.name, Meaning.COLOUR),
-        (SIZE_OPTION_NAMES.get(scheme, "Beden"), profile.size, Meaning.SIZE),
+        (option["name"], option["value"], _SAVED_MEANINGS.get(option["meaning"], ""))
+        for option in variant_options.of_variant(variant)
     ]
 
 
@@ -62,6 +66,20 @@ def colour_and_size(line: Line) -> dict[str, str]:
     return {
         "colour": found.get(Meaning.COLOUR, ""),
         "size": found.get(Meaning.SIZE, ""),
+    }
+
+
+def describe(line: Line) -> dict:
+    """What a view of an Order line shows: its colour and size, and every option as
+    ordered (`options`, and their values as one text)."""
+    options = [(o.name, o.value, o.meaning) for o in line.saved_options.all()]
+    if not options:
+        # Placed by a release that saved nothing (only possible after a rollback).
+        options = of_variant(line.product)
+    return {
+        **colour_and_size(line),
+        "options": [{"name": name, "value": value} for name, value, _ in options],
+        "options_text": ", ".join(value for _, value, _ in options),
     }
 
 

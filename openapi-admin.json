@@ -6875,6 +6875,24 @@
         "title": "LayoutVersionOut",
         "type": "object"
       },
+      "LineOptionOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "LineOptionOut",
+        "type": "object"
+      },
       "LowStock": {
         "properties": {
           "count": {
@@ -6905,6 +6923,13 @@
           "on_hand": {
             "title": "On Hand",
             "type": "integer"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/VariantOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
           },
           "product_id": {
             "title": "Product Id",
@@ -6938,6 +6963,7 @@
           "sku",
           "colour",
           "size",
+          "options",
           "on_hand",
           "threshold"
         ],
@@ -6953,6 +6979,13 @@
           "on_hand": {
             "title": "On Hand",
             "type": "integer"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/VariantOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
           },
           "product_id": {
             "title": "Product Id",
@@ -6982,6 +7015,7 @@
           "sku",
           "colour",
           "size",
+          "options",
           "on_hand"
         ],
         "title": "LowStockRow",
@@ -8227,6 +8261,13 @@
             "title": "Line Total",
             "type": "string"
           },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/LineOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
           "quantity": {
             "title": "Quantity",
             "type": "integer"
@@ -8257,6 +8298,7 @@
           "title",
           "colour",
           "size",
+          "options",
           "quantity",
           "unit_price",
           "line_total",
@@ -13628,6 +13670,36 @@
           "size"
         ],
         "title": "VariantIn",
+        "type": "object"
+      },
+      "VariantOptionOut": {
+        "properties": {
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The swatch; a colour Option's values only.",
+            "title": "Hex Code"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "VariantOptionOut",
         "type": "object"
       },
       "VariantOut": {

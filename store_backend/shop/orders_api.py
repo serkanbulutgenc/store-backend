@@ -28,6 +28,7 @@ from store_backend.services import payment
 from store_backend.services import pricing
 from store_backend.services import returns
 from store_backend.services import tracking
+from store_backend.shop.checkout_api import LineOptionOut
 from store_backend.shop.models import InvoiceStatus
 from store_backend.shop.models import OrderBasketCampaign
 from store_backend.shop.models import PaymentMethod
@@ -101,6 +102,7 @@ class OrderLineOut(Schema):
     title: str
     colour: str
     size: str
+    options: list[LineOptionOut]
     quantity: int
     unit_price: Money
     line_total: Money
@@ -277,7 +279,7 @@ def _lines(order) -> list[dict]:
         {
             "sku": line.partner_sku or line.upc,
             "title": line.product.parent.title,
-            **line_options.colour_and_size(line),
+            **line_options.describe(line),
             "quantity": line.quantity,
             "unit_price": line.unit_price_incl_tax,
             "line_total": line.line_price_incl_tax,

@@ -33,6 +33,7 @@ from store_backend.api.money import Money
 from store_backend.api.ordering import apply_ordering
 from store_backend.api.pagination import PageOffsetPagination
 from store_backend.api.permissions import requires
+from store_backend.api.variant_options import VariantOptionOut
 from store_backend.catalog.models import AgeGroup
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
@@ -500,6 +501,7 @@ class LowStockOut(Schema):
     sku: str
     colour: str
     size: str
+    options: list[VariantOptionOut]
     on_hand: int
     threshold: int
 
