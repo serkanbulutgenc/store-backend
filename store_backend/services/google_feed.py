@@ -14,9 +14,10 @@ from django.conf import settings
 from django.utils import timezone
 from oscar.apps.catalogue.models import ProductCategory
 
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionMeaning
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
-from store_backend.catalog.sizes import ONE_SIZE_LABEL
 from store_backend.services import browse
 from store_backend.services import campaign_pricing
 from store_backend.services import catalog
@@ -28,7 +29,6 @@ if TYPE_CHECKING:
     from decimal import Decimal
 
 NAMESPACE = "http://base.google.com/ns/1.0"
-ONE_SIZE = "one_size"
 CURRENCY = "TRY"
 ADDITIONAL_IMAGES_MAX = 10  # Google takes up to ten
 FEED_PATH = "/feeds/google.xml"
@@ -237,15 +237,27 @@ def _price(amount: Decimal) -> str:
     return f"{amount:.2f} {CURRENCY}"
 
 
-def _title(name: str, colour: str, size: str) -> str:
-    """ "Name - Colour, Size"; a one-size Variant has no size to name."""
-    details = colour if size == ONE_SIZE_LABEL else f"{colour}, {size}"
-    suffix = f" - {details}"
+def _title(name: str, details: list[str]) -> str:
+    """\"Name - Colour, Size\": the colour and size values the Variant has."""
+    suffix = f" - {', '.join(details)}" if details else ""
     room = TITLE_MAX - len(suffix)
     if len(name) > room:
         # The word that does not fit goes whole; colour and size are never cut.
         name = name[: room + 1].rsplit(" ", 1)[0][:room].rstrip()
     return name + suffix
+
+
+def _colour_and_size(variant: dict, meanings: dict[int, str]) -> dict[str, str]:
+    """The names of the Variant's values of the colour and size Options; a Variant
+    without one (a one-size Product has no size Option) sends nothing for it."""
+    found: dict[str, str] = {}
+    for option_id, value in variant["option_values"].items():
+        meaning = meanings.get(option_id)
+        if meaning == OptionMeaning.COLOUR:
+            found["color"] = value.name
+        elif meaning == OptionMeaning.SIZE:
+            found["size"] = value.name
+    return found
 
 
 def _sale_fields(
@@ -285,6 +297,7 @@ def entries() -> list[dict[str, str | list[str]]]:
     }
     on_sale = [p.product_id for p in profiles if p.campaign_pct]
     campaigns = campaign_pricing.winners(on_sale) if on_sale else {}
+    meanings = dict(Option.objects.values_list("pk", "meaning"))
     rows: list[dict[str, str | list[str]]] = []
     for profile in profiles:
         product = profile.product
@@ -296,10 +309,14 @@ def entries() -> list[dict[str, str | list[str]]]:
         for v in variants[product.pk]:
             if _is_free(v, profile):
                 continue
+            shown = _colour_and_size(v, meanings)
             row = {
                 "id": v["feed_id"],
                 "item_group_id": catalog.feed_group_id(product.pk),
-                "title": _title(product.title, v["colour"].name, v["size"]),
+                "title": _title(
+                    product.title,
+                    [shown[k] for k in ("color", "size") if k in shown],
+                ),
                 "description": plain_text(product.description or ""),
                 "link": _absolute(
                     catalog.variant_path(profile.slug, browse.option_pairs(v)),
@@ -307,8 +324,7 @@ def entries() -> list[dict[str, str | list[str]]]:
                 "price": _price(browse.variant_shelf(v, profile)),
                 "availability": "in_stock" if v["available"] > 0 else "out_of_stock",
                 "condition": "new",
-                "color": v["colour"].name,
-                "size": ONE_SIZE if v["size"] == ONE_SIZE_LABEL else v["size"],
+                **shown,
             }
             row.update(_sale_fields(v, profile, campaigns.get(product.pk)))
             if sendable := gtin.google_value(v["barcode"]):
