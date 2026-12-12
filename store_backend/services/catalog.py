@@ -37,6 +37,7 @@ from store_backend.catalog.models import ClassOption
 from store_backend.catalog.models import Colour
 from store_backend.catalog.models import OptionMeaning
 from store_backend.catalog.models import OptionValue
+from store_backend.catalog.models import ProductClassProfile
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
 from store_backend.catalog.models import ProductStatus
@@ -306,7 +307,21 @@ def create_product(  # noqa: PLR0913
         **extra,
     )
     set_category(product, category)
+    if has_no_options(product_class):
+        create_variant_from_values(product, value_ids=[])
     return product
+
+
+def has_no_options(product_class: ProductClass) -> bool:
+    """The Owner picked this class's Options and picked none: its Products are one
+    Variant each, made with the Product (store-infra#353)."""
+    return (
+        ProductClassProfile.objects.filter(
+            product_class=product_class,
+            options_managed=True,
+        ).exists()
+        and not ClassOption.objects.filter(product_class=product_class).exists()
+    )
 
 
 def product_path(slug: str) -> str:

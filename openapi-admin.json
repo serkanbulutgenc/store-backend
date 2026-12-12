@@ -3887,6 +3887,24 @@
         "title": "ClassOptionOut",
         "type": "object"
       },
+      "ClassOptionPickIn": {
+        "properties": {
+          "changes_photos": {
+            "default": false,
+            "title": "Changes Photos",
+            "type": "boolean"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "option_id"
+        ],
+        "title": "ClassOptionPickIn",
+        "type": "object"
+      },
       "ClassOptionValueOut": {
         "properties": {
           "hex_code": {
@@ -3952,6 +3970,23 @@
           "hex_code"
         ],
         "title": "ClassOptionValueRefOut",
+        "type": "object"
+      },
+      "ClassOptionsIn": {
+        "properties": {
+          "options": {
+            "description": "Zero to three Options, in order; at most one changes the Photos.",
+            "items": {
+              "$ref": "#/components/schemas/ClassOptionPickIn"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "ClassOptionsIn",
         "type": "object"
       },
       "CollectionIn": {
@@ -7750,6 +7785,247 @@
         "title": "OptionChoicesIn",
         "type": "object"
       },
+      "OptionIn": {
+        "properties": {
+          "meaning": {
+            "default": "",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "OptionIn",
+        "type": "object"
+      },
+      "OptionOut": {
+        "properties": {
+          "class_count": {
+            "description": "Product classes that pick it.",
+            "title": "Class Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "meaning": {
+            "description": "colour, size, material, pattern or empty.",
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "description": "In display order.",
+            "items": {
+              "$ref": "#/components/schemas/OptionValueOut"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "meaning",
+          "class_count",
+          "values"
+        ],
+        "title": "OptionOut",
+        "type": "object"
+      },
+      "OptionPatch": {
+        "properties": {
+          "meaning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meaning"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "OptionPatch",
+        "type": "object"
+      },
+      "OptionValueIn": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Made from the name if empty.",
+            "title": "Code"
+          },
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hex Code"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "OptionValueIn",
+        "type": "object"
+      },
+      "OptionValueOut": {
+        "properties": {
+          "code": {
+            "description": "Joined into SKUs; fixed once a Variant uses it.",
+            "title": "Code",
+            "type": "string"
+          },
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The swatch; colour Options only.",
+            "title": "Hex Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
+          "variant_count": {
+            "title": "Variant Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "hex_code",
+          "is_active",
+          "variant_count",
+          "photo_count"
+        ],
+        "title": "OptionValueOut",
+        "type": "object"
+      },
+      "OptionValuePatch": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty clears the swatch.",
+            "title": "Hex Code"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "OptionValuePatch",
+        "type": "object"
+      },
+      "OptionValuesOrderIn": {
+        "properties": {
+          "ids": {
+            "description": "Every value of the Option, in the new order.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "OptionValuesOrderIn",
+        "type": "object"
+      },
       "OrderAuditOut": {
         "properties": {
           "action": {
@@ -9959,14 +10235,36 @@
             "title": "Name",
             "type": "string"
           },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClassOptionPickIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The class's Options; left out, the old mirror picks them.",
+            "title": "Options"
+          },
           "size_scheme": {
-            "title": "Size Scheme",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kept for imports until the old columns go; empty is letters.",
+            "title": "Size Scheme"
           }
         },
         "required": [
           "name",
-          "size_scheme",
           "default_kdv_rate"
         ],
         "title": "ProductClassIn",
@@ -21476,6 +21774,318 @@
         ]
       }
     },
+    "/api/admin/option-values/{value_id}": {
+      "delete": {
+        "description": "Refused while a Variant or Photo uses the value: deactivate it instead.",
+        "operationId": "catalog_delete_option_value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "value_id",
+            "required": true,
+            "schema": {
+              "title": "Value Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Option Value",
+        "tags": [
+          "options"
+        ]
+      },
+      "patch": {
+        "operationId": "catalog_update_option_value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "value_id",
+            "required": true,
+            "schema": {
+              "title": "Value Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionValuePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionValueOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Update Option Value",
+        "tags": [
+          "options"
+        ]
+      }
+    },
+    "/api/admin/options": {
+      "get": {
+        "operationId": "catalog_list_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OptionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "List Options",
+        "tags": [
+          "options"
+        ]
+      },
+      "post": {
+        "operationId": "catalog_create_option",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Option",
+        "tags": [
+          "options"
+        ]
+      }
+    },
+    "/api/admin/options/{option_id}": {
+      "delete": {
+        "description": "Refused while a Product class or a Variant uses the Option.",
+        "operationId": "catalog_delete_option",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Delete Option",
+        "tags": [
+          "options"
+        ]
+      },
+      "patch": {
+        "operationId": "catalog_update_option",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Update Option",
+        "tags": [
+          "options"
+        ]
+      }
+    },
+    "/api/admin/options/{option_id}/values": {
+      "post": {
+        "operationId": "catalog_create_option_value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionValueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionValueOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Create Option Value",
+        "tags": [
+          "options"
+        ]
+      }
+    },
+    "/api/admin/options/{option_id}/values/order": {
+      "put": {
+        "operationId": "catalog_reorder_option_values",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "option_id",
+            "required": true,
+            "schema": {
+              "title": "Option Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionValuesOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Reorder Option Values",
+        "tags": [
+          "options"
+        ]
+      }
+    },
     "/api/admin/orders": {
       "get": {
         "description": "Newest first. `q` matches number, email and name. `payment_status` is one of\nunpaid, paid, refunded.",
@@ -22816,6 +23426,54 @@
           }
         ],
         "summary": "Create Attribute",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/admin/product-classes/{class_id}/options": {
+      "put": {
+        "description": "Owner only. Refused once the class has Products.",
+        "operationId": "catalog_set_class_options",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "class_id",
+            "required": true,
+            "schema": {
+              "title": "Class Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassOptionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductClassOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "RequiresPermission": []
+          }
+        ],
+        "summary": "Set Class Options",
         "tags": [
           "catalog"
         ]

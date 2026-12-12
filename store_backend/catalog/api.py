@@ -52,6 +52,7 @@ from store_backend.services import categories
 from store_backend.services import google_feed
 from store_backend.services import google_taxonomy
 from store_backend.services import media
+from store_backend.services import option_admin
 from store_backend.services import product_classes
 from store_backend.services import size_guides
 from store_backend.services import stock
@@ -262,9 +263,27 @@ class SizeGuideIO(Schema):
     text: str
 
 
+class ClassOptionPickIn(Schema):
+    option_id: int
+    changes_photos: bool = False
+
+
+class ClassOptionsIn(Schema):
+    options: list[ClassOptionPickIn] = Field(
+        description="Zero to three Options, in order; at most one changes the Photos.",
+    )
+
+
 class ProductClassIn(Schema):
     name: str
-    size_scheme: str
+    size_scheme: str | None = Field(
+        default=None,
+        description="Kept for imports until the old columns go; empty is letters.",
+    )
+    options: list[ClassOptionPickIn] | None = Field(
+        default=None,
+        description="The class's Options; left out, the old mirror picks them.",
+    )
     default_kdv_rate: Decimal
     is_hygiene: bool = False
     default_desi: int = 1
@@ -565,7 +584,10 @@ def list_product_classes(request):
     response={201: ProductClassOut},
 )
 def create_product_class(request, data: ProductClassIn):
-    pc = product_classes.create(request.auth, **data.dict())
+    fields = {k: v for k, v in data.dict().items() if k != "size_scheme" or v}
+    if data.options is not None:
+        fields["options"] = [o.dict() for o in data.options]
+    pc = product_classes.create(request.auth, **fields)
     return 201, views.product_class_dict(pc, 0)
 
 
@@ -584,6 +606,22 @@ def update_product_class(request, class_id: int, data: ProductClassPatch):
         if v is not None or k in clearable
     }
     pc = product_classes.update(request.auth, class_id, changes)
+    return views.product_class_dict(pc, product_classes.product_count(pc.pk))
+
+
+@router.put(
+    "/product-classes/{class_id}/options",
+    auth=requires(Perm.MANAGE_OPTIONS),
+    operation_id="catalog_set_class_options",
+    response=ProductClassOut,
+)
+def set_class_options(request, class_id: int, data: ClassOptionsIn):
+    """Owner only. Refused once the class has Products."""
+    pc = option_admin.set_class_options(
+        request.auth,
+        class_id,
+        [o.dict() for o in data.options],
+    )
     return views.product_class_dict(pc, product_classes.product_count(pc.pk))
 
 
