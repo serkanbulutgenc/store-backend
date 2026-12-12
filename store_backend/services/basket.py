@@ -255,10 +255,16 @@ def view(basket: Basket) -> dict:
         changed = seen is not None and pricing.kurus(seen) != unit
         total = unit * line.quantity
         subtotal += total
+        value_ids = {o["value_id"] for o in shown[variant.pk]}
         coloured = [
             p
             for p in photos[parent.pk]
-            if p.colour_id == profile.colour_id and p.status == p.Status.READY
+            if p.status == p.Status.READY
+            and (
+                p.option_value_id in value_ids
+                if p.option_value_id is not None
+                else p.colour_id is not None and p.colour_id == profile.colour_id
+            )
         ]
         out.append(
             {
@@ -267,10 +273,7 @@ def view(basket: Basket) -> dict:
                 "sku": profile.sku,
                 "title": parent.title,
                 "slug": parent.profile.slug,
-                "colour": {
-                    "name": profile.colour.name,
-                    "hex_code": profile.colour.hex_code,
-                },
+                "colour": variant_options.colour_of(shown[variant.pk]),
                 "size": profile.size,
                 "options": shown[variant.pk],
                 "image": browse.card_image(coloured or photos[parent.pk]),

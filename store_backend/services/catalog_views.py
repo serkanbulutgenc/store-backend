@@ -278,14 +278,15 @@ def list_dict(p: Product, winners: dict[int, campaign_pricing.Winner]) -> dict:
 
 
 def low_stock_dict(v: Product) -> dict:
+    options = variant_options.of_variant(v)
     return {
         "variant_id": v.pk,
         "product_id": v.parent_id,
         "product_title": v.parent.title,
         "sku": v.variant_profile.sku,
-        "colour": v.variant_profile.colour.name if v.variant_profile.colour else "",
+        "colour": variant_options.colour_of(options)["name"],
         "size": v.variant_profile.size,
-        "options": variant_options.of_variant(v),
+        "options": options,
         "on_hand": v.free,
         "threshold": v.parent.profile.low_stock_threshold,
     }

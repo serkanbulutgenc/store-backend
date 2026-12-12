@@ -65,6 +65,15 @@ def of_variant(variant: Product) -> list[Shown]:
     return of_variants([variant])[variant.pk]
 
 
+def colour_of(options: Iterable[Shown | dict]) -> dict:
+    """The Variant's colour value, `{"name", "hex_code"}`, for the payloads that still
+    carry a `colour`; empty when its class has no colour Option."""
+    for option in options:
+        if option["meaning"] == OptionMeaning.COLOUR:
+            return {"name": option["value"], "hex_code": option["hex_code"] or ""}
+    return {"name": "", "hex_code": ""}
+
+
 def text(options: Iterable[Shown | dict]) -> str:
     """`Siyah, M`: the values alone, as an email or a list names a Variant."""
     return ", ".join(o["value"] for o in options)

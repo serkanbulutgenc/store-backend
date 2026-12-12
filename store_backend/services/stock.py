@@ -278,13 +278,14 @@ def send_low_stock_digest() -> int:
     rows = [
         {
             "title": v.parent.title,
-            "colour": v.variant_profile.colour.name,
+            "colour": variant_options.colour_of(shown)["name"],
             "size": v.variant_profile.size,
-            "options_text": variant_options.text(variant_options.of_variant(v)),
+            "options_text": variant_options.text(shown),
             "sku": v.variant_profile.sku,
             "on_hand": v.free,
         }
         for v in low_stock_variants()
+        for shown in (variant_options.of_variant(v),)
     ]
     if rows:
         outbox.notify_staff("low_stock_digest", {"rows": rows, "count": len(rows)})
