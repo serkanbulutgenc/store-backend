@@ -82,6 +82,9 @@ class ProductClassProfile(models.Model):
     )
     default_gender = models.CharField(max_length=8, choices=Gender, blank=True)
     default_age_group = models.CharField(max_length=8, choices=AgeGroup, blank=True)
+    # The Owner has picked this class's Options: the Colour and size mirror
+    # (services/options.py) no longer adds or swaps them (store-infra#353).
+    options_managed = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return str(self.product_class)

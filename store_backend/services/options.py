@@ -98,6 +98,8 @@ def size_value(option: Option, size: str) -> OptionValue:
 def sync_class(product_class: ProductClass, *, size: bool = True) -> None:
     """Renk first, then the class's size Option if its scheme has one."""
     profile = ProductClassProfile.objects.filter(product_class=product_class).first()
+    if profile is not None and profile.options_managed:
+        return  # the Owner picked this class's Options (store-infra#353)
     picks = ClassOption.objects.filter(product_class=product_class)
     renk = colour_option()
     if not picks.filter(option=renk).exists():
@@ -144,6 +146,18 @@ def sync_variant(variant: VariantProfile) -> None:
     ):
         if pick.option.meaning == OptionMeaning.SIZE:
             values[pick.option_id] = size_value(pick.option, variant.size)
+    managed = ProductClassProfile.objects.filter(
+        product_class=product_class,
+        options_managed=True,
+    ).exists()
+    if managed:  # only the Options the Owner picked; an import's others are dropped
+        picked = set(
+            ClassOption.objects.filter(product_class=product_class).values_list(
+                "option_id",
+                flat=True,
+            ),
+        )
+        values = {k: v for k, v in values.items() if k in picked}
     for option_id, value in values.items():
         VariantOptionValue.objects.update_or_create(
             variant=variant,
