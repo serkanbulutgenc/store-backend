@@ -45,6 +45,9 @@ class TrackingLineOut(PlacedLineOut):
     returnable_quantity: int = Field(
         description="Units that could be requested for return right now.",
     )
+    offers_wrong_size: bool = Field(
+        description='Whether the return reason "wrong_size" fits this line.',
+    )
 
 
 class ReturnLineOut(Schema):
@@ -107,8 +110,13 @@ def order_out(order) -> dict:
     summary = placed_summary(order)
     carrier, tracking_number = tracking.shipment_of(order)
     returnable = returns.returnable_quantities(order)
+    sized = returns.offers_wrong_size(order)
     lines = [
-        {**line, "returnable_quantity": returnable.get(line["id"], 0)}
+        {
+            **line,
+            "returnable_quantity": returnable.get(line["id"], 0),
+            "offers_wrong_size": sized.get(line["id"], False),
+        }
         for line in summary["lines"]
     ]
     return {

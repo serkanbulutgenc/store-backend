@@ -9,6 +9,7 @@ from ninja import Schema
 
 from store_backend.api.auth import GuestAuth
 from store_backend.api.money import Money
+from store_backend.api.variant_options import VariantOptionOut
 from store_backend.catalog.store_api import CardImageOut
 from store_backend.services import basket as basket_service
 from store_backend.shop.campaign_schemas import AppliedCampaignOut
@@ -31,6 +32,9 @@ class BasketLineOut(Schema):
     slug: str
     colour: ColourOut
     size: str
+    options: list[VariantOptionOut] = Field(
+        description="The Variant's value of each Option, in its class's order.",
+    )
     image: CardImageOut | None
     quantity: int
     unit_price: Money  # KDV-inclusive, whole kuruş; the Campaign price if one applies

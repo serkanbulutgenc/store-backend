@@ -563,6 +563,14 @@
             "title": "Line Total",
             "type": "string"
           },
+          "options": {
+            "description": "The Variant's value of each Option, in its class's order.",
+            "items": {
+              "$ref": "#/components/schemas/VariantOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
           "previous_unit_price": {
             "anyOf": [
               {
@@ -637,6 +645,7 @@
           "slug",
           "colour",
           "size",
+          "options",
           "image",
           "quantity",
           "unit_price",
@@ -1571,6 +1580,24 @@
         "title": "Input",
         "type": "object"
       },
+      "LineOptionOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "LineOptionOut",
+        "type": "object"
+      },
       "LinkedCampaignOut": {
         "properties": {
           "active": {
@@ -2334,6 +2361,14 @@
             "title": "Line Total",
             "type": "string"
           },
+          "options": {
+            "description": "Every option the line was sold with, as it read at placement.",
+            "items": {
+              "$ref": "#/components/schemas/LineOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
           "quantity": {
             "title": "Quantity",
             "type": "integer"
@@ -2364,6 +2399,7 @@
           "title",
           "colour",
           "size",
+          "options",
           "quantity",
           "unit_price",
           "line_total"
@@ -3724,6 +3760,19 @@
             "title": "Line Total",
             "type": "string"
           },
+          "offers_wrong_size": {
+            "description": "Whether the return reason \"wrong_size\" fits this line.",
+            "title": "Offers Wrong Size",
+            "type": "boolean"
+          },
+          "options": {
+            "description": "Every option the line was sold with, as it read at placement.",
+            "items": {
+              "$ref": "#/components/schemas/LineOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
           "quantity": {
             "title": "Quantity",
             "type": "integer"
@@ -3759,11 +3808,13 @@
           "title",
           "colour",
           "size",
+          "options",
           "quantity",
           "unit_price",
           "line_total",
           "id",
-          "returnable_quantity"
+          "returnable_quantity",
+          "offers_wrong_size"
         ],
         "title": "TrackingLineOut",
         "type": "object"
@@ -3960,6 +4011,36 @@
           "values"
         ],
         "title": "VariantOptionFacet",
+        "type": "object"
+      },
+      "VariantOptionOut": {
+        "properties": {
+          "hex_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The swatch; a colour Option's values only.",
+            "title": "Hex Code"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "VariantOptionOut",
         "type": "object"
       },
       "VariantOptionValueFacet": {

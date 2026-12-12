@@ -5,7 +5,7 @@
   <table role="presentation" width="100%" cellpadding="4" cellspacing="0" style="font-size:14px;">
     {% for line in lines %}
       <tr>
-        <td>{{ line.title }} ({{ line.colour }}, {{ line.size }}) × {{ line.quantity }}</td>
+        <td>{{ line.title }} ({{ line.options_text }}) × {{ line.quantity }}</td>
         <td align="right">{{ line.total }}</td>
       </tr>
     {% endfor %}

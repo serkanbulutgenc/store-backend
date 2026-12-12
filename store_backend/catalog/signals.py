@@ -15,9 +15,11 @@ from oscar.apps.order.models import Line
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import Colour
 from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.models import ProductClassProfile
 from store_backend.catalog.models import ProductPhoto
 from store_backend.catalog.models import ProductProfile
+from store_backend.catalog.models import VariantOptionValue
 from store_backend.catalog.models import VariantProfile
 
 
@@ -43,7 +45,7 @@ def schedule_file_removal(sender, instance: ProductPhoto, **kwargs) -> None:
 
 
 # --- storefront search text -----------------------------------------------------
-# The search text covers the title, brand, category names, colours and SKUs, so
+# The search text covers the title, brand, category names, Option values and SKUs, so
 # anything that changes one of them rebuilds the affected Products' text.
 
 
@@ -99,6 +101,27 @@ def reindex_on_colour(sender, instance: Colour, **kwargs) -> None:
 
     if not kwargs.get("raw"):
         parents = VariantProfile.objects.filter(colour=instance).values("parent_id")
+        search.reindex_where(product_id__in=parents)
+
+
+@receiver(post_save, sender=VariantOptionValue)
+@receiver(post_delete, sender=VariantOptionValue)
+def reindex_on_variant_value(sender, instance: VariantOptionValue, **kwargs) -> None:
+    if kwargs.get("raw"):
+        return
+    parent = VariantProfile.objects.filter(pk=instance.variant_id).first()
+    if parent is not None and Product.objects.filter(pk=parent.parent_id).exists():
+        _reindex(parent.parent)
+
+
+@receiver(post_save, sender=OptionValue)
+def reindex_on_option_value(sender, instance: OptionValue, **kwargs) -> None:
+    from store_backend.services import search  # noqa: PLC0415
+
+    if not kwargs.get("raw"):
+        parents = VariantProfile.objects.filter(
+            option_values__value=instance,
+        ).values("parent_id")
         search.reindex_where(product_id__in=parents)
 
 

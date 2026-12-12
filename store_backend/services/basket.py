@@ -25,6 +25,7 @@ from store_backend.services import catalog
 from store_backend.services import pricing
 from store_backend.services import shop_settings
 from store_backend.services import stock
+from store_backend.services import variant_options
 from store_backend.services import vouchers
 
 if TYPE_CHECKING:
@@ -240,6 +241,7 @@ def view(basket: Basket) -> dict:
     photos = browse.photos_by_product(parent_ids)
     records = stock.records_for([line.product_id for line in lines])
     prices = campaign_pricing.unit_prices(line.product for line in lines)
+    shown = variant_options.of_variants([line.product_id for line in lines])
     out = []
     subtotal = pricing.ZERO
     for line in lines:
@@ -270,6 +272,7 @@ def view(basket: Basket) -> dict:
                     "hex_code": profile.colour.hex_code,
                 },
                 "size": profile.size,
+                "options": shown[variant.pk],
                 "image": browse.card_image(coloured or photos[parent.pk]),
                 "quantity": line.quantity,
                 "unit_price": unit,

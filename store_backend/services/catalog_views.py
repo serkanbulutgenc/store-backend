@@ -18,6 +18,7 @@ from store_backend.services import gtin
 from store_backend.services import media
 from store_backend.services import stock
 from store_backend.services import stock_alerts
+from store_backend.services import variant_options
 
 if TYPE_CHECKING:
     from oscar.apps.catalogue.models import Category
@@ -248,6 +249,7 @@ def low_stock_dict(v: Product) -> dict:
         "sku": v.variant_profile.sku,
         "colour": v.variant_profile.colour.name,
         "size": v.variant_profile.size,
+        "options": variant_options.of_variant(v),
         "on_hand": v.free,
         "threshold": v.parent.profile.low_stock_threshold,
     }

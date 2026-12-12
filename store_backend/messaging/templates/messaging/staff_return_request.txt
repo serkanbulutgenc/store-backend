@@ -3,6 +3,6 @@
 
 İade nedeni: {{ reason_label }}
 
-{% for line in return_lines %}- {{ line.title }} ({{ line.colour }}, {{ line.size }}) x {{ line.quantity }}
+{% for line in return_lines %}- {{ line.title }} ({{ line.options_text }}) x {{ line.quantity }}
 {% endfor %}
 Panel: {{ admin_url }}{% endblock %}

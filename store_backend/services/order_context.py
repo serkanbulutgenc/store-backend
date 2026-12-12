@@ -45,7 +45,7 @@ def build(order: Order, store: StoreSettings) -> dict[str, Any]:
     lines = [
         {
             "title": line.product.parent.title,
-            **line_options.colour_and_size(line),
+            **line_options.describe(line),
             "quantity": line.quantity,
             "total": pre_information.format_try(
                 line.line_price_before_discounts_incl_tax,
