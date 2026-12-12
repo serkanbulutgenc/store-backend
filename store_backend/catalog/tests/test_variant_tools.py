@@ -6,10 +6,13 @@ from http import HTTPStatus
 import pytest
 from oscar.apps.catalogue.models import ProductClass
 
+from store_backend.catalog.models import ClassOption
 from store_backend.catalog.models import VariantProfile
+from store_backend.catalog.sizes import SizeScheme
 from store_backend.catalog.sizes import sizes_for
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import options
 from store_backend.staff.models import AuditEntry
 from store_backend.staff.tests.conftest import staff_member
 
@@ -45,8 +48,34 @@ def sizes(product, n):
     return sizes_for(product.product_class.profile.size_scheme)[:n]
 
 
+def choices(product, colour_values, size_values):
+    options.sync_class(product.product_class)  # a new store has no class Options yet
+    renk, beden = (
+        p.option
+        for p in ClassOption.objects.filter(product_class=product.product_class)
+        .select_related("option")
+        .order_by("position")
+    )
+    return [
+        {"option_id": renk.pk, "value_ids": colour_values},
+        {"option_id": beden.pk, "value_ids": size_values},
+    ]
+
+
+def size_ids(sizes_list):
+    beden = options.size_option(SizeScheme.LETTERS)
+    return [options.size_value(beden, s).pk for s in sizes_list]
+
+
 def generate(api, product, colours, size_list, **extra):
-    body = {"colour_ids": [c.pk for c in colours], "sizes": size_list, **extra}
+    body = {
+        "choices": choices(
+            product,
+            [options.colour_value(c).pk for c in colours],
+            size_ids(size_list),
+        ),
+        **extra,
+    }
     return api.post(f"{BASE}/products/{product.pk}/variants/generate", body)
 
 
@@ -90,14 +119,22 @@ def test_price_override_applies_and_skus_are_generated(staff_api, product, colou
     assert len({v["sku"] for v in body["created"]}) == 2
 
 
-def test_size_outside_scheme_is_refused_and_nothing_is_created(
+def test_a_value_of_another_option_is_refused_and_nothing_is_created(
     staff_api,
     product,
     colours,
 ):
-    response = generate(staff_api, product, colours, [sizes(product, 1)[0], "ZZZ"])
+    wrong = choices(
+        product,
+        [options.colour_value(colours[0]).pk],
+        [options.colour_value(colours[1]).pk],  # a colour offered as a size
+    )
+    response = staff_api.post(
+        f"{BASE}/products/{product.pk}/variants/generate",
+        {"choices": wrong},
+    )
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert "sizes" in response.json()["fields"]
+    assert "values" in response.json()["fields"]
     assert not VariantProfile.objects.filter(parent=product).exists()
 
 
@@ -105,7 +142,7 @@ def test_inactive_colour_is_refused(staff_api, product, colours):
     catalog.update_colour(colours[1], is_active=False)
     response = generate(staff_api, product, colours, sizes(product, 1))
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert "colour_ids" in response.json()["fields"]
+    assert "values" in response.json()["fields"]
     assert not VariantProfile.objects.filter(parent=product).exists()
 
 
@@ -113,7 +150,7 @@ def test_unknown_colour_and_empty_selection_are_refused(staff_api, product, colo
     size_list = sizes(product, 1)
     unknown = staff_api.post(
         f"{BASE}/products/{product.pk}/variants/generate",
-        {"colour_ids": [999999], "sizes": size_list},
+        {"choices": choices(product, [999999], size_ids(size_list))},
     )
     assert unknown.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert generate(staff_api, product, [], size_list).status_code == 422
@@ -123,7 +160,7 @@ def test_unknown_colour_and_empty_selection_are_refused(staff_api, product, colo
 def test_generate_on_missing_product_is_404(staff_api, colours):
     response = staff_api.post(
         f"{BASE}/products/999999/variants/generate",
-        {"colour_ids": [colours[0].pk], "sizes": ["M"]},
+        {"choices": []},
     )
     assert response.status_code == HTTPStatus.NOT_FOUND
 

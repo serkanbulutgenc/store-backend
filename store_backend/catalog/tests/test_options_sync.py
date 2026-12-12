@@ -12,6 +12,7 @@ from store_backend.catalog.models import ProductStatus
 from store_backend.catalog.models import VariantProfile
 from store_backend.services import catalog
 from store_backend.services import media
+from store_backend.services import options
 from store_backend.services import product_classes
 from store_backend.staff.tests.conftest import staff_member
 
@@ -41,6 +42,14 @@ def picks(class_name):
         (c.option.name, c.changes_photos)
         for c in ClassOption.objects.filter(product_class__name=class_name)
     ]
+
+
+def class_picks(product):
+    return list(
+        ClassOption.objects.filter(product_class=product.product_class)
+        .select_related("option")
+        .order_by("position"),
+    )
 
 
 def values_of(variant):
@@ -107,10 +116,15 @@ def test_generated_variants_all_have_their_values():
     red = catalog.create_colour("Kırmızı", "#C0392B")
     blue = catalog.create_colour("Mavi", "#0000FF")
 
+    product = product_of("Giyim")
+    options.sync_class(product.product_class)
+    renk, beden = (p.option for p in class_picks(product))
     created, _ = catalog.generate_variants(
-        product_of("Giyim"),
-        colour_ids=[red.pk, blue.pk],
-        sizes=["S", "M"],
+        product,
+        choices={
+            renk.pk: [options.colour_value(c).pk for c in (red, blue)],
+            beden.pk: [options.size_value(beden, s).pk for s in ("S", "M")],
+        },
     )
 
     assert len(created) == 4  # noqa: PLR2004

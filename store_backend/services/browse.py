@@ -277,6 +277,7 @@ def _colour_facet(f: Filters) -> list[dict]:
     rows = (
         _variants(sizes=f.sizes, value_groups=f.value_groups, in_stock=f.in_stock)
         .filter(parent__in=pool)
+        .filter(colour__isnull=False)
         .values("colour_id")
         .annotate(n=Count("parent", distinct=True))
     )
@@ -300,6 +301,7 @@ def _size_facet(f: Filters) -> list[dict]:
     rows = (
         _variants(colours=f.colours, value_groups=f.value_groups, in_stock=f.in_stock)
         .filter(parent__in=pool)
+        .exclude(size="")
         .values("size")
         .annotate(n=Count("parent", distinct=True))
     )
@@ -472,7 +474,8 @@ def product_card(
     shown = in_stock or variants
     seen: dict[int, Colour] = {}
     for v in shown:
-        seen.setdefault(v["colour"].pk, v["colour"])
+        if v["colour"] is not None:
+            seen.setdefault(v["colour"].pk, v["colour"])
     price = (
         profile.price_from if profile.price_from is not None else profile.shelf_price
     )
@@ -506,8 +509,9 @@ def product_card(
 def page_colours(variants: list) -> list[dict]:
     """Every colour of a Product for its page, sold-out ones included: a Product feed
     link to a sold-out colour must open a page that names it. Cards list fewer."""
-    colours = {v["colour"].pk: v["colour"] for v in variants}
-    stocked = {v["colour"].pk for v in variants if v["available"] > 0}
+    coloured = [v for v in variants if v["colour"] is not None]
+    colours = {v["colour"].pk: v["colour"] for v in coloured}
+    stocked = {v["colour"].pk for v in coloured if v["available"] > 0}
     return [
         {
             "id": c.pk,
@@ -920,11 +924,15 @@ def detail(slug: str) -> dict:
                 "id": v["id"],
                 "sku": v["sku"],
                 "gtin": gtin.google_value(v["barcode"]),
-                "colour": {
-                    "id": v["colour"].pk,
-                    "name": v["colour"].name,
-                    "hex_code": v["colour"].hex_code,
-                },
+                "colour": (
+                    {
+                        "id": v["colour"].pk,
+                        "name": v["colour"].name,
+                        "hex_code": v["colour"].hex_code,
+                    }
+                    if v["colour"] is not None
+                    else None
+                ),
                 "size": v["size"],
                 "option_value_ids": option_value_ids(v, options),
                 "path": catalog.variant_path(profile.slug, option_pairs(v)),

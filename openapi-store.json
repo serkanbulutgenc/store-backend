@@ -2166,7 +2166,15 @@
             "type": "integer"
           },
           "colour": {
-            "$ref": "#/components/schemas/SwatchOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwatchOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with a colour Option."
           },
           "gtin": {
             "anyOf": [
@@ -2236,6 +2244,7 @@
             "title": "Shelf Price"
           },
           "size": {
+            "description": "Empty without a size Option.",
             "title": "Size",
             "type": "string"
           },

@@ -156,8 +156,27 @@ def sync_variant(variant: VariantProfile) -> None:
 
 
 def sync_photo(photo: ProductPhoto) -> None:
-    value = colour_value(photo.colour) if photo.colour_id else None
-    value_id = value.pk if value else None
-    if photo.option_value_id != value_id:
-        ProductPhoto.objects.filter(pk=photo.pk).update(option_value=value)
-        photo.option_value = value
+    """A Photo tagged only with an old Colour (an import) gets the matching value. One
+    tagged with an Option value is the source: its colour, if any, was derived."""
+    if photo.option_value_id is not None or not photo.colour_id:
+        return
+    value = colour_value(photo.colour)
+    ProductPhoto.objects.filter(pk=photo.pk).update(option_value=value)
+    photo.option_value = value
+
+
+def legacy_colour(value: OptionValue | None) -> Colour | None:
+    """The old Colour a colour-Option value stands for, for the column that remains."""
+    if value is None or value.option.meaning != OptionMeaning.COLOUR:
+        return None
+    return Colour.objects.filter(code=value.code).first()
+
+
+def photo_option(product_class: ProductClass) -> Option | None:
+    """The Option whose values tell a class's Photos apart, if it has one."""
+    pick = (
+        ClassOption.objects.filter(product_class=product_class, changes_photos=True)
+        .select_related("option")
+        .first()
+    )
+    return pick.option if pick else None

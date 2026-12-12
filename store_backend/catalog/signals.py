@@ -174,7 +174,11 @@ def mirror_colour_delete(sender, instance: Colour, **kwargs) -> None:
 
 @receiver(post_save, sender=VariantProfile)
 def mirror_variant(sender, instance: VariantProfile, **kwargs) -> None:
-    if not kwargs.get("raw"):
+    """A Variant made from its old colour and size (an import) gets the Option values
+    to match. One made from Option values (`skip_option_mirror`) already has them, and
+    a later save never touches them: colour and size are fixed after creation."""
+    skip = getattr(instance, "skip_option_mirror", False)
+    if kwargs.get("created") and not kwargs.get("raw") and not skip:
         from store_backend.services import options  # noqa: PLC0415
 
         options.sync_variant(instance)

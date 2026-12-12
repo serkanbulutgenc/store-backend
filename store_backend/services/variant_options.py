@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 
 
 class Shown(TypedDict):
+    option_id: int
+    value_id: int
     name: str
     value: str
     meaning: str
@@ -48,6 +50,8 @@ def of_variants(variants: Iterable[Product | int]) -> dict[int, list[Shown]]:
         is_colour = link.option.meaning == OptionMeaning.COLOUR
         out[link.variant.product_id].append(
             {
+                "option_id": link.option_id,
+                "value_id": link.value_id,
                 "name": link.option.name,
                 "value": link.value.name,
                 "meaning": link.option.meaning,

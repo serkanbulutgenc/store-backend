@@ -295,8 +295,8 @@ class PageVariantOut(Schema):
     gtin: str | None = Field(
         description="The barcode, when a Product feed would send it as a GTIN.",
     )
-    colour: SwatchOut
-    size: str
+    colour: SwatchOut | None = Field(description="Only with a colour Option.")
+    size: str = Field(description="Empty without a size Option.")
     option_value_ids: list[int] = Field(
         description="The Variant's value of each Option, in the class's Option order.",
     )
