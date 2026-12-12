@@ -1,7 +1,8 @@
 # ruff: noqa: EM101, TRY003
 """Product classes: the Owner creates, edits and deletes them.
 
-A class fixes its size scheme, default KDV rate, hygiene flag and default desi. The size
+A class picks its Options (services/option_admin.py) and fixes its size scheme,
+default KDV rate, hygiene flag and default desi. The size
 scheme is locked once any Product uses the class, so no Variant is left with a size its
 class no longer allows. A Product without its own KDV rate follows the class default, so
 changing the default first pins the old rate on those Products: the new rate applies to
@@ -106,7 +107,7 @@ def product_count(class_id: int) -> int:
     return Product.objects.filter(product_class_id=class_id).count()
 
 
-def _get_locked(class_id: int) -> ProductClass:
+def get_locked(class_id: int) -> ProductClass:
     pc = (
         ProductClass.objects.select_for_update(of=("self",))
         .select_related("profile")
@@ -123,15 +124,20 @@ def create(  # noqa: PLR0913
     actor: User,
     *,
     name: object,
-    size_scheme: object,
     default_kdv_rate: object,
+    size_scheme: object = SizeScheme.LETTERS,
+    options: list[dict] | None = None,
     is_hygiene: object = False,
     default_desi: object = 1,
     default_gender: str | None = None,
     default_age_group: str | None = None,
 ) -> ProductClass:
+    from store_backend.services import option_admin  # noqa: PLC0415
+
     clean = _name(name)
     _check_name_free(clean)
+    if options is not None:
+        option_admin.check_picks(options)
     values = {
         "size_scheme": _scheme(size_scheme),
         "default_kdv_rate": _kdv(default_kdv_rate),
@@ -152,6 +158,8 @@ def create(  # noqa: PLR0913
         ) from None
     ProductClassProfile.objects.create(product_class=pc, **values)
     pc = ProductClass.objects.select_related("profile").get(pk=pc.pk)
+    if options is not None:  # the Owner's own pick, kept as given
+        option_admin.set_class_picks(pc, options)
     audit.record(
         actor,
         audit.Action.SETTINGS_CHANGE,
@@ -208,7 +216,7 @@ def update(actor: User, class_id: int, changes: dict) -> ProductClass:
     unknown = set(changes) - set(FIELDS)
     if unknown:
         raise _invalid(sorted(unknown)[0], "Bilinmeyen alan.")
-    pc = _get_locked(class_id)
+    pc = get_locked(class_id)
     profile = pc.profile
     before = _snapshot(pc)
 
@@ -231,7 +239,7 @@ def update(actor: User, class_id: int, changes: dict) -> ProductClass:
 
 @transaction.atomic
 def delete(actor: User, class_id: int) -> None:
-    pc = _get_locked(class_id)
+    pc = get_locked(class_id)
     count = product_count(pc.pk)
     if count:
         msg = f"Bu sınıfta {count} ürün var; önce ürünleri başka sınıfa taşıyın."

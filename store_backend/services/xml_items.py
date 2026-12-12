@@ -51,7 +51,7 @@ def _mapped(source: ImportSource, level: str, found: Values) -> Values:
     """The store fields of one level, read from the paths collected for an element."""
     out: Values = {}
     for key, path in source.mapping.items():
-        if import_sources.KEYS[key].level == level and found.get(path):
+        if import_sources.level_of(key) == level and found.get(path):
             out[key] = found[path]
     return out
 

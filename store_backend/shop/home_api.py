@@ -13,6 +13,7 @@ from ninja import Schema
 
 from store_backend.api.money import Money
 from store_backend.api.permissions import requires
+from store_backend.api.variant_options import VariantOptionOut
 from store_backend.catalog.collections_api import PersonOut
 from store_backend.services import home
 from store_backend.services import home_layout
@@ -47,6 +48,7 @@ class LowStockRow(Schema):
     sku: str
     colour: str
     size: str
+    options: list[VariantOptionOut]
     on_hand: int
 
 

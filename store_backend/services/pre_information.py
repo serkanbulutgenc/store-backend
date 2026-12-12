@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from django.utils import timezone
 
 from store_backend.services import static_pages
+from store_backend.services import variant_options
 from store_backend.shop.models import OrderFeeSnapshot
 from store_backend.shop.models import PaymentMethod
 
@@ -58,7 +59,6 @@ def _seller(store: StoreSettings) -> list[str]:
 
 def _line(line: BasketLine, snap: LineSnapshot, priced: Priced) -> list[str]:
     variant = line.product
-    profile = variant.variant_profile
     # What the Shopper saw: the Shelf price struck through and the badge. The
     # Campaign's internal name is never shown.
     sale = (
@@ -69,7 +69,8 @@ def _line(line: BasketLine, snap: LineSnapshot, priced: Priced) -> list[str]:
     )
     text = [
         (
-            f"- {variant.parent.title} ({profile.colour.name}, {profile.size}) "
+            f"- {variant.parent.title} "
+            f"({variant_options.text(variant_options.of_variant(variant))}) "
             f"x {snap.quantity}: birim {format_try(snap.unit_price_incl)}{sale}, "
             f"toplam {format_try(snap.total_incl)} (KDV %{snap.kdv_rate:g} dahil)"
         ),

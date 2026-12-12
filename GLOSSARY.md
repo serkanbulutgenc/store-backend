@@ -31,15 +31,19 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 
 **Product**: A sellable model as shoppers see it (e.g. a dress), which comes in several **Variants** (colour x size). Belongs to one primary **Category** and one **Product class**. Is draft, published or archived.
 
-**Variant**: One purchasable colour/size combination of a Product, with its own stock, **SKU** and optional barcode.
+**Variant**: One purchasable combination of a Product's **Option values**, with its own stock, **SKU** and optional barcode. It has a value for every Option of its Product class.
 
-**Product class**: A kind of Product (clothing, footwear, underwear, accessory) that fixes its size scheme, default KDV rate, hygiene flag, default desi and, optionally, default **gender** and **age group** (who a Product is for; a single Product may override either, and a changed default reaches every Product without an override). The Owner creates, edits and deletes classes; a class with Products cannot be deleted and its size scheme is locked. A changed default KDV rate applies to Products created afterwards only.
+**Product class**: A kind of Product (clothing, footwear, underwear, accessory) that picks its **Options**, and fixes its default KDV rate, hygiene flag, default desi and, optionally, default **gender** and **age group** (who a Product is for; a single Product may override either, and a changed default reaches every Product without an override). The Owner creates, edits and deletes classes; a class with Products cannot be deleted and its Options are locked. A class with no Options gives each Product exactly one Variant, made with the Product. A changed default KDV rate applies to Products created afterwards only.
 
 **Size scheme**: The fixed list of sizes allowed for a Product class (letters, numbers, shoe sizes, bra sizes, one-size).
 
-**Attribute**: A descriptive property of a Product class (for example Kumaş or Sezon), defined by the Owner. It is a text field or an option list; an option list holds one value or several, fixed when the attribute is created, and may be marked filterable for the Storefront. Options belong to one attribute and are never shared. Attributes are optional: adding one backfills nothing and an empty value is not shown.
+**Attribute**: A descriptive property of a Product class (for example Kumaş or Sezon), defined by the Owner. It is a text field or a list of choices; a list holds one choice or several, fixed when the attribute is created, and may be marked filterable for the Storefront. Choices belong to one attribute and are never shared (unlike an **Option**, which is shared by the whole store). Attributes are optional: adding one backfills nothing and an empty value is not shown.
 
-**Attribute value**: What a Product holds for one Attribute: a text, or the chosen option or options. Staff fill them in on the Product. Deleting an Attribute or an option that Products use removes those values, which is a Destructive action: the Dashboard says how many Products are affected and the API requires confirmation.
+**Attribute value**: What a Product holds for one Attribute: a text, or the chosen choices. Staff fill them in on the Product. Deleting an Attribute or a choice that Products use removes those values, which is a Destructive action: the Dashboard says how many Products are affected and the API requires confirmation.
+
+**Option**: A way a Product's Variants differ, named by the Owner and shared across the store (for example Renk or Beden). It may carry a meaning (colour, size, material or pattern) that the Google feed, swatches and Size guide read; the Size guide is offered for a class with a size-meaning Option. Only the Owner creates, renames, orders, deactivates and deletes Options and their values, and every change is in the Audit log. A class cannot have two Options with the same meaning. A Product class picks zero to three, in order, and one of them may change the Photos. _Avoid_: variant (a Variant is one combination of values).
+
+**Option value**: One entry of an Option (for example "Kırmızı" or "M"), with a short code joined into SKUs. A value in use is deactivated, not deleted. A Photo may be tagged with a value of the Photo-changing Option.
 
 **Colour**: An entry in the Owner-managed shared colour list, with a swatch.
 
@@ -148,7 +152,7 @@ Glossary for the Aura Tekstil online store. Terms only; no implementation detail
 
 **Product feed**: A file the store publishes at a fixed address for an outside service, such as Google Merchant Center, to read on its own schedule, listing what is for sale, one entry per Variant. _Avoid_: export (that is a file a Dashboard user downloads), XML (alone).
 
-**Import source**: One origin of XML product files, such as a supplier, with its saved **mapping** (which fields, categories, colours and sizes in the file mean which of the store's). It states whether the file's stock is the shop's own or the supplier's; a supplier's stock is information only and never changes the shop's stock. Owner-only. _Avoid_: feed (that is the Product feed, which goes out), integration.
+**Import source**: One origin of XML product files, such as a supplier, with its saved **mapping** (which fields, categories and values of each **Option** in the file mean which of the store's; a value with no saved match is matched by its exact name, and a value that matches nothing skips the Product). It states whether the file's stock is the shop's own or the supplier's; a supplier's stock is information only and never changes the shop's stock. Owner-only. _Avoid_: feed (that is the Product feed, which goes out), integration.
 
 **Phase 1**: First release. Payments by bank transfer and cash on delivery only.
 

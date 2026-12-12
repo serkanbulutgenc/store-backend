@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING
 
 from store_backend.api.errors import NotFoundError
 from store_backend.api.errors import UnprocessableError
+from store_backend.catalog.models import ClassOption
+from store_backend.catalog.models import OptionMeaning
 from store_backend.catalog.models import ProductClassProfile
-from store_backend.catalog.sizes import SizeScheme
 from store_backend.services import audit
 
 if TYPE_CHECKING:
@@ -98,12 +99,20 @@ def clean_fit_note(value: object) -> str:
     return note
 
 
+def has_size_option(class_id: int) -> bool:
+    return ClassOption.objects.filter(
+        product_class_id=class_id,
+        option__meaning=OptionMeaning.SIZE,
+    ).exists()
+
+
 def effective_guide(profile) -> str | None:
     """The Product's override, else its class's guide, else none.
 
-    A One-size Product has nothing to measure, so it never shows a guide.
+    A class without a size-meaning Option has nothing to measure, so it never shows
+    a guide.
     """
     class_profile = profile.product.product_class.profile
-    if class_profile.size_scheme == SizeScheme.ONE_SIZE:
+    if not has_size_option(profile.product.product_class_id):
         return None
     return profile.size_guide or class_profile.size_guide or None

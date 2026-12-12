@@ -11,16 +11,21 @@ from http import HTTPStatus
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from oscar.apps.catalogue.models import Product
+from oscar.apps.catalogue.models import ProductClass
 from PIL import Image
 
 from store_backend.catalog.models import Brand
 from store_backend.catalog.models import ImportRun
 from store_backend.catalog.models import ImportSource
+from store_backend.catalog.models import Option
+from store_backend.catalog.models import OptionValue
 from store_backend.catalog.tests import xml_samples
 from store_backend.catalog.tests.test_import_sources import NESTED_MAPPING
 from store_backend.services import audit
 from store_backend.services import catalog
+from store_backend.services import import_sources
 from store_backend.services import media
+from store_backend.services import options
 from store_backend.services import product_classes
 from store_backend.services import safe_fetch
 from store_backend.services import xml_import_apply
@@ -64,7 +69,33 @@ def store(owner):
     }
 
 
-def make_source(store, **changes) -> ImportSource:
+def make_source(store, *, colour_matches=None, size_matches=None, **changes):
+    """A source whose file's `colour` and `size` elements fill the class's colour and
+    size Options. The matches are given by Colour and size, as a file would say them;
+    the default is Kırmızı and Mavi, and sizes by exact name."""
+    for product_class in ProductClass.objects.all():
+        options.sync_class(product_class)  # a new store has no class Options yet
+    colours = (
+        {"Kırmızı": store["red"], "Mavi": store["blue"]}
+        if colour_matches is None
+        else colour_matches
+    )
+    sizes = size_matches or {}
+    mapping, matches = {}, {}
+    for option in Option.objects.all():
+        if option.meaning == "colour":
+            mapping[import_sources.option_key(option.pk)] = "colour"
+            matches[str(option.pk)] = {
+                file_value: options.colour_value(colour).pk
+                for file_value, colour in colours.items()
+            }
+        elif option.meaning == "size":
+            mapping[import_sources.option_key(option.pk)] = "size"
+            matches[str(option.pk)] = {
+                file_value: option.values.get(name=size).pk
+                for file_value, size in sizes.items()
+                if option.values.filter(name=size).exists()
+            }
     values = {
         "name": "Tedarikçi A",
         "shape": "nested",
@@ -72,6 +103,7 @@ def make_source(store, **changes) -> ImportSource:
         "variant_path": VARIANT,
         "mapping": {
             **NESTED_MAPPING,
+            **mapping,
             "brand": "brand",
             "description": "description",
             "stock": "stock",
@@ -83,9 +115,10 @@ def make_source(store, **changes) -> ImportSource:
             "Kadın > Elbise": {"category": store["dress"].pk, "product_class": None},
             "Erkek > Gömlek": {"category": store["shirt"].pk, "product_class": None},
         },
-        "colour_matches": {"Kırmızı": store["red"].pk, "Mavi": store["blue"].pk},
-        "size_matches": {},
+        "option_matches": matches,
     }
+    if "mapping" in changes:  # the Options stay mapped, whatever else is
+        changes["mapping"] = {**mapping, **changes["mapping"]}
     return ImportSource.objects.create(**{**values, **changes})
 
 
@@ -125,8 +158,7 @@ def test_the_preview_lists_new_items_with_what_they_would_become(owner_api, stor
     assert first["brand"] == "Moda"
     assert first["brand_is_new"] is True
     assert [v["code"] for v in first["variants"]] == ["P1-K-M", "P1-K-L"]
-    assert first["variants"][0]["colour"] == "Kırmızı"
-    assert first["variants"][0]["size"] == "M"
+    assert first["variants"][0]["options"] == ["Kırmızı", "M"]
 
 
 def test_the_preview_lists_the_files_values_to_match_with_their_counts(
@@ -145,15 +177,29 @@ def test_the_preview_lists_the_files_values_to_match_with_their_counts(
         {"value": "Erkek > Gömlek", "count": 1, "matched": False},
         {"value": "Kadın > Elbise", "count": 1, "matched": True},
     ]
-    assert body["values"]["colours"] == [
-        {"value": "Kırmızı", "count": 2, "matched": False},
-        {"value": "Mavi", "count": 1, "matched": False},
+    by_option = {o["name"]: o["values"] for o in body["values"]["options"]}
+    # No saved match, but each is exactly the name of a value of its Option.
+    assert by_option["Renk"] == [
+        {"value": "Kırmızı", "count": 2, "matched": True},
+        {"value": "Mavi", "count": 1, "matched": True},
     ]
-    # M is already one of the store's sizes; L too.
-    assert body["values"]["sizes"] == [
+    assert by_option["Beden"] == [
         {"value": "M", "count": 2, "matched": True},
         {"value": "L", "count": 1, "matched": True},
     ]
+
+
+def test_a_file_value_with_no_match_and_no_exact_name_is_listed_unmatched(
+    owner_api,
+    store,
+):
+    raw = xml_samples.NESTED.replace(
+        b"<colour>Mavi</colour>",
+        b"<colour>Lacivert</colour>",
+    )
+    body, _ = preview(owner_api, make_source(store), raw)
+    renk = next(o for o in body["values"]["options"] if o["name"] == "Renk")
+    assert {"value": "Lacivert", "count": 1, "matched": False} in renk["values"]
 
 
 def test_the_preview_writes_nothing(owner_api, store):
@@ -174,14 +220,60 @@ def test_an_item_with_an_unmatched_category_is_skipped_with_the_reason(
 
 
 def test_an_unmatched_colour_skips_only_its_item(owner_api, store):
-    source = make_source(store, colour_matches={"Mavi": store["blue"].pk})
-    _, items = preview(owner_api, source)
+    raw = xml_samples.NESTED.replace(
+        "<colour>Kırmızı</colour>".encode(),
+        b"<colour>Red</colour>",
+    )
+    _, items = preview(owner_api, make_source(store), raw)
     assert items["P1"]["status"] == "skipped"
-    assert "Kırmızı" in " ".join(items["P1"]["reasons"])
+    assert "Red" in " ".join(items["P1"]["reasons"])
+    assert "Renk" in " ".join(items["P1"]["reasons"])
     assert items["P2"]["status"] == "new"
 
 
-def test_a_size_must_be_matched_or_already_one_of_the_classs_sizes(owner_api, store):
+def test_a_saved_match_maps_a_file_value_to_a_value_of_the_option(owner_api, store):
+    raw = xml_samples.NESTED.replace(
+        "<colour>Kırmızı</colour>".encode(),
+        b"<colour>Red</colour>",
+    )
+    source = make_source(
+        store,
+        colour_matches={"Red": store["red"], "Mavi": store["blue"]},
+    )
+    _, items = preview(owner_api, source, raw)
+    assert items["P1"]["status"] == "new"
+    assert items["P1"]["variants"][0]["options"][0] == "Kırmızı"
+
+
+def test_a_value_matched_to_a_deactivated_value_skips_the_item(owner_api, store):
+    source = make_source(store)
+    OptionValue.objects.filter(name="Kırmızı").update(is_active=False)
+    _, items = preview(owner_api, source)
+    assert items["P1"]["status"] == "skipped"
+    assert items["P2"]["status"] == "new"
+
+
+def test_an_option_the_source_maps_no_field_to_skips_the_item(owner_api, store):
+    source = make_source(store)
+    renk = Option.objects.get(meaning="colour")
+    source.mapping.pop(import_sources.option_key(renk.pk))
+    source.save()
+    _, items = preview(owner_api, source)
+    assert {i["status"] for i in items.values()} == {"skipped"}
+    assert "Renk" in items["P1"]["reasons"][0]
+
+
+def test_two_variants_with_the_same_values_skip_the_item(owner_api, store):
+    raw = xml_samples.NESTED.replace(b"<size>L</size>", b"<size>M</size>", 1)
+    _, items = preview(owner_api, make_source(store), raw)
+    assert items["P1"]["status"] == "skipped"
+    assert "iki varyantta" in items["P1"]["reasons"][0]
+
+
+def test_a_size_must_be_matched_or_be_the_name_of_one_of_the_options_values(
+    owner_api,
+    store,
+):
     raw = xml_samples.NESTED.replace(b"<size>M</size>", b"<size>Medium</size>", 1)
     _, items = preview(owner_api, make_source(store), raw)
     assert items["P1"]["status"] == "skipped"
@@ -189,7 +281,7 @@ def test_a_size_must_be_matched_or_already_one_of_the_classs_sizes(owner_api, st
     source = make_source(store, name="B", size_matches={"Medium": "M"})
     _, items = preview(owner_api, source, raw)
     assert items["P1"]["status"] == "new"
-    assert items["P1"]["variants"][0]["size"] == "M"
+    assert items["P1"]["variants"][0]["options"] == ["Kırmızı", "M"]
 
 
 def test_a_category_match_can_pick_its_own_product_class(owner_api, store, owner):
@@ -451,15 +543,16 @@ def test_good_items_apply_and_a_bad_one_is_listed_with_its_reason(
     store,
     monkeypatch,
 ):
-    real = catalog.create_variant
+    real = catalog.create_variant_from_values
 
-    def fail_on_the_large_size(product, *, size, **rest):
-        if product.title == "Yazlık Elbise" and size == "L":
+    def fail_on_the_large_size(product, *, value_ids, **rest):
+        large = OptionValue.objects.filter(pk__in=value_ids, name="L").exists()
+        if product.title == "Yazlık Elbise" and large:
             msg = "Bu barkod zaten kullanılıyor."
             raise catalog.ConflictError(msg, code="barcode_taken")
-        return real(product, size=size, **rest)
+        return real(product, value_ids=value_ids, **rest)
 
-    monkeypatch.setattr(catalog, "create_variant", fail_on_the_large_size)
+    monkeypatch.setattr(catalog, "create_variant_from_values", fail_on_the_large_size)
     source = make_source(store)
     run = run_of(owner_api, source, start(owner_api, source, ["P1", "P2"])["id"])
     assert outcomes(run) == {"P1": "failed", "P2": "created"}
@@ -701,7 +794,7 @@ def test_an_item_that_failed_to_be_created_has_no_photos_fetched(
         msg = "boom"
         raise catalog.ConflictError(msg, code="x")
 
-    monkeypatch.setattr(catalog, "create_variant", refuse)
+    monkeypatch.setattr(catalog, "create_variant_from_values", refuse)
     source = make_source(store)
     run = run_of(owner_api, source, start(owner_api, source, ["P1"])["id"])
     assert run["results"][0]["outcome"] == "failed"
@@ -977,7 +1070,7 @@ def test_a_known_item_does_not_need_its_matches_any_more(owner_api, store):
     source = make_source(store)
     first_import(owner_api, source)
     source.category_matches = {}
-    source.colour_matches = {}
+    source.option_matches = {}
     source.save()
     _, items = reimport(owner_api, source, xml_samples.NESTED)
     assert items["P1"]["status"] == "unchanged"
